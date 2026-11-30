@@ -8,8 +8,10 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+from time import monotonic
 
 import requests
+from urllib3.util import Timeout
 
 if __package__:
     from .http_cache import log_fetch
@@ -32,9 +34,10 @@ PAGE = 100  # максимум, который принимает API (Page.Take
 
 
 class RRClient:
-    def __init__(self, name: str, *, cache: bool = True):
+    def __init__(self, name: str, *, cache: bool = True, deadline: float | None = None):
         self.name, self.base = name, SOURCES[name]
         self.cache = cache
+        self.deadline = deadline
         self.s = requests.Session()
         self.s.headers["User-Agent"] = "Mozilla/5.0 (diploma research crawler)"
 
@@ -48,15 +51,23 @@ class RRClient:
             log_fetch(self.name, req, self.base + path, f, True)
             return json.loads(f.read_text(encoding="utf-8"))
         for attempt in range(3):  # E2: разовые таймауты
+            pace_request(self.base, DELAY_S)
+            timeout = 60
+            if self.deadline is not None:
+                remaining = self.deadline - monotonic()
+                if remaining <= 0:
+                    raise requests.Timeout("RussiaRunning collection timed out")
+                timeout = Timeout(total=min(timeout, remaining))
             try:
-                pace_request(self.base, DELAY_S)
-                r = self.s.request(method, self.base + path, json=body, params=params, timeout=60)
+                r = self.s.request(method, self.base + path, json=body, params=params, timeout=timeout)
                 r.raise_for_status()
                 break
             except (requests.Timeout, requests.ConnectionError):
                 if attempt == 2:
                     raise
         data = r.json()
+        if self.deadline is not None and monotonic() >= self.deadline:
+            raise requests.Timeout("RussiaRunning collection timed out")
         if cache:
             f.parent.mkdir(parents=True, exist_ok=True)
             f.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")

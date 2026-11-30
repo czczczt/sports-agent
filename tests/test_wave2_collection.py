@@ -9,8 +9,106 @@ import psycopg
 import pytest
 import requests
 
-from app.pipeline import pilot, sources, toplist
+from app.pipeline import pilot, racetime, sources, toplist, tristats
 from app.worker import pilot_collect_task
+
+
+@pytest.mark.parametrize(("source", "event_code", "external_id", "sport"), [
+    ("tristats", "ironstar__sirius__half__2026", "233684", "triathlon"),
+    ("racetime", "TroitskayaOsen", "old-racetime-stage", "run"),
+])
+def test_unverified_wave2_refresh_keeps_results_links_and_rating(
+    pilot_client, migrated_url, monkeypatch, source, event_code, external_id, sport,
+):
+    as_of = date(2026, 11, 24)
+
+    class FixedDate(date):
+        @classmethod
+        def today(cls):
+            return as_of
+
+    monkeypatch.setattr(pilot, "date", FixedDate)
+    monkeypatch.setattr(pilot, "DATABASE_URL", migrated_url)
+    monkeypatch.setattr(tristats, "sleep", lambda _: None)
+    monkeypatch.setattr(racetime, "sleep", lambda _: None)
+    assert pilot_client.post("/api/auth/login", json={"username": "admin", "password": "admin"}).status_code == 200
+
+    def recorded_event(source_code, code):
+        is_baseline = source_code == "russiarunning"
+        return {
+            "competition": {
+                "external_id": code if is_baseline else external_id, "title": f"Fixture {source_code}",
+                "sport": "run" if is_baseline else sport, "date_begin": "2026-10-03",
+                "url": sources.SOURCE_CONFIG[source_code][0],
+            },
+            "races": [{"race": {
+                "external_id": f"{code}-race", "name_raw": "Fixture distance", "distance_km": 5,
+                "sport": "run" if is_baseline else sport, "race_type": "individual",
+                "is_final": True if is_baseline else None, "place_by": "gun", "total_count": 1,
+            }, "rows": [{
+                "external_participant_id": "runner", "full_name_raw": "Петров Тест",
+                "gender": "M", "birth_year": 1987, "club_raw": "Сбер",
+                "status": "FIN", "place_abs": 1, "gun_time_s": 1200,
+            }]}],
+        }
+
+    async def consume():
+        app = procrastinate.App(connector=procrastinate.PsycopgConnector(conninfo=migrated_url))
+        app.task(
+            name=pilot_collect_task.name, queue="collect", pass_context=True,
+            retry=procrastinate.RetryStrategy(max_attempts=3, wait=0),
+        )(pilot_collect_task.func)
+        async with app.open_async():
+            await app.run_worker_async(queues=["collect"], wait=False)
+
+    def execute(source_code, code):
+        response = pilot_client.post("/api/v1/runs", json={
+            "kind": "collect", "source": source_code, "event_code": code,
+        })
+        assert response.status_code == 202, response.text
+        asyncio.run(consume())
+        return pilot_client.get(f"/api/v1/runs/{response.json()['run_id']}").json()
+
+    def results():
+        [event] = pilot_client.get("/api/events", params={"source": source}).json()
+        [race] = event["races"]
+        return pilot_client.get(f"/api/races/{race['id']}/results").json()
+
+    def invalid_protocol(self, url, **kwargs):
+        if source == "racetime":
+            assert url == f"{racetime.BASE_URL}/{event_code}"
+            raise requests.ReadTimeout("Fixture RaceTime event page timeout")
+        path = "/ironstar/sirius/half/2026"
+        assert url == f"{tristats.BASE}/api/rus/race{path}"
+        response = requests.Response()
+        response.status_code = 200
+        response._content = json.dumps({
+            "RaceId": int(external_id), "Date": "2026-10-04", "RaceUrl": path,
+            "RaceName": "Fixture changed date", "RacerCount": 510, "FemaleCount": 71,
+        }).encode()
+        return response
+
+    with psycopg.connect(migrated_url) as connection:
+        connection.execute(
+            "INSERT INTO rating_norm(year,distance_class,gender,value,unit) VALUES (2026,'5000m','M',1200,'s') "
+            "ON CONFLICT (year,distance_class,gender) DO UPDATE SET value=1200",
+        )
+    with monkeypatch.context() as setup:
+        setup.setattr(sources, "fetch_event", recorded_event)
+        assert execute("russiarunning", "baseline")["status"] == "succeeded"
+        assert execute(source, event_code)["status"] == "succeeded"
+
+    before = results()
+    rating = pilot_client.get("/api/rating").json()
+    assert before[0]["athlete_id"] is not None
+    assert rating["version_id"] is not None
+    monkeypatch.setattr(requests.Session, "get", invalid_protocol)
+    failed = execute(source, event_code)
+    assert failed["status"] == "failed", failed
+    assert ("date" if source == "tristats" else "timeout") in failed["error"].lower()
+    assert failed["rating_version_id"] is None
+    assert results() == before
+    assert pilot_client.get("/api/rating").json() == rating
 
 
 def test_toplist_worker_keeps_dnf_and_result_ids_on_repeat(

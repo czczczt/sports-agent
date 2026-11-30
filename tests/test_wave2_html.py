@@ -72,8 +72,14 @@ def _guid(number):
     return f"00000000-0000-0000-0000-{number:012d}"
 
 
-@pytest.mark.parametrize("partial", [False, True])
-def test_racetime_uses_published_official_timing_and_checks_all_distances(monkeypatch, partial):
+@pytest.mark.parametrize(("change", "error"), [
+    ("none", "final protocol is unconfirmed"),
+    ("short", "Incomplete RaceTime"),
+    ("missing_count", "RaceTime category row count is unconfirmed"),
+    ("next_page", "Incomplete RaceTime"),
+    ("category_timeout", "RaceTime category .* request timeout"),
+])
+def test_racetime_rejects_unconfirmed_or_incomplete_protocol(monkeypatch, change, error):
     stage = _guid(1)
     groups = [{
         "guid": _guid(i), "displayName": f"{i} км",
@@ -101,28 +107,27 @@ def test_racetime_uses_published_official_timing_and_checks_all_distances(monkey
             assert url.startswith("https://services-results.limetime.io/results/get/")
             assert kwargs["headers"] == {"LIMETIME-API-KEY": "fixture-key"}
             second = url.endswith(_guid(20))
-            response._content = json.dumps({
-                "isSuccess": True, "totalCount": 2 if second and partial else 1,
+            if second and change == "category_timeout":
+                raise requests.exceptions.ReadTimeout("test timeout")
+            payload = {
+                "isSuccess": True, "totalCount": 2 if second and change == "short" else 1,
                 "data": [{"raceStageRegistrationGuid": _guid(100 if second else 50),
                           "account": {"firstName": "Test", "lastName": "Runner", "age": -1 if second else "31"}, "position": 1,
                           "isDisqualified": False, "isOtl": False, "isOnStart": True, "isFinished": True,
                           "resultTime": "00:42:10" if second else "00:20:10"}],
-            }).encode()
+            }
+            if second and change == "missing_count":
+                del payload["totalCount"]
+            if second and change == "next_page":
+                response.headers["Link"] = '<https://example.test/next>; rel="next"'
+            response._content = json.dumps(payload).encode()
         return response
 
     monkeypatch.setattr(requests.Session, "get", external)
     monkeypatch.setattr(racetime, "sleep", lambda _: None)
-    if partial:
-        with pytest.raises(PilotRejected, match="Incomplete RaceTime"):
-            racetime.fetch_event("sample")
-        return
-    event = racetime.fetch_event("sample")
-    assert [(item["race"]["distance_km"], item["race"]["place_by"]) for item in event["races"]] == [
-        (5, "official"), (10, "official"),
-    ]
-    assert [item["rows"][0]["official_time_s"] for item in event["races"]] == [1210, 2530]
-    assert [item["rows"][0]["age"] for item in event["races"]] == [31, None]
-    assert all(item["rows"][0]["gender"] is None for item in event["races"])
+    with pytest.raises(PilotRejected, match=error):
+        racetime.fetch_event("sample")
+
 
 def test_resultszone_http_worker_and_failed_refresh(pilot_client, migrated_url, monkeypatch, zone_pages):
     monkeypatch.setattr(pilot, "DATABASE_URL", migrated_url)

@@ -108,9 +108,12 @@ def _page_rows(response):
     if payload.get("isSuccess") is not True or not isinstance(payload.get("data"), list):
         raise PilotRejected("Missing RaceTime protocol")
     data = payload["data"]
-    total = payload.get("totalCount", len(data))
-    if (type(total) is not int or total != len(data) or response.links.get("next")
-            or response.headers.get("Content-Range")):
+    if response.links.get("next") or response.headers.get("Content-Range"):
+        raise PilotRejected("Incomplete RaceTime category response")
+    if "totalCount" not in payload:
+        raise PilotRejected("RaceTime category row count is unconfirmed")
+    total = payload["totalCount"]
+    if type(total) is not int or total != len(data):
         raise PilotRejected("Incomplete RaceTime category response")
     return [_row(item) for item in data]
 
@@ -118,7 +121,7 @@ def _page_rows(response):
 def _collect(get, event_code):
     path = f"/{event_code}"
     url = BASE_URL + path
-    soup = BeautifulSoup(get(url).content.decode("utf-8"), "html.parser")
+    soup = BeautifulSoup(get(url, "event page").content.decode("utf-8"), "html.parser")
     data = _variables(soup, "RACE_STAGE_GUID", "RACE_STAGE_INFO", "HAS_RESULTS",
                       "GROUPS_AND_CATEGORIES", "BASE_URL", "API_KEY", "HEADER_NAME")
     stage = _guid(data["RACE_STAGE_GUID"])
@@ -126,7 +129,8 @@ def _collect(get, event_code):
     start = datetime.fromisoformat(info["startDateTime"]).date()
     if info["raceStageGuid"] != stage or data["HAS_RESULTS"] is not True or start >= date.today():
         raise PilotRejected("RaceTime event lacks a historical result protocol")
-    sport = _catalog_sport(get(f"{BASE_URL}/{start.year}").content.decode("utf-8"), path)
+    calendar = get(f"{BASE_URL}/{start.year}", "calendar").content.decode("utf-8")
+    sport = _catalog_sport(calendar, path)
     headers = {_HEADER: data["API_KEY"]}
     if (data["BASE_URL"] != _RESULTS_TEMPLATE or data["HEADER_NAME"] != _HEADER
             or not isinstance(data["API_KEY"], str) or not data["API_KEY"]):
@@ -154,7 +158,7 @@ def _collect(get, event_code):
         results_url = _RESULTS_TEMPLATE.format(
             raceStageGuid=stage, raceGroupGuid=race_id, raceGroupCategoryGuid=category_id,
         )
-        rows = _page_rows(get(results_url, headers=headers))
+        rows = _page_rows(get(results_url, f"category {category_id}", headers=headers))
         finishers = [row for row in rows if row["status"] == "FIN"]
         if not finishers:
             continue
@@ -173,7 +177,8 @@ def _collect(get, event_code):
         "date_begin": start.isoformat(), "sport": sport, "url": url,
     }, "races": races, "review_items": review}
     validate_event(result)
-    return result
+    # The public results endpoint also serves live data; HAS_RESULTS signals availability.
+    raise PilotRejected("RaceTime final protocol is unconfirmed. Use the organizer's final protocol for manual import")
 
 
 def fetch_event(event_code: str) -> dict:
@@ -181,12 +186,16 @@ def fetch_event(event_code: str) -> dict:
         raise PilotRejected("Invalid RaceTime event code")
     with requests.Session() as session:
         session.headers.update(UA)
-        def get(url, **kwargs):
+        def get(url, resource, **kwargs):
             pace_request(url, 1, sleep=sleep)
-            response = session.get(url, timeout=(8, 40), allow_redirects=False, **kwargs)
-            response.raise_for_status()
+            try:
+                response = session.get(url, timeout=(8, 40), allow_redirects=False, **kwargs)
+            except requests.exceptions.Timeout as exc:
+                raise PilotRejected(f"RaceTime {resource} request timeout ({type(exc).__name__})") from exc
+            except requests.exceptions.ConnectionError as exc:
+                raise PilotRejected(f"RaceTime {resource} connection failed ({type(exc).__name__})") from exc
             if response.status_code != 200:
-                raise PilotRejected("Unexpected RaceTime HTTP response")
+                raise PilotRejected(f"RaceTime {resource} returned HTTP {response.status_code}")
             return response
 
         try:
