@@ -253,3 +253,18 @@ def test_captain_forbidden_to_edit_athlete_of_foreign_sport(client, imported_url
     )
     assert resp.status_code == 403, resp.text
     assert "видам спорта капитана" in resp.json()["detail"]
+
+
+def test_pending_count_matches_captain_list(client, imported_url, captain_run_headers, admin_headers, user_headers):
+    with psycopg.connect(imported_url) as conn:
+        conn.execute(
+            "INSERT INTO app_user (username, role, status, password_hash) "
+            "VALUES ('pend_a', 'user', 'pending', 'x'), ('pend_b', 'user', 'pending', 'x') ON CONFLICT DO NOTHING"
+        )
+    listed = client.get("/api/admin/access-requests", headers=captain_run_headers).json()
+    for headers in (captain_run_headers, admin_headers):
+        resp = client.get("/api/admin/access-requests/pending-count", headers=headers)
+        assert resp.status_code == 200, resp.text
+        assert resp.json() == {"pending": len(listed)}
+    assert len(listed) >= 2
+    assert client.get("/api/admin/access-requests/pending-count", headers=user_headers).status_code == 403

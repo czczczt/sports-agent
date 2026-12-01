@@ -12,6 +12,9 @@ class AccessRequestsService:
     async def list_by_status(self, status):
         return await self.repository.list_by_status(status)
 
+    async def count_by_status(self, status):
+        return await self.repository.count_by_status(status)
+
     async def list_all(self):
         return await self.repository.list_all()
 

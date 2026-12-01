@@ -450,6 +450,10 @@ class AccessRequestDecision(BaseModel):
     comment: str | None = None
 
 
+class PendingAccessRequestsCount(BaseModel):
+    pending: int
+
+
 class AdminAthleteDetail(BaseModel):
     id: int
     display_name: str

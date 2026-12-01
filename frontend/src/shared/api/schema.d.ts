@@ -448,6 +448,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/access-requests/pending-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pending Access Requests Count
+         * @description Число заявок в статусе pending: та же выборка, что в списке заявок.
+         */
+        get: operations["pending_access_requests_count_api_admin_access_requests_pending_count_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/access-requests/{user_id}/decision": {
         parameters: {
             query?: never;
@@ -2326,6 +2346,11 @@ export interface components {
             /** Distance Counts */
             distance_counts?: components["schemas"]["PastEditionDistanceCount"][];
         };
+        /** PendingAccessRequestsCount */
+        PendingAccessRequestsCount: {
+            /** Pending */
+            pending: number;
+        };
         /** PersonalBestItem */
         PersonalBestItem: {
             /** Norm Distance */
@@ -4071,6 +4096,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccessRequestOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pending_access_requests_count_api_admin_access_requests_pending_count_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                sid?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingAccessRequestsCount"];
                 };
             };
             /** @description Validation Error */

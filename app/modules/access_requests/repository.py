@@ -15,6 +15,9 @@ class AccessRequestsRepository(ReadRepository):
             {"status": status},
         )
 
+    async def count_by_status(self, status):
+        return await self.scalar("SELECT count(*) FROM app_user WHERE status = :status", {"status": status})
+
     async def list_all(self):
         return await self.rows(
             """

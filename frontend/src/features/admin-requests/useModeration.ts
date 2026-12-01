@@ -1,6 +1,7 @@
 import type { AccessRequestDecisionPayload, ReportDecisionPayload } from '@/shared/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { adminApi } from './api';
+import { PENDING_COUNT_KEY } from './usePendingCount';
 
 const keys = {
   access: ['moderation', 'access'] as const,
@@ -35,7 +36,11 @@ export function useAccessDecision() {
   return useMutation({
     mutationFn: ({ id, body }: { id: number; body: AccessRequestDecisionPayload }) =>
       adminApi.decideAccessRequest(id, body),
-    onSuccess: () => cache.invalidateQueries({ queryKey: keys.access }),
+    onSuccess: () =>
+      Promise.all([
+        cache.invalidateQueries({ queryKey: keys.access }),
+        cache.invalidateQueries({ queryKey: PENDING_COUNT_KEY }),
+      ]),
   });
 }
 

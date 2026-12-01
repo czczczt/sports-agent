@@ -11,7 +11,7 @@ import json
 from fastapi import APIRouter, HTTPException, Query, status
 
 from app.api.auth import CaptainOrAdminDep
-from app.models import AccessRequestDecision, AccessRequestOut
+from app.models import AccessRequestDecision, AccessRequestOut, PendingAccessRequestsCount
 from app.modules.access_requests.dependencies import AccessRequestsServiceDep
 
 router = APIRouter(prefix="/admin/access-requests", tags=["access-requests"])
@@ -61,6 +61,12 @@ async def list_access_requests(
         )
 
     return results
+
+
+@router.get("/pending-count", response_model=PendingAccessRequestsCount)
+async def pending_access_requests_count(current_user: CaptainOrAdminDep, conn: AccessRequestsServiceDep):
+    """Число заявок в статусе pending: та же выборка, что в списке заявок."""
+    return PendingAccessRequestsCount(pending=await conn.count_by_status("pending") or 0)
 
 
 @router.post("/{user_id}/decision", response_model=AccessRequestOut)

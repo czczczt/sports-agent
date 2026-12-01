@@ -1856,6 +1856,56 @@
         }
       }
     },
+    "/api/admin/access-requests/pending-count": {
+      "get": {
+        "tags": [
+          "access-requests"
+        ],
+        "summary": "Pending Access Requests Count",
+        "description": "Число заявок в статусе pending: та же выборка, что в списке заявок.",
+        "operationId": "pending_access_requests_count_api_admin_access_requests_pending_count_get",
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingAccessRequestsCount"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/access-requests/{user_id}/decision": {
       "post": {
         "tags": [
@@ -8760,6 +8810,19 @@
         },
         "type": "object",
         "title": "PastEditionStats"
+      },
+      "PendingAccessRequestsCount": {
+        "properties": {
+          "pending": {
+            "type": "integer",
+            "title": "Pending"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pending"
+        ],
+        "title": "PendingAccessRequestsCount"
       },
       "PersonalBestItem": {
         "properties": {
