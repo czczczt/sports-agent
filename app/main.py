@@ -1,6 +1,6 @@
 from contextlib import asynccontextmanager
 
-from fastapi import APIRouter, Depends, FastAPI
+from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
@@ -14,7 +14,7 @@ from app.api.admin_sources import router as admin_sources_router
 from app.api.admin_summary import router as admin_summary_router
 from app.api.admin_users import router as admin_users_router
 from app.api.athletes import router as athletes_router
-from app.api.auth import get_current_user
+from app.api.auth import get_current_user, validate_csrf_for_cookie_request
 from app.api.auth import router as auth_router
 from app.api.bulk_collection import router as bulk_collection_router
 from app.api.events import router as events_router
@@ -54,6 +54,14 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
+
+
+@app.middleware("http")
+async def csrf_cookie_middleware(request: Request, call_next):
+    rejection = validate_csrf_for_cookie_request(request)
+    if rejection is not None:
+        return rejection
+    return await call_next(request)
 
 # REST API. Сервис для внутреннего пользования: все доменные эндпоинты требуют авторизации.
 # /api/auth открыт для входа по логину и паролю.

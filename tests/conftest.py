@@ -212,4 +212,11 @@ def pilot_client(migrated_url, monkeypatch):
     with psycopg.connect(migrated_url) as conn:
         conn.execute("INSERT INTO source(name,base_url,platform) VALUES ('russiarunning','https://russiarunning.com','russiarunning') ON CONFLICT(name) DO NOTHING")
     with TestClient(main.app) as client:
+        def attach_csrf(request):
+            if request.method not in ("GET", "HEAD", "OPTIONS") and "authorization" not in request.headers:
+                csrf = client.cookies.get("csrf_token")
+                if csrf and "x-csrf-token" not in request.headers:
+                    request.headers["X-CSRF-Token"] = csrf
+
+        client.event_hooks["request"].append(attach_csrf)
         yield client

@@ -165,3 +165,29 @@ def test_password_reset_flow(client):
         json={"token": token, "new_password": "another_new_password_789"},
     )
     assert reuse_resp.status_code == 400
+
+
+def test_cookie_csrf_protection(client):
+    login_resp = client.post(
+        "/api/auth/login", json={"username": "user", "password": "user"}
+    )
+    assert login_resp.status_code == 200
+    csrf_token = login_resp.cookies.get("csrf_token")
+    assert csrf_token
+    assert login_resp.cookies.get("auth_token")
+
+    # Безопасный GET с cookie работает без X-CSRF-Token
+    assert client.get("/api/auth/me").status_code == 200
+
+    # Изменяющий POST с cookie без X-CSRF-Token отклоняется (403)
+    blocked = client.post("/api/auth/logout")
+    assert blocked.status_code == 403
+
+    # С неверным X-CSRF-Token тоже отклоняется (403)
+    wrong = client.post("/api/auth/logout", headers={"X-CSRF-Token": "wrong-token"})
+    assert wrong.status_code == 403
+
+    # С корректным X-CSRF-Token проходит (200)
+    ok = client.post("/api/auth/logout", headers={"X-CSRF-Token": csrf_token})
+    assert ok.status_code == 200
+    assert client.get("/api/auth/me").status_code == 401

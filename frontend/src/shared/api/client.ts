@@ -20,6 +20,17 @@ export function readToken(): string | null {
   return tokenSchema.catch(null).parse(localStorage.getItem('auth_token'));
 }
 
+export function readCookie(name: string): string | null {
+  const prefix = name + '=';
+  for (const part of document.cookie.split(';')) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith(prefix)) {
+      return decodeURIComponent(trimmed.slice(prefix.length));
+    }
+  }
+  return null;
+}
+
 export const client = createClient<paths>({
   baseUrl: import.meta.env.VITE_API_URL || window.location.origin,
   credentials: 'same-origin',
@@ -36,6 +47,10 @@ client.use({
   onRequest({ request }) {
     const token = readToken();
     if (token) request.headers.set('Authorization', 'Bearer ' + token);
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method.toUpperCase())) {
+      const csrf = readCookie('csrf_token');
+      if (csrf) request.headers.set('X-CSRF-Token', csrf);
+    }
     request.headers.set('Accept', 'application/json');
     return request;
   },

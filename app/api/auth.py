@@ -13,7 +13,8 @@ from typing import Annotated
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
-from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Response, status
+from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Request, Response, status
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from app.config import (
@@ -36,7 +37,38 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 SECRET_KEY = (AUTH_SECRET_KEY or secrets.token_hex(32)).encode("utf-8")
 TOKEN_TTL_SECONDS = 7 * 24 * 3600
+CSRF_COOKIE_NAME = "csrf_token"
+CSRF_HEADER_NAME = "X-CSRF-Token"
+_UNSAFE_HTTP_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+_CSRF_EXEMPT_PATHS = frozenset({
+    "/api/auth/login",
+    "/api/auth/register",
+    "/api/auth/password-reset-request",
+    "/api/auth/password-reset",
+})
 _HASHER = PasswordHasher()
+
+
+def validate_csrf_for_cookie_request(request: Request) -> JSONResponse | None:
+    """Проверяет X-CSRF-Token при unsafe-запросе с cookie auth_token (SPEC v1.3 §12)."""
+    if request.method.upper() not in _UNSAFE_HTTP_METHODS:
+        return None
+    if request.url.path in _CSRF_EXEMPT_PATHS:
+        return None
+    auth_header = request.headers.get("authorization", "")
+    if auth_header.lower().startswith("bearer "):
+        return None
+    if not request.cookies.get("auth_token"):
+        return None
+
+    csrf_cookie = request.cookies.get(CSRF_COOKIE_NAME) or ""
+    csrf_header = request.headers.get(CSRF_HEADER_NAME) or ""
+    if not csrf_cookie or not csrf_header or not hmac.compare_digest(csrf_cookie, csrf_header):
+        return JSONResponse(
+            status_code=status.HTTP_403_FORBIDDEN,
+            content={"detail": "Недействительный или отсутствующий CSRF-токен"},
+        )
+    return None
 
 
 def _token_hash(token: str) -> str:
@@ -337,6 +369,13 @@ async def login(
         httponly=True,
         samesite="lax",
     )
+    response.set_cookie(
+        key=CSRF_COOKIE_NAME,
+        value=secrets.token_urlsafe(32),
+        max_age=TOKEN_TTL_SECONDS,
+        httponly=False,
+        samesite="lax",
+    )
 
     return AuthResponse(access_token=token, token_type="bearer", user=user)
 
@@ -355,6 +394,7 @@ async def logout(
         await conn.commit()
 
     response.delete_cookie(key="auth_token")
+    response.delete_cookie(key=CSRF_COOKIE_NAME)
     return {"status": "ok"}
 
 
