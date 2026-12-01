@@ -1,5 +1,6 @@
 import { ApiError } from '@/shared/api';
 import { countLabel, dateRu, decimal, integer, safeHref, sportTitle } from '@/shared/lib';
+import { Checkbox } from '@/shared/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { collectionApi, type CollectionBatch, type CollectionProtocol, type CollectionRace } from './api';
@@ -232,22 +233,21 @@ export function CollectionPreview({
               return (
                 <li className={styles.panel} key={event.key}>
                   <div className={styles.row}>
-                    <label className={styles.choice}>
-                      <input
-                        type="checkbox"
-                        checked={available && selected.has(event.key)}
-                        disabled={!available || approve.isPending}
-                        onChange={({ target: { checked } }) => {
-                          setSelected((previous) => {
-                            const next = new Set(previous);
-                            if (checked) next.add(event.key);
-                            else next.delete(event.key);
-                            return next;
-                          });
-                        }}
-                      />
+                    <Checkbox
+                      className={styles.choice}
+                      checked={available && selected.has(event.key)}
+                      disabled={!available || approve.isPending}
+                      onChange={({ target: { checked } }) => {
+                        setSelected((previous) => {
+                          const next = new Set(previous);
+                          if (checked) next.add(event.key);
+                          else next.delete(event.key);
+                          return next;
+                        });
+                      }}
+                    >
                       <strong>{event.title}</strong>
-                    </label>
+                    </Checkbox>
                     <span className="chip chip--sm chip--muted">
                       {event.is_new ? 'Новый старт' : 'Изменённый старт'}
                     </span>

@@ -1,4 +1,5 @@
 import type { LinkCandidate, LinkDecisionPayload, LinkProposal } from '@/shared/api';
+import { Checkbox } from '@/shared/ui';
 import { dateRu, formatFullName, genderLabel, hms, safeHref, sportTitle } from '@/shared/lib';
 import { useState } from 'react';
 import styles from './AdminRequestsView.module.css';
@@ -41,16 +42,15 @@ export function LinkProposalCard({
   return (
     <article className={['card card--pad', styles.card].join(' ')}>
       <div className={styles.header}>
-        <label className="row">
-          <input
-            type="checkbox"
-            checked={selected}
-            disabled={pending}
-            onChange={(event) => onSelect(event.target.checked)}
-            aria-label={`Выбрать строку ${row.full_name_raw ?? item.id}`}
-          />
+        <Checkbox
+          className="row"
+          checked={selected}
+          disabled={pending}
+          onChange={(event) => onSelect(event.target.checked)}
+          aria-label={`Выбрать строку ${row.full_name_raw ?? item.id}`}
+        >
           <span className={styles.name}>{formatFullName(row.full_name_raw)}</span>
-        </label>
+        </Checkbox>
         <span className="chip chip--sm chip--pending">{sportTitle(item.sport)}</span>
       </div>
       <div className={styles.details}>

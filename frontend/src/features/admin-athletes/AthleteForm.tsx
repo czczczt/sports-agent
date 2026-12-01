@@ -1,5 +1,5 @@
 import type { AdminAthlete } from '@/shared/api';
-import { SelectField } from '@/shared/ui';
+import { Checkbox, SelectField } from '@/shared/ui';
 import { useState, type FormEvent } from 'react';
 import { employeeStatusOptions, genderOptions } from './options';
 import { useCreateAthlete, useUpdateAthlete } from './useAdminAthletes';
@@ -124,18 +124,20 @@ export function AthleteForm({ athlete, onClose, onSaved }: AthleteFormProps): Re
           />
         </label>
       </div>
-      <label className="admin-check">
-        <input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} />
+      <Checkbox className="admin-check" checked={hidden} onChange={(e) => setHidden(e.target.checked)}>
         Скрыть из рейтинга
-      </label>
+      </Checkbox>
       {demoting && (
         <div className="admin-notice" data-error role="alert">
           Перевод в «не сотрудник» исключит спортсмена из рейтинга сотрудников, действие попадёт в журнал
           администратора.
-          <label className="admin-check">
-            <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+          <Checkbox
+            className="admin-check"
+            checked={confirmed}
+            onChange={(e) => setConfirmed(e.target.checked)}
+          >
             Подтверждаю перевод
-          </label>
+          </Checkbox>
         </div>
       )}
       {mutation.error && (
