@@ -100,7 +100,6 @@ export function AppLayout(): React.JSX.Element {
             </nav>
           )}
           <div className="app-header__right">
-            <ThemeControls />
             {user ? (
               <>
                 <div className="desktop-account">
@@ -115,6 +114,7 @@ export function AppLayout(): React.JSX.Element {
             ) : (
               <AuthControls />
             )}
+            <ThemeControls />
           </div>
         </div>
       </header>
@@ -122,13 +122,6 @@ export function AppLayout(): React.JSX.Element {
       <main id="content" tabIndex={-1} className={pageClass ? `page ${pageClass}` : 'page'}>
         <Outlet />
       </main>
-
-      <footer className="app-footer">
-        <div className="app-footer__inner">
-          <span>Платформа для расчёта рейтинга спортсменов · демонстрационный прототип</span>
-          <span>Представленная информация может содержать ошибки</span>
-        </div>
-      </footer>
 
       {user && (
         <nav className={isAdmin ? 'bottom-nav bottom-nav--admin' : 'bottom-nav'} aria-label="Разделы">
