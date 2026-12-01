@@ -8,7 +8,7 @@ API на том же origin под `/api`, CORS не требуется.
 
 ```
 NAME=sports-agent
-DOMAINS=sport.ai4edu.ru
+DOMAINS=sportrating.ai4edu.ru
 UPSTREAM=127.0.0.1:8080
 ENABLED=1
 CLIENT_MAX_BODY=10m
@@ -17,7 +17,7 @@ CLIENT_MAX_BODY=10m
 ## Caddy на хосте
 
 ```
-sport.ai4edu.ru {
+sportrating.ai4edu.ru {
     reverse_proxy 127.0.0.1:8080
 }
 ```
