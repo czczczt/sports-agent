@@ -19,11 +19,16 @@ from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import (
+    ALLOWED_ORIGINS,
     AUTH_SECRET_KEY,
+    FRONTEND_BASE_URL,
     LOCKOUT_MINUTES,
+    LOGIN_IP_MAX_FAILURES,
+    LOGIN_IP_WINDOW_SECONDS,
     MAX_LOGIN_ATTEMPTS,
     SESSION_ABSOLUTE_DAYS,
     SESSION_IDLE_HOURS,
+    TRUSTED_PROXIES,
     settings,
 )
 from app.core.email import send_password_reset_email
@@ -36,6 +41,13 @@ from app.models import (
     UserOut,
 )
 from app.modules.auth.dependencies import AuthServiceDep
+from app.modules.auth.request_guard import (
+    FailureRateLimiter,
+    build_allowed_origins,
+    client_ip,
+    is_origin_allowed,
+    parse_networks,
+)
 from app.modules.auth.session_policy import (
     absolute_expiry,
     cookie_max_age,
@@ -60,6 +72,9 @@ _CSRF_EXEMPT_PATHS = frozenset({
     "/api/auth/password-reset",
 })
 _HASHER = PasswordHasher()
+_ALLOWED_ORIGINS = build_allowed_origins(FRONTEND_BASE_URL, ALLOWED_ORIGINS)
+_TRUSTED_PROXIES = parse_networks(TRUSTED_PROXIES)
+LOGIN_LIMITER = FailureRateLimiter(LOGIN_IP_MAX_FAILURES, LOGIN_IP_WINDOW_SECONDS)
 
 
 def validate_csrf_for_cookie_request(request: Request) -> JSONResponse | None:
@@ -67,6 +82,11 @@ def validate_csrf_for_cookie_request(request: Request) -> JSONResponse | None:
     if request.method.upper() not in _UNSAFE_HTTP_METHODS:
         return None
     if request.url.path in _CSRF_EXEMPT_PATHS:
+        if not is_origin_allowed(request.headers, _ALLOWED_ORIGINS):
+            return JSONResponse(
+                status_code=status.HTTP_403_FORBIDDEN,
+                content={"detail": "Недопустимый источник запроса (Origin)"},
+            )
         return None
     if not request.cookies.get(SESSION_COOKIE_NAME):
         return None
@@ -304,8 +324,18 @@ async def login(
     response: Response,
     sid: str | None = Cookie(None),
 ) -> UserOut:
+    ip = client_ip(request, _TRUSTED_PROXIES)
+    retry_after = LOGIN_LIMITER.retry_after(ip)
+    if retry_after:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Слишком много неудачных попыток входа. Попробуйте позже.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
     user_row = await conn.login_user(credentials.username, credentials.username)
     if not user_row:
+        LOGIN_LIMITER.record_failure(ip)
         raise _unauthorized("Неверный логин или пароль")
 
     now_utc = datetime.now(UTC)
@@ -320,6 +350,7 @@ async def login(
             _HASHER.verify, user_row["password_hash"], credentials.password
         )
     except (VerificationError, InvalidHashError):
+        LOGIN_LIMITER.record_failure(ip)
         updated = await conn.record_failed_login(
             user_row["id"],
             max_attempts=MAX_LOGIN_ATTEMPTS,

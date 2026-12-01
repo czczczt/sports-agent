@@ -9,6 +9,7 @@ export default tseslint.config(
     ignores: [
       '*.timestamp-*.mjs',
       'dist/**',
+      'public/**',
       'node_modules/**',
       'src/shared/api/schema.d.ts',
       'playwright-report/**',

@@ -1,4 +1,4 @@
-import { ApiError } from '@/shared/api';
+import { authErrorMessage } from '@/shared/api';
 import { authApi } from '@/shared/session';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
@@ -9,10 +9,12 @@ import layout from './AuthForm.module.css';
 import styles from './RegistrationForm.module.css';
 
 import type { AuthFormProps } from './AuthForm';
+const MIN_PASSWORD = 10;
+
 const registrationSchema = z.object({
   username: z.string().trim().min(3, 'Логин должен содержать не менее 3 символов').max(100),
   email: z.string().trim().email('Укажите корректный email'),
-  password: z.string().min(6, 'Пароль должен содержать не менее 6 символов'),
+  password: z.string().min(MIN_PASSWORD, `Пароль должен содержать не менее ${MIN_PASSWORD} символов`),
   first_name: z.string().trim().min(1, 'Укажите имя').max(100),
   last_name: z.string().trim().min(1, 'Укажите фамилию').max(100),
   middle_name: z.string().trim(),
@@ -71,13 +73,7 @@ export function RegistrationForm({ switchMode }: AuthFormProps): React.JSX.Eleme
           birth_date: values.birth_date || null,
         });
       } catch (err) {
-        if (err instanceof ApiError) {
-          setError(err.detail);
-        } else if (err instanceof Error) {
-          setError(err.message);
-        } else {
-          setError('Ошибка при отправке заявки');
-        }
+        setError(authErrorMessage(err, 'Ошибка при отправке заявки'));
       }
     },
     (errors) => setError(Object.values(errors)[0]?.message ?? 'Проверьте поля формы'),
@@ -113,6 +109,9 @@ export function RegistrationForm({ switchMode }: AuthFormProps): React.JSX.Eleme
                     aria-invalid={!!errors[field.name]}
                     aria-describedby={errors[field.name] ? 'registration-error' : undefined}
                   />
+                  {field.name === 'password' && (
+                    <small className="muted">Не менее {MIN_PASSWORD} символов</small>
+                  )}
                 </label>
               ))}
             </div>

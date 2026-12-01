@@ -52,6 +52,10 @@ class Settings(BaseSettings):
     session_idle_hours: int = Field(default=12, ge=1)
     session_absolute_days: int = Field(default=30, ge=1)
     cookie_secure: bool = True
+    allowed_origins: str = ""
+    trusted_proxies: str = ""
+    login_ip_max_failures: int = Field(default=20, ge=1)
+    login_ip_window_seconds: int = Field(default=900, ge=1)
 
     @field_validator("auth_secret_key")
     @classmethod
@@ -89,3 +93,7 @@ NOT_EMPLOYEE_ANONYMIZE_GRACE_DAYS = settings.not_employee_anonymize_grace_days
 SESSION_IDLE_HOURS = settings.session_idle_hours
 SESSION_ABSOLUTE_DAYS = settings.session_absolute_days
 COOKIE_SECURE = settings.cookie_secure
+ALLOWED_ORIGINS = settings.allowed_origins
+TRUSTED_PROXIES = settings.trusted_proxies
+LOGIN_IP_MAX_FAILURES = settings.login_ip_max_failures
+LOGIN_IP_WINDOW_SECONDS = settings.login_ip_window_seconds

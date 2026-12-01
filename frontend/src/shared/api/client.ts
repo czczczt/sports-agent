@@ -6,6 +6,7 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     public detail: string,
+    public retryAfter: number | null = null,
   ) {
     super(detail);
     this.name = 'ApiError';
@@ -70,12 +71,47 @@ client.use({
               [issue.loc.filter((part) => part !== 'body').join('.'), issue.msg].filter(Boolean).join(': '),
             )
             .join(', ');
-    throw new ApiError(response.status, message || 'Ошибка ' + response.status);
+    const retryAfter = Number(response.headers.get('Retry-After'));
+    throw new ApiError(
+      response.status,
+      message || 'Ошибка ' + response.status,
+      Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : null,
+    );
   },
 });
+
+export function authErrorMessage(err: unknown, fallback: string): string {
+  if (err instanceof ApiError) {
+    if (err.status === 429) {
+      const wait = err.retryAfter ? ` Повторите через ${err.retryAfter} с.` : '';
+      return `${err.detail}${wait}`;
+    }
+    if (err.status === 403 && err.detail.includes('Origin')) {
+      return 'Запрос отклонён: недопустимый источник (Origin). Откройте сайт по основному адресу и повторите.';
+    }
+    return err.detail;
+  }
+  return err instanceof Error ? err.message : fallback;
+}
 
 export async function responseData<T>(request: Promise<{ data?: T; response: Response }>): Promise<T> {
   const { data, response } = await request;
   if (data === undefined) throw new ApiError(response.status, 'Пустой ответ сервера');
   return data;
+}
+
+export interface Page<T> {
+  items: T[];
+  total: number;
+}
+
+export async function pagedData<T>(
+  request: Promise<{ data?: T[]; response: Response }>,
+  offset: number,
+): Promise<Page<T>> {
+  const { data, response } = await request;
+  if (data === undefined) throw new ApiError(response.status, 'Пустой ответ сервера');
+  const header = response.headers.get('X-Total-Count');
+  const total = header === null || header === '' ? Number.NaN : Number(header);
+  return { items: data, total: Number.isFinite(total) ? total : offset + data.length };
 }
