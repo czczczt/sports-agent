@@ -1,4 +1,5 @@
 import type { AgentReviewItem } from '@/shared/api';
+import { Checkbox } from '@/shared/ui';
 import { useRef } from 'react';
 import styles from './ReviewCard.module.css';
 import { ReviewDetails } from './ReviewDetails';
@@ -99,10 +100,13 @@ export function ReviewCard({ item: it, defaultAuthor }: ReviewCardProps): React.
               >
                 Отклонить
               </button>
-              <label className={['row small muted', styles.decisions].join(' ')}>
-                <input type="checkbox" checked={retry} onChange={(e) => setRetry(e.target.checked)} /> вернуть
-                агенту с комментарием
-              </label>
+              <Checkbox
+                className={['row small muted', styles.decisions].join(' ')}
+                checked={retry}
+                onChange={(e) => setRetry(e.target.checked)}
+              >
+                вернуть агенту с комментарием
+              </Checkbox>
               <span className="msg-error" role="status">
                 {msg}
               </span>
@@ -117,10 +121,13 @@ export function ReviewCard({ item: it, defaultAuthor }: ReviewCardProps): React.
               <button type="button" className="btn btn--primary" disabled={busy} onClick={apply}>
                 Применить
               </button>
-              <label className={['row small muted', styles.decisions].join(' ')}>
-                <input type="checkbox" checked={push} onChange={(e) => setPush(e.target.checked)} /> push и PR
-                (иначе только локальная ветка)
-              </label>
+              <Checkbox
+                className={['row small muted', styles.decisions].join(' ')}
+                checked={push}
+                onChange={(e) => setPush(e.target.checked)}
+              >
+                push и PR (иначе только локальная ветка)
+              </Checkbox>
               <span className="small" role="status">
                 {msg}
               </span>
