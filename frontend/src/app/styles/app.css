@@ -117,56 +117,45 @@ a.chip--run:hover {
 }
 
 /* ---------- Выбор дистанции (components/ui/DistancePills.tsx) ---------- */
-/* Компьютер и планшет: перенос на новые строки вместо прокрутки — видно все дистанции. */
 .pills {
-  flex-wrap: wrap;
-  overflow: visible;
-  padding-bottom: 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  padding-bottom: var(--space-6px);
+}
+.pills .pill {
+  scroll-snap-align: start;
+}
+.pills[data-fade-end] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(to right, var(--palette-000) calc(100% - 40px), transparent);
+}
+.pills[data-fade-start] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 40px);
+  mask-image: linear-gradient(to right, transparent, var(--palette-000) 40px);
+}
+.pills[data-fade-start][data-fade-end] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    var(--palette-000) 40px,
+    var(--palette-000) calc(100% - 40px),
+    transparent
+  );
 }
 @media (max-width: 760px) {
-  /* Телефон: лента листается пальцем, полоса прокрутки скрыта. */
   .pills {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
-    scroll-snap-type: x proximity;
     scroll-padding-inline: var(--page-pad-x);
-    /* Лента на всю ширину экрана, чтобы пилюли уходили за край, а не обрезались внутри отступов. */
     margin-inline: calc(var(--page-pad-x) * -1);
     padding-inline: var(--page-pad-x);
+    padding-bottom: 0;
   }
   .pills::-webkit-scrollbar {
     display: none;
-  }
-  .pills .pill {
-    scroll-snap-align: start;
-  }
-  /* Затухание у края, за которым есть ещё дистанции — подсказка, что ленту можно листать. */
-  .pills[data-fade-end] {
-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
-    mask-image: linear-gradient(to right, var(--palette-000) calc(100% - 40px), transparent);
-  }
-  .pills[data-fade-start] {
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 40px);
-    mask-image: linear-gradient(to right, transparent, var(--palette-000) 40px);
-  }
-  .pills[data-fade-start][data-fade-end] {
-    -webkit-mask-image: linear-gradient(
-      to right,
-      transparent,
-      #000 40px,
-      #000 calc(100% - 40px),
-      transparent
-    );
-    mask-image: linear-gradient(
-      to right,
-      transparent,
-      var(--palette-000) 40px,
-      var(--palette-000) calc(100% - 40px),
-      transparent
-    );
   }
 }
 

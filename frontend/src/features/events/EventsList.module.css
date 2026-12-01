@@ -1,18 +1,29 @@
 .table {
-  min-width: 760px;
+  min-width: 860px;
 }
 
 .dateColumn {
   width: 110px;
 }
 
+.place {
+  min-width: 160px;
+  max-width: 240px;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
+}
+
 .chips {
   margin-top: var(--space-6px);
 }
 
-.place {
-  max-width: 240px;
-  overflow-wrap: anywhere;
+.chips :global(.chip--sm) {
+  min-height: 28px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--space-10px);
+  font-size: 13px;
 }
 
 .description {

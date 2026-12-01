@@ -1,4 +1,5 @@
 import type { AdminSource } from '@/shared/api';
+import { Checkbox } from '@/shared/ui';
 import { useState, type FormEvent } from 'react';
 import { useUpdateSource } from './useAdminSources';
 
@@ -95,10 +96,9 @@ export function SourceCard({ source }: SourceCardProps): React.JSX.Element {
           />
         </label>
       </div>
-      <label className="admin-check">
-        <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+      <Checkbox className="admin-check" checked={enabled} onChange={(e) => setEnabled(e.target.checked)}>
         Источник включён
-      </label>
+      </Checkbox>
       {mutation.error && (
         <div className="admin-notice" data-error role="alert">
           {mutation.error.message}

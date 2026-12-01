@@ -1,6 +1,6 @@
 import { ApiError } from '@/shared/api';
 import { sportTitle } from '@/shared/lib';
-import { SelectField } from '@/shared/ui';
+import { Checkbox, SelectField } from '@/shared/ui';
 import { useRef, useState, type FormEvent } from 'react';
 import { createStatusOptions, roleOptions, userSports } from './options';
 import { useCreateUser } from './useAdminUsers';
@@ -162,10 +162,14 @@ export function CreateUserForm({ onClose }: { onClose: () => void }): React.JSX.
           <legend className="small muted">Виды спорта капитана</legend>
           <div className="row">
             {userSports.map((sport) => (
-              <label key={sport} className="admin-check">
-                <input type="checkbox" checked={sports.includes(sport)} onChange={() => toggleSport(sport)} />
+              <Checkbox
+                key={sport}
+                className="admin-check"
+                checked={sports.includes(sport)}
+                onChange={() => toggleSport(sport)}
+              >
                 {sportTitle(sport)}
-              </label>
+              </Checkbox>
             ))}
           </div>
         </fieldset>
