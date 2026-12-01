@@ -23,12 +23,16 @@ export function RatingTableRow({ row, isMe, plainPlace = false }: RatingTableRow
                 row.rank_delta > 0
                   ? layout.rankDeltaUp
                   : row.rank_delta < 0
-                  ? layout.rankDeltaDown
-                  : layout.rankDeltaNeutral
+                    ? layout.rankDeltaDown
+                    : layout.rankDeltaNeutral
               }
               title={`Динамика за месяц: ${row.rank_delta > 0 ? `+${row.rank_delta}` : row.rank_delta}`}
             >
-              {row.rank_delta > 0 ? `▲${row.rank_delta}` : row.rank_delta < 0 ? `▼${Math.abs(row.rank_delta)}` : '—'}
+              {row.rank_delta > 0
+                ? `▲${row.rank_delta}`
+                : row.rank_delta < 0
+                  ? `▼${Math.abs(row.rank_delta)}`
+                  : '—'}
             </span>
           )}
         </div>

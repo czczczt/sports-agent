@@ -170,9 +170,7 @@ export function RepairCard({ repair, onDecide }: RepairCardProps): React.JSX.Ele
         {repair.status === 'activated' && (
           <span>
             Версия {repair.recipe_version ?? '—'} ·{' '}
-            {repair.collection_pending
-              ? 'Воркер возобновляет сбор'
-              : `Сохранено строк: ${repair.saved_rows}`}
+            {repair.collection_pending ? 'Воркер возобновляет сбор' : `Сохранено строк: ${repair.saved_rows}`}
           </span>
         )}
       </div>
@@ -238,7 +236,12 @@ export function RepairCard({ repair, onDecide }: RepairCardProps): React.JSX.Ele
               <button type="submit" className="btn" disabled={pending}>
                 Перепроверить JSON
               </button>
-              <button type="button" className="btn btn--ghost" disabled={pending} onClick={() => void decide('reject')}>
+              <button
+                type="button"
+                className="btn btn--ghost"
+                disabled={pending}
+                onClick={() => void decide('reject')}
+              >
                 Отклонить
               </button>
             </div>

@@ -148,4 +148,3 @@ export function formatFullName(name?: string | null): string {
     )
     .join(' ');
 }
-

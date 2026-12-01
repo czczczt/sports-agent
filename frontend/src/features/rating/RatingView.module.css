@@ -278,6 +278,8 @@
     width: 10rem;
   }
   @media (max-width: 760px) {
-    .asOfFilter { margin-left: 0; }
+    .asOfFilter {
+      margin-left: 0;
+    }
   }
 }

@@ -31,10 +31,7 @@ export function AgentReviewView(): React.JSX.Element {
   const { isAdmin, openAuthModal } = useAuth();
   const [params, setParams] = useSearchParams();
   const [pinnedIds, setPinnedIds] = useState<Set<number>>(() => new Set());
-  const tab = z
-    .enum(['waiting', 'all', 'activated', 'rejected'])
-    .catch('waiting')
-    .parse(params.get('tab'));
+  const tab = z.enum(['waiting', 'all', 'activated', 'rejected']).catch('waiting').parse(params.get('tab'));
 
   const pinRepair = (id: number) => {
     setPinnedIds((prev) => {
@@ -138,9 +135,7 @@ export function AgentReviewView(): React.JSX.Element {
           {filteredRepairs.map((repair) => (
             <RepairCard key={repair.id} repair={repair} onDecide={() => pinRepair(repair.id)} />
           ))}
-          {legacyData && legacyItemsCount > 0 && (
-            <ReviewList data={legacyData} status={tab} hideEmpty />
-          )}
+          {legacyData && legacyItemsCount > 0 && <ReviewList data={legacyData} status={tab} hideEmpty />}
         </div>
       )}
     </>

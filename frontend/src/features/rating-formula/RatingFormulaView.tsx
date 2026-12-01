@@ -194,7 +194,10 @@ export function RatingFormulaView(): React.JSX.Element {
         </div>
 
         <div className={layout.formulaLegendGrid}>
-          {(activeTab === 'all' || activeTab === 'run' || activeTab === 'triathlon' || activeTab === 'trail') && (
+          {(activeTab === 'all' ||
+            activeTab === 'run' ||
+            activeTab === 'triathlon' ||
+            activeTab === 'trail') && (
             <div className={layout.formulaLegendItem}>
               <span className={layout.formulaLegendSymbol}>T</span>
               <span className={layout.formulaLegendDesc}>Время финиша спортсмена (в секундах).</span>
@@ -204,7 +207,8 @@ export function RatingFormulaView(): React.JSX.Element {
             <div className={layout.formulaLegendItem}>
               <span className={layout.formulaLegendSymbol}>Tл</span>
               <span className={layout.formulaLegendDesc}>
-                Время лидера группы (пол + возрастная категория; либо только пол). Считается по всем финишёрам.
+                Время лидера группы (пол + возрастная категория; либо только пол). Считается по всем
+                финишёрам.
               </span>
             </div>
           )}

@@ -37,11 +37,7 @@ export function EventsView({ filters, onApply, onReset }: EventsViewProps): Reac
         </div>
         {(isAdmin || isCaptain) && (
           <div className="page-head__actions">
-            <button
-              type="button"
-              className="btn btn--primary"
-              onClick={() => setIsPlanModalOpen(true)}
-            >
+            <button type="button" className="btn btn--primary" onClick={() => setIsPlanModalOpen(true)}>
               Запланировать старт
             </button>
           </div>

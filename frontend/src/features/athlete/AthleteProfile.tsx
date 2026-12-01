@@ -38,18 +38,12 @@ export function AthleteProfile({ summary, results }: AthleteProfileProps): React
 
   const existingClaim = myReportsQuery.data?.find(
     (r) =>
-      r.kind === 'link_me' &&
-      r.status !== 'accepted' &&
-      r.status !== 'resolved' &&
-      r.status !== 'rejected',
+      r.kind === 'link_me' && r.status !== 'accepted' && r.status !== 'resolved' && r.status !== 'rejected',
   );
 
   const claimMutation = useMutation({
     mutationFn: () =>
-      athletesApi.claimMe(
-        a.id,
-        `Прошу привязать мой аккаунт к профилю спортсмена ${fullName} (ID ${a.id})`,
-      ),
+      athletesApi.claimMe(a.id, `Прошу привязать мой аккаунт к профилю спортсмена ${fullName} (ID ${a.id})`),
     onSuccess: () => {
       cache.invalidateQueries({ queryKey: ['reports', 'my'] });
     },
@@ -90,9 +84,7 @@ export function AthleteProfile({ summary, results }: AthleteProfileProps): React
 
         {isAuthenticated && isOwnProfile && (
           <div className={styles.claimActions}>
-            <span className={['btn btn--primary btn--lg', styles.ownProfileBadge].join(' ')}>
-              Это вы
-            </span>
+            <span className={['btn btn--primary btn--lg', styles.ownProfileBadge].join(' ')}>Это вы</span>
           </div>
         )}
 
@@ -101,18 +93,12 @@ export function AthleteProfile({ summary, results }: AthleteProfileProps): React
             <button
               type="button"
               className={
-                claimSent
-                  ? ['btn btn--lg', styles.claimSentBtn].join(' ')
-                  : 'btn btn--primary btn--lg'
+                claimSent ? ['btn btn--lg', styles.claimSentBtn].join(' ') : 'btn btn--primary btn--lg'
               }
               disabled={claimSent || claimMutation.isPending || myReportsQuery.isLoading}
               onClick={() => claimMutation.mutate()}
             >
-              {claimSent
-                ? 'Заявка уже отправлена'
-                : claimMutation.isPending
-                  ? 'Отправка…'
-                  : 'Это я'}
+              {claimSent ? 'Заявка уже отправлена' : claimMutation.isPending ? 'Отправка…' : 'Это я'}
             </button>
             {claimMutation.isError && !isConflict && (
               <div className="small" style={{ color: 'var(--color-danger)', marginTop: 4 }}>
