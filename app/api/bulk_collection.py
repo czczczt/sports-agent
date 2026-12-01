@@ -94,6 +94,7 @@ class RacePreview(BaseModel):
     relay: bool
     participants: int
     warning: str | None
+    note: str | None = None
     preferred_protocol_key: str | None
     protocols: list[ProtocolSummary]
 

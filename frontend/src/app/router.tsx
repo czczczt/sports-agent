@@ -89,6 +89,7 @@ export const routes: RouteObject[] = [
           { path: routePaths.adminAthletes, lazy: () => import('@/pages/admin-athletes') },
           { path: routePaths.adminUsers, lazy: () => import('@/pages/admin-users') },
           { path: routePaths.adminSources, lazy: () => import('@/pages/admin-sources') },
+          { path: routePaths.adminClubs, lazy: () => import('@/pages/admin-clubs') },
           { path: routePaths.adminSettings, lazy: () => import('@/pages/admin-settings') },
         ],
       },

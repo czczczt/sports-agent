@@ -63,13 +63,13 @@ def save_race(con: psycopg.Connection, competition_id: int, r: dict) -> int:
                         bool(r.get("is_final")), r.get("total_count"), r.get("discipline"))).fetchone()[0]
 
 
-def club_ids(con: psycopg.Connection, names: set[str]) -> dict[str, int]:
+def club_ids(con: psycopg.Connection, names: set[str], detector=is_sber_club) -> dict[str, int]:
     """Справочник клубов: новые названия добавляются, признак Сбера ставит детектор (SPEC §8.1)."""
     if not names:
         return {}
     con.cursor().executemany(
         "INSERT INTO club(name_raw, name_normalized, is_sber) VALUES (%s, %s, %s) ON CONFLICT (name_raw) DO NOTHING",
-        [(n, " ".join(n.lower().replace("ё", "е").split()), is_sber_club(n)) for n in sorted(names)])
+        [(n, " ".join(n.lower().replace("ё", "е").split()), detector(n)) for n in sorted(names)])
     return dict(con.execute("SELECT name_raw, id FROM club WHERE name_raw = ANY(%s)", (list(names),)).fetchall())
 
 

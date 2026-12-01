@@ -14,6 +14,8 @@ ENABLED=1
 CLIENT_MAX_BODY=10m
 ```
 
+На стенде inkubator порт 8080 занят другим проектом: там `UPSTREAM=127.0.0.1:18090`, порт задаёт `deploy/docker-compose.inkubator.yml`.
+
 ## Caddy на хосте
 
 ```

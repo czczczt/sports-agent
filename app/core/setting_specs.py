@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 ValueType = Literal["integer", "number", "string"]
 
-SettingKey = Literal["top_n_verify", "match_threshold", "raw_ttl_days", "match_window_days", "rating_period"]
+SettingKey = Literal["top_n_verify", "match_threshold", "match_review_threshold", "raw_ttl_days", "match_window_days", "rating_period"]
 
 RATING_PERIOD_CHOICES: tuple[str, ...] = ("rolling", "calendar_year", "ski_season")
 
@@ -24,6 +24,7 @@ class SettingSpec:
 SETTING_SPECS: dict[str, SettingSpec] = {
     "top_n_verify": SettingSpec("integer", 10, minimum=1, maximum=100),
     "match_threshold": SettingSpec("number", 0.90, minimum=0, maximum=1),
+    "match_review_threshold": SettingSpec("number", 0.75, minimum=0, maximum=1),
     "raw_ttl_days": SettingSpec("integer", 90, minimum=1, maximum=3650),
     "match_window_days": SettingSpec("integer", 30, minimum=0, maximum=365),
     "rating_period": SettingSpec("string", "rolling", choices=RATING_PERIOD_CHOICES),

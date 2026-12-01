@@ -13,6 +13,7 @@ from psycopg.types.json import Jsonb
 from app.config import DATABASE_URL, normalize_postgres_url
 from app.core.names import norm_name
 from app.modules.manual_import.parsing import PID_PREFIX, build_event
+from app.modules.matching.clubs import is_sber_club
 from app.modules.privacy.service import _ANONYMIZE_SET
 from app.modules.rating.calculator import RATING_PERIOD_DAYS
 from app.modules.runs.repository import complete
@@ -21,7 +22,6 @@ from app.pipeline.duplicates import reconcile_duplicates
 from app.pipeline.errors import PilotRejected
 from app.pipeline.rating_publication import publish_rating
 from app.pipeline.validation import validate_event
-from parser_running.normalize import is_sber_club
 
 logger = logging.getLogger(__name__)
 DRAFT_TTL = timedelta(hours=24)
@@ -102,7 +102,7 @@ def link_stats(conn: psycopg.Connection, rows: list[dict]) -> dict[str, int]:
             stats["ambiguous"] += 1
         elif found:
             stats["linked"] += 1
-        elif is_sber_club(row["club_raw"]):
+        elif is_sber_club(conn, row["club_raw"]):
             stats["new_athletes"] += 1
         else:
             stats["unlinked"] += 1

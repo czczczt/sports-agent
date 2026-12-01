@@ -123,9 +123,10 @@ class RRConnector:
     """Контракт коннектора (spec 3.2) поверх RRClient: отдаёт нормализованные словари для store.py."""
     platform, parse_method = "rr_api", "api"
 
-    def __init__(self, name: str):
+    def __init__(self, name: str, patterns=None):
         self.name, self.base_url = name, SOURCES[name]
         self.cli = RRClient(name)
+        self.patterns = patterns
 
     def competitions(self, limit: int, skip: int = 0) -> list[dict]:
         out = []
@@ -149,7 +150,7 @@ class RRConnector:
                  "timing_type": r.get("timingType"), "sport": r.get("disciplineCode"),
                  # клубы Сбера на этой дистанции — из списка клубов забега (filters.raceClubs)
                  "_sber_clubs": [(c.get("code"), c.get("title")) for c in (r.get("filters") or {}).get("raceClubs") or []
-                                 if is_sber_club(c.get("title"), c.get("code"))]}
+                                 if is_sber_club(c.get("title"), c.get("code"), patterns=self.patterns)]}
                 for r in ev["races"]]
 
     def results(self, comp: dict, race: dict, *, options: dict | None = None) -> tuple[list[dict], int]:

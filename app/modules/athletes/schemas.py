@@ -194,8 +194,15 @@ class AdminAthleteUpdate(BaseModel):
     is_hidden: bool | None = None
 
 
+class RosterAmbiguous(BaseModel):
+    line: int
+    name: str
+    candidate_ids: list[int]
+
+
 class RosterImportResult(BaseModel):
     total: int
     created: int
     updated: int
+    ambiguous: list[RosterAmbiguous] = []
     errors: list[str] = []

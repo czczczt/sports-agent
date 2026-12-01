@@ -51,6 +51,7 @@ class Protocol:
     item: dict | None = None
     race_id: int | None = None
     results: list = field(default_factory=list)
+    note: str | None = None
 
     @property
     def key(self):
@@ -88,7 +89,7 @@ class RaceGroup:
         return {
             "key": self.key, "label": race.label, "distance_m": race.distance_m,
             "sport": race.sport, "relay": race.relay, "participants": race.participants,
-            "warning": self.warning, "preferred_protocol_key": self.preferred.key if self.preferred else None,
+            "warning": self.warning, "note": race.note, "preferred_protocol_key": self.preferred.key if self.preferred else None,
             "protocols": [protocol.preview() for protocol in self.protocols],
         }
 
@@ -226,7 +227,7 @@ def _drafts(cursor, batch_id):
                     event, external_id, race.get("name_raw") or "Дистанция",
                     km_to_m(race.get("distance_km")), race["sport"],
                     race.get("race_type") == "relay", len(item["rows"]), race.get("url"),
-                    race.get("is_final"), item=item, results=item["rows"],
+                    race.get("is_final"), item=item, results=item["rows"], note=race.get("final_note"),
                 ))
         events[draft["id"]] = event
     return rows, events

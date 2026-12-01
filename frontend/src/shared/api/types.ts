@@ -51,3 +51,7 @@ export type AdminSettingKey = Schemas['AdminSettingUpdate']['key'];
 export type DistanceClass = NonNullable<Schemas['AdminRaceUpdate']['scoring_class']>;
 export type SplitItem = Schemas['SplitItem'];
 export type RelayMemberItem = Schemas['RelayMemberItem'];
+export type LinkProposal = Schemas['LinkProposalOut'];
+export type LinkCandidate = Schemas['CandidateOut'];
+export type LinkDecisionPayload = Schemas['LinkDecision'];
+export type LinkGroupDecisionPayload = Schemas['LinkGroupDecision'];

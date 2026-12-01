@@ -9,7 +9,7 @@ const keys = {
 };
 
 export function useModeration(
-  tab: 'access' | 'reports' | 'unverified',
+  tab: 'access' | 'reports' | 'links' | 'unverified',
   accessFilter: string,
   reportFilter: string,
   enabled: boolean,

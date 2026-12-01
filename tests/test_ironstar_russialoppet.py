@@ -1,3 +1,4 @@
+from datetime import date
 from types import SimpleNamespace
 
 import pytest
@@ -55,6 +56,7 @@ def test_ironstar_keeps_personal_and_relay_finish_and_category_separate(monkeypa
     assert team_row["gender"] is None
 
     client.race_options = lambda _: {"isFinalProtocol": False}
+    monkeypatch.setattr(ironstar, "_today", lambda: date(2025, 10, 20))
     with pytest.raises(PilotRejected, match="No final"):
         ironstar.fetch_event("IronStarTest")
 

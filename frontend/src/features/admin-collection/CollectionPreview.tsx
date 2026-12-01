@@ -98,6 +98,7 @@ function RaceVersions({
             ' · Есть опубликованный протокол'}
         </summary>
         {race.warning && <p className="small">{race.warning.replace(/^Возможный дубль: /, '')}</p>}
+        {race.note && <p className="small muted">{race.note}</p>}
         <fieldset className={styles.sources} disabled={disabled}>
           {conflicted && <legend className="small strong">Какой протокол применить</legend>}
           <div className={styles.columns}>

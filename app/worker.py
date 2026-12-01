@@ -64,14 +64,53 @@ async def nightly_rating_task(timestamp: int) -> dict[str, Any]:
     """Ночной пересчёт rolling-рейтинга всех видов со снимком и публикацией версий по видам."""
     import psycopg
 
+    from app.modules.matching.service import nightly_relink
     from app.pipeline.rating_publication import publish_nightly
 
     def run() -> dict[str, Any]:
         with psycopg.connect(normalize_postgres_url(DATABASE_URL)) as conn:
+            try:
+                relinked = nightly_relink(conn)
+                conn.commit()
+                logger.info("Nightly relink finished: %s", relinked.as_dict())
+            except psycopg.Error:
+                conn.rollback()
+                logger.exception("Nightly relink failed; rating publication continues")
             return publish_nightly(conn)
 
     result = await asyncio.get_running_loop().run_in_executor(None, run)
     logger.info("Nightly rating finished: %s", result)
+    return result
+
+
+@procrastinate_app.task(
+    name="app.worker.rerun_club_detector_task", queue="maintenance",
+    retry=procrastinate.RetryStrategy(max_attempts=2, wait=60),
+)
+async def rerun_club_detector_task(user_id: int | None = None) -> dict[str, Any]:
+    """Перезапускает детектор клуба Сбера по всем необезличенным строкам (SPEC §8.1)."""
+    import psycopg
+
+    from app.modules.matching.club_rerun import rerun_detector
+
+    def run() -> dict[str, Any]:
+        with psycopg.connect(normalize_postgres_url(DATABASE_URL)) as conn:
+            return rerun_detector(conn, user_id)
+
+    return await asyncio.get_running_loop().run_in_executor(None, run)
+
+
+@procrastinate_app.task(
+    name="app.worker.relink_athletes_task",
+    queue="rebuild",
+    retry=procrastinate.RetryStrategy(max_attempts=3, wait=60),
+)
+async def relink_athletes_task(athlete_ids: list[int]) -> dict[str, Any]:
+    """Повторно привязывает ранее несвязанные результаты к спортсменам и пересчитывает рейтинг затронутых видов."""
+    from app.modules.matching.jobs import relink_and_recalculate
+
+    result = await asyncio.get_running_loop().run_in_executor(None, lambda: relink_and_recalculate(athlete_ids))
+    logger.info("Relink finished: %s", result)
     return result
 
 

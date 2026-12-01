@@ -24,9 +24,19 @@ from app.core.names import norm_name
 from app.core.pagination import PAGE_HEADERS_RESPONSES, set_page_headers
 from app.core.postgres import SessionDep
 from app.core.repository import ReadRepository
-from app.modules.athletes.schemas import AdminAthleteCreate, AdminAthleteDetail, AdminAthleteUpdate, RosterImportResult
+from app.modules.athletes.schemas import (
+    AdminAthleteCreate,
+    AdminAthleteDetail,
+    AdminAthleteUpdate,
+    RosterAmbiguous,
+    RosterImportResult,
+)
 from app.modules.auth.service import revoke_user_sessions
+from app.modules.matching.jobs import enqueue_relink
+from app.modules.matching.matcher import RowInfo
+from app.modules.matching.roster import load_thresholds, match_roster_row
 from app.modules.privacy.service import not_employee_since_set, not_employee_transition_action
+from app.modules.rating.calculator import SPORT_SQL
 from parser_running.normalize import format_display_name
 
 router = APIRouter(prefix="/admin/athletes", tags=["admin-athletes"])
@@ -174,6 +184,7 @@ class AdminAthletesRepository(ReadRepository):
             params[k] = v
         if "employee_status" in updates:
             set_clauses.append(not_employee_since_set("employee_status"))
+            set_clauses.append("review_reason = NULL")
 
         if not set_clauses:
             return
@@ -189,12 +200,13 @@ class AdminAthletesRepository(ReadRepository):
 
     async def get_athlete_sports(self, athlete_id: int) -> list[str]:
         rows = await self.rows(
-            """
-            SELECT DISTINCT COALESCE(ra.sport, c.sport_type, 'run') AS sport
-            FROM result r
+            f"""
+            SELECT DISTINCT {SPORT_SQL} AS sport
+            FROM result_athlete l
+            JOIN result r ON r.id = l.result_id
             JOIN race ra ON ra.id = r.race_id
-            LEFT JOIN competition c ON c.id = ra.competition_id
-            WHERE r.athlete_id = :athlete_id
+            JOIN competition c ON c.id = ra.competition_id
+            WHERE l.athlete_id = :athlete_id
             """,
             {"athlete_id": athlete_id},
         )
@@ -216,20 +228,8 @@ class AdminAthletesRepository(ReadRepository):
             {"user_id": user_id, "action": action, "entity": entity, "entity_id": entity_id, "diff": json.dumps(diff, ensure_ascii=False)},
         )
 
-    async def match_existing_athlete(
-        self, name_key: str, birth_year: int | None, gender: str | None
-    ) -> dict[str, Any] | None:
-        clauses = ["strpos(name_key, :nk) > 0"]
-        params: dict[str, Any] = {"nk": name_key}
-        if birth_year:
-            clauses.append("(birth_year = :by OR birth_year IS NULL)")
-            params["by"] = birth_year
-        if gender:
-            clauses.append("(gender = :gender OR gender IS NULL)")
-            params["gender"] = gender
-
-        sql = f"SELECT * FROM athlete WHERE {' AND '.join(clauses)} ORDER BY starts_count DESC LIMIT 1"
-        return await self.row(sql, params)
+    async def get_athlete_row(self, athlete_id: int) -> dict[str, Any] | None:
+        return await self.row("SELECT * FROM athlete WHERE id = :id", {"id": athlete_id})
 
 
 @router.get("", response_model=list[AdminAthleteDetail], responses=PAGE_HEADERS_RESPONSES)
@@ -288,6 +288,7 @@ async def create_admin_athlete(
         diff=data.model_dump(),
     )
     await session.commit()
+    await enqueue_relink([athlete_id])
 
     created = await repo.get_athlete_detail(athlete_id)
     return AdminAthleteDetail(**created)
@@ -481,6 +482,9 @@ async def import_athletes_roster(
     total = len(rows)
     created_count = 0
     updated_count = 0
+    created_ids: list[int] = []
+    ambiguous: list[RosterAmbiguous] = []
+    thresholds = await load_thresholds(session)
 
     for r in rows:
         line_num = r.pop("_line", 0)
@@ -539,7 +543,6 @@ async def import_athletes_roster(
             continue
 
         display = f"{last_name} {first_name}".strip()
-        nk = norm_name(display)
 
         parsed_bdate = None
         birth_year = None
@@ -561,7 +564,16 @@ async def import_athletes_roster(
                     pass
 
         # Поиск совпадений со существующим спортсменом (§8.2, §8.5)
-        matched = await repo.match_existing_athlete(nk, birth_year, gender_val)
+        info = RowInfo(
+            name=display, gender=gender_val, birth_date=parsed_bdate, birth_year=birth_year, city=city_val,
+        )
+        decision = await match_roster_row(session, info, thresholds)
+        if decision.action == "pending":
+            ambiguous.append(RosterAmbiguous(
+                line=line_num, name=display, candidate_ids=[item.athlete_id for item in decision.candidates],
+            ))
+            continue
+        matched = await repo.get_athlete_row(decision.best.athlete_id) if decision.action == "auto" else None
         if matched:
             upd: dict[str, Any] = {}
             if middle_name and not matched["middle_name"]:
@@ -593,7 +605,7 @@ async def import_athletes_roster(
                 employee_status=emp_status,
                 is_hidden=False,
             )
-            await repo.create_athlete(create_dto)
+            created_ids.append(await repo.create_athlete(create_dto))
             created_count += 1
 
     await repo.log_audit(
@@ -601,13 +613,16 @@ async def import_athletes_roster(
         action="import_athletes_roster",
         entity="athlete",
         entity_id=0,
-        diff={"filename": filename, "total": total, "created": created_count, "updated": updated_count, "errors_count": len(errors)},
+        diff={"filename": filename, "total": total, "created": created_count, "updated": updated_count,
+              "ambiguous": len(ambiguous), "errors_count": len(errors)},
     )
     await session.commit()
+    await enqueue_relink(created_ids)
 
     return RosterImportResult(
         total=total,
         created=created_count,
         updated=updated_count,
+        ambiguous=ambiguous,
         errors=errors,
     )

@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
 import { AccessCard } from './AccessCard';
 import styles from './AdminRequestsView.module.css';
+import { LinkModeration } from './LinkModeration';
 import { ReportCard } from './ReportCard';
 import { VerifyQueue } from './VerifyQueue';
 import { useModeration } from './useModeration';
@@ -12,6 +13,7 @@ import { useModeration } from './useModeration';
 const sections = [
   { value: 'access', label: 'Заявки на доступ', icon: 'user' },
   { value: 'reports', label: 'Обращения', icon: 'flag' },
+  { value: 'links', label: 'Привязки результатов', icon: 'user' },
   { value: 'unverified', label: 'Очередь «не проверен»', icon: 'trophy' },
 ] as const;
 
@@ -32,7 +34,7 @@ export function AdminRequestsView(): React.JSX.Element {
 
   const [searchParams, setSearchParams] = useSearchParams();
   const currentTab = z
-    .enum(['access', 'reports', 'unverified'])
+    .enum(['access', 'reports', 'links', 'unverified'])
     .catch('access')
     .parse(searchParams.get('tab'));
   const accessFilter = searchParams.get('access_status') ?? 'pending';
@@ -100,7 +102,7 @@ export function AdminRequestsView(): React.JSX.Element {
         ))}
       </div>
 
-      {currentTab !== 'unverified' && (
+      {(currentTab === 'access' || currentTab === 'reports') && (
         <div className={styles.filterGroup} role="group" aria-label="Статус">
           <span className="small muted">Статус</span>
           <div className={`rating-segment ${styles.choices}`}>
@@ -120,6 +122,8 @@ export function AdminRequestsView(): React.JSX.Element {
 
       {currentTab === 'unverified' ? (
         <VerifyQueue />
+      ) : currentTab === 'links' ? (
+        <LinkModeration />
       ) : error ? (
         <ErrorState error={error} onRetry={loadData} />
       ) : loading ? (

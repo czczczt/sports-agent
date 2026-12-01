@@ -51,6 +51,7 @@ it('капитан видит только раздел «Спортсмены»
   expect(screen.getByRole('link', { name: 'Спортсмены' })).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'Пользователи' })).toBeNull();
   expect(screen.queryByRole('link', { name: 'Источники' })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Клубы Сбера' })).toBeNull();
   expect(screen.queryByRole('link', { name: 'Сводка' })).toBeNull();
   expect(screen.queryByRole('link', { name: 'Настройки' })).toBeNull();
 });
@@ -58,7 +59,7 @@ it('капитан видит только раздел «Спортсмены»
 it('админ видит все подразделы управления', async () => {
   open('admin', '/admin/settings');
   server.use(http.get(`${API}/api/admin/settings`, () => HttpResponse.json([])));
-  for (const name of ['Сводка', 'Спортсмены', 'Пользователи', 'Источники', 'Настройки']) {
+  for (const name of ['Сводка', 'Спортсмены', 'Пользователи', 'Источники', 'Клубы Сбера', 'Настройки']) {
     expect(await screen.findByRole('link', { name })).toBeTruthy();
   }
   expect(screen.getAllByRole('link', { name: 'Управление' })[0]?.getAttribute('href')).toBe('/admin/summary');

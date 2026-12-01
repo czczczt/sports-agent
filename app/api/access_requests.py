@@ -13,6 +13,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 from app.api.auth import CaptainOrAdminDep
 from app.modules.access_requests.dependencies import AccessRequestsServiceDep
 from app.modules.access_requests.schemas import AccessRequestDecision, AccessRequestOut, PendingAccessRequestsCount
+from app.modules.matching.jobs import enqueue_relink
 
 router = APIRouter(prefix="/admin/access-requests", tags=["access-requests"])
 
@@ -96,10 +97,12 @@ async def decide_access_request(
 
     new_status = "active" if payload.decision == "approve" else "rejected"
     linked_athlete_id = payload.athlete_id if payload.decision == "approve" else None
+    created_athlete = False
 
     # Если одобрено и запрошено создание нового спортсмена (SPEC v1.3 §8.6)
     if payload.decision == "approve" and payload.create_athlete and not linked_athlete_id:
         linked_athlete_id = await conn.create_athlete_from_user(target_user)
+        created_athlete = True
     elif linked_athlete_id:
         ath = await conn.get_athlete(linked_athlete_id)
         if not ath:
@@ -133,6 +136,8 @@ async def decide_access_request(
     )
 
     await conn.commit()
+    if created_athlete:
+        await enqueue_relink([linked_athlete_id])
     return AccessRequestOut(
         id=updated_user["id"],
         username=updated_user["username"],

@@ -48,3 +48,6 @@ htmlcov/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Локальные доступы к стенду
+.inkubator/

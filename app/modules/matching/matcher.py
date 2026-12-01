@@ -1,0 +1,242 @@
+"""Оценка соответствия строки протокола карточке спортсмена (SPEC v1.3 §8.2)."""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from datetime import date
+from difflib import SequenceMatcher
+from typing import Any, Literal
+
+from app.core.names import norm_name
+
+WEIGHTS = {"surname": 0.40, "first_name": 0.25, "patronymic": 0.05, "birth": 0.20, "city": 0.05, "club": 0.05}
+DEFAULT_AUTO_THRESHOLD = 0.90
+DEFAULT_REVIEW_THRESHOLD = 0.75
+MAX_CANDIDATES = 5
+
+_DIGRAPHS = (
+    ("shch", "щ"), ("sch", "щ"), ("zh", "ж"), ("kh", "х"), ("ts", "ц"), ("ch", "ч"), ("sh", "ш"),
+    ("yu", "ю"), ("ya", "я"), ("yo", "е"), ("ye", "е"), ("ju", "ю"), ("ja", "я"),
+)
+_LATIN = {
+    "a": "а", "b": "б", "c": "к", "d": "д", "e": "е", "f": "ф", "g": "г", "h": "х", "i": "и", "j": "и",
+    "k": "к", "l": "л", "m": "м", "n": "н", "o": "о", "p": "п", "q": "к", "r": "р", "s": "с", "t": "т",
+    "u": "у", "v": "в", "w": "в", "x": "кс", "y": "и", "z": "з",
+}
+
+
+def to_cyrillic(text: str | None) -> str:
+    """Латиница -> кириллица по упрощённой схеме; кириллица остаётся как есть."""
+    value = (text or "").lower()
+    for latin, cyrillic in _DIGRAPHS:
+        value = value.replace(latin, cyrillic)
+    return "".join(_LATIN.get(ch, ch) for ch in value)
+
+
+def fold(text: str | None) -> str:
+    """Каноническая форма для сравнения: кириллица, е вместо ё, и вместо й."""
+    return to_cyrillic(text).replace("ё", "е").replace("й", "и")
+
+
+def name_similarity(left: str | None, right: str | None) -> float | None:
+    """Похожесть двух слов 0..1 после транслитерации; None, если одного из слов нет."""
+    if not left or not right:
+        return None
+    return SequenceMatcher(None, fold(left), fold(right)).ratio()
+
+
+def name_tokens(full_name: str | None) -> list[str]:
+    return re.findall(r"[a-zа-яё0-9'-]+", (full_name or "").lower())
+
+
+def name_variants(tokens: list[str]) -> list[tuple[str, str | None, str | None]]:
+    """Варианты (фамилия, имя, отчество): порядок слов в протоколах не гарантирован."""
+    if not tokens:
+        return []
+    if len(tokens) == 1:
+        return [(tokens[0], None, None)]
+    rest = " ".join(tokens[2:]) or None
+    return [(tokens[0], tokens[1], rest), (tokens[1], tokens[0], rest)]
+
+
+def search_keys(full_name: str | None) -> list[str]:
+    """Ключи name_key для pg_trgm-поиска: как написано и в кириллице."""
+    keys = [norm_name(full_name), norm_name(to_cyrillic(full_name))]
+    return list(dict.fromkeys(key for key in keys if key))
+
+
+@dataclass(frozen=True)
+class RowInfo:
+    name: str
+    gender: str | None = None
+    birth_date: date | None = None
+    birth_year: int | None = None
+    derived_years: tuple[int, int] | None = None
+    city: str | None = None
+    sber: bool = False
+
+    @property
+    def has_birth(self) -> bool:
+        return self.birth_date is not None or self.birth_year is not None or self.derived_years is not None
+
+    @property
+    def year_bounds(self) -> tuple[int, int] | None:
+        if self.birth_date is not None:
+            return self.birth_date.year, self.birth_date.year
+        if self.birth_year is not None:
+            return self.birth_year, self.birth_year
+        return self.derived_years
+
+    @property
+    def year_window(self) -> tuple[int, int] | None:
+        bounds = self.year_bounds
+        if bounds is None or self.derived_years is not None:
+            return bounds
+        return bounds[0] - 1, bounds[1] + 1
+
+
+@dataclass(frozen=True)
+class Candidate:
+    athlete_id: int
+    display_name: str
+    first_name: str | None = None
+    last_name: str | None = None
+    middle_name: str | None = None
+    gender: str | None = None
+    birth_date: date | None = None
+    birth_year: int | None = None
+    city: str | None = None
+    aliases: tuple[str, ...] = ()
+
+    @property
+    def year(self) -> int | None:
+        return self.birth_date.year if self.birth_date is not None else self.birth_year
+
+    def variants(self) -> list[tuple[str, str | None, str | None]]:
+        result: list[tuple[str, str | None, str | None]] = []
+        if self.last_name and self.first_name:
+            middle = (self.middle_name or "").lower() or None
+            result.append((self.last_name.lower(), self.first_name.lower(), middle))
+        for full_name in (self.display_name, *self.aliases):
+            result.extend(name_variants(name_tokens(full_name)))
+        return result
+
+
+@dataclass(frozen=True)
+class Score:
+    athlete_id: int
+    score: float
+    breakdown: dict[str, float]
+    tolerant: bool = False
+    year_off: bool = False
+
+    def as_json(self) -> dict[str, Any]:
+        return {"athlete_id": self.athlete_id, "score": round(self.score, 4), "breakdown": self.breakdown,
+                "tolerant": self.tolerant, "year_off": self.year_off}
+
+
+@dataclass
+class Decision:
+    action: Literal["auto", "pending", "none"]
+    best: Score | None = None
+    candidates: list[Score] = field(default_factory=list)
+
+
+def row_info(row: dict[str, Any], event_year: int | None, sber: bool) -> RowInfo:
+    """Собирает RowInfo; год, выведенный из возраста, хранится интервалом [E-age-1, E-age]."""
+    birth_date = row.get("birth_date")
+    if isinstance(birth_date, str):
+        try:
+            birth_date = date.fromisoformat(birth_date[:10])
+        except ValueError:
+            birth_date = None
+    year = row.get("birth_year")
+    derived = None
+    age = row.get("age")
+    if year is None and birth_date is None and age is not None and event_year is not None:
+        derived = (event_year - age - 1, event_year - age)
+    gender = row.get("gender")
+    return RowInfo(
+        name=row.get("full_name_raw") or "", gender=gender if gender in {"M", "F"} else None,
+        birth_date=birth_date, birth_year=year, derived_years=derived, city=row.get("city"), sber=sber,
+    )
+
+
+def _best_name_parts(row: RowInfo, candidate: Candidate) -> dict[str, float] | None:
+    best: tuple[float, dict[str, float]] | None = None
+    for r_sur, r_first, r_pat in name_variants(name_tokens(row.name)):
+        for c_sur, c_first, c_pat in candidate.variants():
+            parts = {"surname": name_similarity(r_sur, c_sur), "first_name": name_similarity(r_first, c_first),
+                     "patronymic": name_similarity(r_pat, c_pat)}
+            present = {key: value for key, value in parts.items() if value is not None}
+            if not present:
+                continue
+            weight = sum(WEIGHTS[key] for key in present)
+            total = sum(WEIGHTS[key] * value for key, value in present.items()) / weight
+            if best is None or total > best[0]:
+                best = (total, present)
+    return best[1] if best else None
+
+
+def _birth_part(row: RowInfo, candidate: Candidate) -> tuple[float | None, bool, bool] | None:
+    bounds, year = row.year_bounds, candidate.year
+    if bounds is None or year is None:
+        return None, False, False
+    low, high = bounds
+    distance = 0 if low <= year <= high else min(abs(year - low), abs(year - high))
+    if distance > (0 if row.derived_years is not None else 1):
+        return None
+    if row.birth_date is not None and candidate.birth_date is not None:
+        return (1.0 if row.birth_date == candidate.birth_date else 0.5), False, distance == 1
+    if row.derived_years is not None:
+        return 0.8, year != high, False
+    return (1.0 if distance == 0 else 0.5), False, distance == 1
+
+
+def score_candidate(row: RowInfo, candidate: Candidate) -> Score | None:
+    """Оценка 0..1 по полям, присутствующим с обеих сторон; None при жёстком отказе."""
+    if row.gender and candidate.gender and row.gender != candidate.gender:
+        return None
+    birth = _birth_part(row, candidate)
+    if birth is None:
+        return None
+    parts = _best_name_parts(row, candidate)
+    if parts is None:
+        return None
+    value, tolerant, year_off = birth
+    if value is not None:
+        parts["birth"] = value
+    if row.city and candidate.city:
+        parts["city"] = 1.0 if fold(row.city) == fold(candidate.city) else 0.0
+    if row.sber:
+        parts["club"] = 1.0
+    weight = sum(WEIGHTS[key] for key in parts)
+    score = sum(WEIGHTS[key] * item for key, item in parts.items()) / weight
+    return Score(candidate.athlete_id, score, {key: round(item, 4) for key, item in parts.items()},
+                 tolerant=tolerant, year_off=year_off)
+
+
+def rank_candidates(row: RowInfo, candidates: list[Candidate]) -> list[Score]:
+    """Оценивает кандидатов, отбрасывает жёсткие отказы, оставляет топ-5 по убыванию оценки."""
+    scores = [score for candidate in candidates if (score := score_candidate(row, candidate)) is not None]
+    scores.sort(key=lambda item: (-item.score, item.athlete_id))
+    return scores[:MAX_CANDIDATES]
+
+
+def decide(
+    row: RowInfo, scores: list[Score], auto: float = DEFAULT_AUTO_THRESHOLD,
+    review: float = DEFAULT_REVIEW_THRESHOLD,
+) -> Decision:
+    """Автопривязка только при единственном уверенном кандидате и данных о рождении в строке; спорное уходит в модерацию."""
+    review = min(review, auto)
+    viable = [item for item in scores if item.score >= review]
+    if not viable:
+        return Decision("none")
+    best = viable[0]
+    confident = sum(item.score >= auto for item in scores)
+    ambiguous_tolerance = best.tolerant and len(viable) > 1
+    if (best.score >= auto and confident == 1 and "birth" in best.breakdown and not best.year_off
+            and not ambiguous_tolerance):
+        return Decision("auto", best, viable)
+    return Decision("pending", best, viable)

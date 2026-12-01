@@ -21,6 +21,7 @@ from app.core.postgres import SessionDep
 from app.core.repository import ReadRepository
 from app.modules.auth.service import revoke_user_sessions
 from app.modules.privacy.service import not_employee_since_set, not_employee_transition_action
+from app.modules.rating.calculator import SPORT_SQL
 from app.modules.rating.recalculation import get_unverified_queue
 from app.modules.rating.schemas import VerifyQueueDecision, VerifyQueueDecisionResponse, VerifyQueueItem
 
@@ -38,7 +39,7 @@ class VerifyQueueRepository(ReadRepository):
         await self.execute(
             f"""
             UPDATE athlete
-            SET employee_status = :new_status, {not_employee_since_set("new_status")}
+            SET employee_status = :new_status, review_reason = NULL, {not_employee_since_set("new_status")}
             WHERE id = :athlete_id
             """,
             {"athlete_id": athlete_id, "new_status": new_status},
@@ -52,12 +53,13 @@ class VerifyQueueRepository(ReadRepository):
 
     async def get_athlete_sports(self, athlete_id: int) -> list[str]:
         rows = await self.rows(
-            """
-            SELECT DISTINCT COALESCE(ra.sport, c.sport_type, 'run') AS sport
-            FROM result r
+            f"""
+            SELECT DISTINCT {SPORT_SQL} AS sport
+            FROM result_athlete l
+            JOIN result r ON r.id = l.result_id
             JOIN race ra ON ra.id = r.race_id
-            LEFT JOIN competition c ON c.id = ra.competition_id
-            WHERE r.athlete_id = :athlete_id
+            JOIN competition c ON c.id = ra.competition_id
+            WHERE l.athlete_id = :athlete_id
             """,
             {"athlete_id": athlete_id},
         )
@@ -119,6 +121,7 @@ async def get_verify_queue(
                 points=float(r["points"]),
                 starts_count=r["starts_count"] or 0,
                 employee_status=r["employee_status"] or "presumed",
+                review_reason=r.get("review_reason"),
                 linked_user_id=r["linked_user_id"],
                 linked_username=r["linked_username"],
                 linked_user_email=r["linked_user_email"],

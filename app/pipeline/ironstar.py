@@ -9,6 +9,22 @@ from parser_running.normalize import GENDER_RR, STATUS_RR, to_seconds
 from parser_running.rr_platform import PAGE, RRClient
 
 
+def _today():
+    return date.today()
+
+
+def _final_note(flagged, event):
+    if flagged:
+        return True, None
+    finished = date.fromisoformat((event.get("endDate") or event["beginDate"])[:10])
+    age = (_today() - finished).days
+    if age < FINAL_AFTER_DAYS:
+        return False, None
+    return True, (
+        f"Финальность по сроку: протокол не помечен финальным, старт завершён {age} дн. назад"
+    )
+
+
 def _position(value):
     return value if type(value) is int and value > 0 else None
 
@@ -34,6 +50,7 @@ def _distance(raw_race, options):
     return None
 
 
+FINAL_AFTER_DAYS = 14
 LEG_CODES = {"swimming": "swim", "cycling": "bike", "running": "run"}
 SPLIT_ORDER = ("swim", "t1", "bike", "t2", "run")
 
@@ -165,7 +182,8 @@ def fetch_event(event_code: str) -> dict:
                 raise PilotRejected("Invalid or duplicate IRONSTAR race")
             seen.add(race_id)
             options = client.race_options(race_id)
-            if options.get("isFinalProtocol") is not True:
+            final, final_note = _final_note(options.get("isFinalProtocol") is True, event)
+            if not final:
                 continue
             place_by = "gun" if raw_race.get("resultsCalculationMethod") == 1 else "chip"
             raw_rows, count = (_relay_results(client, event["id"], race_id) if relay
@@ -178,7 +196,7 @@ def fetch_event(event_code: str) -> dict:
             race = {"external_id": race_id, "name_raw": raw_race.get("name"), "sport": "triathlon",
                     "race_type": "relay" if relay else "individual", "place_by": place_by,
                     "distance_km": _distance(raw_race, options), "timing_type": raw_race.get("timingType"),
-                    "is_final": True, "total_count": count, "source_discipline": discipline,
+                    "is_final": True, "final_note": final_note, "total_count": count, "source_discipline": discipline,
                     "url": f"{comp['url']}/{raw_race['code']}" if raw_race.get("code") else comp["url"]}
             races.append({"race": race, "rows": rows})
         if not races:

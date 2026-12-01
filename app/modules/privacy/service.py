@@ -33,6 +33,10 @@ def not_employee_since_set(status_param: str) -> str:
 
 NOT_EMPLOYEE_CLOCK = "COALESCE(not_employee_since, created_at)"
 
+DROP_ANONYMIZED_PROPOSALS_SQL = """
+DELETE FROM link_proposal p USING result r WHERE r.id = p.result_id AND r.is_anonymized
+"""
+
 _ANONYMIZE_SET = """
     full_name_raw = 'Участник', bib = NULL, club_raw = NULL, club_id = NULL, club_source = NULL,
     city = NULL, region = NULL, country = NULL, birth_date = NULL, source_profile_id = NULL,
@@ -58,6 +62,7 @@ async def anonymize_non_employee_results(session: AsyncSession) -> int:
     )
     res = await session.execute(query)
     await session.execute(text(anonymize_non_employee_members_sql()))
+    await session.execute(text(DROP_ANONYMIZED_PROPOSALS_SQL))
     return res.rowcount or 0
 
 
@@ -75,6 +80,7 @@ async def anonymize_athlete_results(session: AsyncSession, athlete_id: int, acto
         {"athlete_id": athlete_id},
     )
     rows = res.rowcount or 0
+    await session.execute(text(DROP_ANONYMIZED_PROPOSALS_SQL))
     members = await session.execute(text(anonymize_athlete_members_sql()), {"athlete_id": athlete_id})
     member_rows = members.rowcount or 0
     if rows or member_rows:
@@ -293,6 +299,7 @@ async def _anonymize_new_rows(session: AsyncSession, athlete_id: int, window_sta
         ),
         {"athlete_id": athlete_id, "window_start": window_start, "since": since},
     )
+    await session.execute(text(DROP_ANONYMIZED_PROPOSALS_SQL))
     members = await session.execute(
         text(anonymize_new_members_sql()),
         {"athlete_id": athlete_id, "window_start": window_start, "since": since},

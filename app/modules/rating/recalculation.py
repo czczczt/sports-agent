@@ -63,7 +63,7 @@ async def get_top_n_setting(session: Any) -> int:
     return 10
 
 
-UNVERIFIED_QUEUE_SQL = """
+UNVERIFIED_QUEUE_SQL = f"""
     WITH latest_period AS (
         SELECT DISTINCT ON (sport) sport, period_start, period_end
         FROM rating_entry
@@ -82,6 +82,7 @@ UNVERIFIED_QUEUE_SQL = """
             a.birth_date,
             a.birth_year,
             a.employee_status,
+            a.review_reason,
             re.points,
             re.starts_count,
             re.sport,
@@ -97,7 +98,7 @@ UNVERIFIED_QUEUE_SQL = """
           AND a.is_hidden = FALSE
           AND (a.employee_status IS NULL OR a.employee_status != 'not_employee')
     )
-    SELECT
+    (SELECT
         ra.athlete_id,
         ra.display_name,
         ra.first_name,
@@ -111,14 +112,36 @@ UNVERIFIED_QUEUE_SQL = """
         ra.points,
         ra.starts_count,
         ra.employee_status,
+        ra.review_reason,
         u.id AS linked_user_id,
         u.username AS linked_username,
         u.email AS linked_user_email
     FROM ranked_athletes ra
     LEFT JOIN app_user u ON u.athlete_id = ra.athlete_id
-    WHERE ra.rank <= :top_n
-      AND (ra.employee_status IS NULL OR ra.employee_status != 'confirmed')
-    ORDER BY ra.sport, ra.gender, ra.rank
+    WHERE (ra.rank <= :top_n OR ra.review_reason IS NOT NULL)
+      AND (ra.employee_status IS NULL OR ra.employee_status != 'confirmed'))
+    UNION ALL
+    (SELECT
+        a.id, a.display_name, a.first_name, a.last_name, a.middle_name, a.gender, a.birth_date, a.birth_year,
+        fs.sport, 0::bigint, 0::numeric, COALESCE(a.starts_count, 0), a.employee_status, a.review_reason,
+        u.id, u.username, u.email
+    FROM athlete a
+    CROSS JOIN LATERAL (
+        SELECT {SPORT_SQL} AS sport
+        FROM result_athlete l
+        JOIN result r ON r.id = l.result_id
+        JOIN race ra ON ra.id = r.race_id
+        JOIN competition c ON c.id = ra.competition_id
+        WHERE l.athlete_id = a.id
+        ORDER BY r.id
+        LIMIT 1
+    ) fs
+    LEFT JOIN app_user u ON u.athlete_id = a.id
+    WHERE a.review_reason IS NOT NULL AND a.is_hidden = FALSE
+      AND (a.employee_status IS NULL OR a.employee_status NOT IN ('confirmed', 'not_employee'))
+      AND (CAST(:sports AS text[]) IS NULL OR fs.sport = ANY(CAST(:sports AS text[])))
+      AND NOT EXISTS (SELECT 1 FROM ranked_athletes x WHERE x.athlete_id = a.id))
+    ORDER BY sport, gender, rank
 """
 
 
@@ -159,7 +182,7 @@ async def confirm_athlete_employee(
     ).scalar() or "presumed"
 
     await session.execute(
-        text("UPDATE athlete SET employee_status = 'confirmed', not_employee_since = NULL WHERE id = :id"),
+        text("UPDATE athlete SET employee_status = 'confirmed', not_employee_since = NULL, review_reason = NULL WHERE id = :id"),
         {"id": athlete_id},
     )
 

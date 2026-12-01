@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -78,6 +78,7 @@ class VerifyQueueItem(BaseModel):
     points: float
     starts_count: int = 0
     employee_status: str | None = "presumed"
+    review_reason: Literal["club_pattern_excluded"] | None = None
     linked_user_id: int | None = None
     linked_username: str | None = None
     linked_user_email: str | None = None
