@@ -1,7 +1,8 @@
 import { paths } from './paths';
 import type { IconName } from '@/shared/ui';
 
-export type Section = 'events' | 'rating' | 'search' | 'agent' | 'admin' | 'status' | 'collection' | 'manage';
+export type Section =
+  'events' | 'rating' | 'search' | 'agent' | 'admin' | 'status' | 'collection' | 'manage' | 'account';
 
 export interface NavItem {
   section: Section;
@@ -9,6 +10,8 @@ export interface NavItem {
   label: string;
   icon: IconName;
   mobile: boolean;
+  shortLabel?: string;
+  group?: 'admin';
   captainTo?: string;
 }
 
@@ -16,14 +19,23 @@ export const NAV_ITEMS: NavItem[] = [
   { section: 'events', to: paths.events, label: 'Старты', icon: 'calendar', mobile: true },
   { section: 'rating', to: paths.rating, label: 'Рейтинг', icon: 'trophy', mobile: true },
   { section: 'search', to: paths.search, label: 'Найти себя', icon: 'user', mobile: true },
-  { section: 'admin', to: paths.adminRequests, label: 'Заявки', icon: 'flag', mobile: false },
-  { section: 'agent', to: paths.agentReview, label: 'Правки агента', icon: 'spark', mobile: false },
+  { section: 'admin', to: paths.adminRequests, label: 'Модерация', icon: 'flag', mobile: false },
+  {
+    section: 'agent',
+    to: paths.agentReview,
+    label: 'Правки агента',
+    icon: 'spark',
+    mobile: false,
+    group: 'admin',
+  },
   {
     section: 'collection',
     to: paths.adminCollection,
     label: 'Обновление данных',
+    shortLabel: 'Данные',
     icon: 'spark',
     mobile: true,
+    group: 'admin',
   },
   {
     section: 'manage',
@@ -32,6 +44,7 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Управление',
     icon: 'flag',
     mobile: false,
+    group: 'admin',
   },
-  { section: 'status', to: paths.status, label: 'Статус', icon: 'pulse', mobile: false },
+  { section: 'status', to: paths.status, label: 'Статус', icon: 'pulse', mobile: false, group: 'admin' },
 ];

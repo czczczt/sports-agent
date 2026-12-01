@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { RouterProvider, createMemoryRouter } from 'react-router-dom';
 import { expect, it } from 'vitest';
@@ -62,5 +63,6 @@ it('админ видит все подразделы управления', asy
   for (const name of ['Сводка', 'Спортсмены', 'Пользователи', 'Источники', 'Клубы Сбера', 'Настройки']) {
     expect(await screen.findByRole('link', { name })).toBeTruthy();
   }
-  expect(screen.getAllByRole('link', { name: 'Управление' })[0]?.getAttribute('href')).toBe('/admin/summary');
+  await userEvent.click(screen.getByRole('button', { name: 'Админ' }));
+  expect(screen.getByRole('link', { name: 'Управление' }).getAttribute('href')).toBe('/admin/summary');
 });
