@@ -307,7 +307,7 @@ remote() {
   local cmd
   cmd=$(printf '%q ' sudo -n -H -u "$PROJECT_USER" -- bash -s -- "$BASE" "$@")
   # shellcheck disable=SC2029
-  printf '%s\n' "$REMOTE_SCRIPT" | ssh "${SSH_OPTS[@]}" "$HOST" "$cmd"
+  printf '%s\n' "$REMOTE_SCRIPT" | ssh "${SSH_OPTS[@]}" "$HOST" "cd / && $cmd"
 }
 
 ship() {
@@ -321,7 +321,7 @@ ship() {
     'set -Eeuo pipefail; dest=$1/releases/$2; rm -rf "$dest"; mkdir -p "$dest"; tar -x -C "$dest"; touch "$dest/.complete"' \
     _ "$BASE" "$short")
   # shellcheck disable=SC2029
-  git -C "$ROOT" archive --format=tar "$sha" -- "${SHIP_PATHS[@]}" | ssh "${SSH_OPTS[@]}" "$HOST" "$cmd"
+  git -C "$ROOT" archive --format=tar "$sha" -- "${SHIP_PATHS[@]}" | ssh "${SSH_OPTS[@]}" "$HOST" "cd / && $cmd"
 }
 
 cmd_deploy() {

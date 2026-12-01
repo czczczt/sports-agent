@@ -6,7 +6,6 @@ from types import SimpleNamespace
 import pytest
 
 from app.pipeline import ironstar
-from app.pipeline.errors import PilotRejected
 from app.pipeline.validation import validate_event
 
 SAMPLE = json.loads((Path(__file__).parent / "fixtures" / "ironstar_splits.json").read_text(encoding="utf-8"))
@@ -70,11 +69,24 @@ def test_two_person_relay_gives_one_member_two_legs(monkeypatch):
     assert sorted(m["legs"] for m in team["members"]) == [1, 2]
 
 
-def test_finished_team_with_missing_stages_is_rejected(monkeypatch):
+def test_finished_team_with_invalid_legs_is_saved_without_members_and_noted(monkeypatch):
     relay = copy.deepcopy(SAMPLE["relay"])
     relay["stagesResults"] = relay["stagesResults"][:3]
-    with pytest.raises(PilotRejected, match="relay members"):
-        fetch(monkeypatch, relay=relay)
+    race = fetch(monkeypatch, relay=relay)["races"][1]
+    assert "members" not in race["rows"][0]
+    assert race["race"]["final_note"] == "Состав эстафеты не распознан у 1 команд"
+
+
+def test_four_legs_per_member_relay_is_member_less(monkeypatch):
+    relay = copy.deepcopy(SAMPLE["relay"])
+    relay["stagesResults"] = relay["stagesResults"] * 4
+    assert "members" not in fetch(monkeypatch, relay=relay)["races"][1]["rows"][0]
+
+
+def test_duplicate_member_ids_do_not_reject_event(monkeypatch):
+    relay = copy.deepcopy(SAMPLE["relay"])
+    relay["participants"][1]["participantId"] = relay["participants"][0]["participantId"]
+    assert "members" not in fetch(monkeypatch, relay=relay)["races"][1]["rows"][0]
 
 
 def test_row_without_stage_results_has_no_splits(monkeypatch):
