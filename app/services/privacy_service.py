@@ -24,6 +24,8 @@ def not_employee_since_set(status_param: str) -> str:
     )
 
 
+NOT_EMPLOYEE_CLOCK = "COALESCE(not_employee_since, created_at)"
+
 _ANONYMIZE_SET = """
     full_name_raw = 'Участник', bib = NULL, club_raw = NULL, club_id = NULL, club_source = NULL,
     city = NULL, region = NULL, country = NULL, birth_date = NULL, source_profile_id = NULL,
@@ -157,9 +159,9 @@ def not_employee_transition_action(old_status: str | None, new_status: str | Non
 async def _overdue_not_employee_ids(session: AsyncSession, cutoff: datetime, after_id: int, limit: int) -> list[int]:
     res = await session.execute(
         text(
-            """
+            f"""
             SELECT id FROM athlete
-            WHERE employee_status = 'not_employee' AND not_employee_since <= :cutoff AND id > :after_id
+            WHERE employee_status = 'not_employee' AND {NOT_EMPLOYEE_CLOCK} <= :cutoff AND id > :after_id
             ORDER BY id
             LIMIT :limit
             """
@@ -172,9 +174,9 @@ async def _overdue_not_employee_ids(session: AsyncSession, cutoff: datetime, aft
 async def _anonymize_if_still_overdue(session: AsyncSession, athlete_id: int, cutoff: datetime) -> int:
     locked = await session.execute(
         text(
-            """
+            f"""
             SELECT id FROM athlete
-            WHERE id = :athlete_id AND employee_status = 'not_employee' AND not_employee_since <= :cutoff
+            WHERE id = :athlete_id AND employee_status = 'not_employee' AND {NOT_EMPLOYEE_CLOCK} <= :cutoff
             FOR UPDATE
             """
         ),

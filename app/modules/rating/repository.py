@@ -1,10 +1,13 @@
+import logging
 from typing import Any
 
 from sqlalchemy import text
 
 from app.core.repository import ReadRepository
 from app.modules.rating.calculator import RATING_PERIOD_DAYS
-from app.modules.rating.periods import birth_year_bounds, matches_age_group
+from app.modules.rating.periods import birth_year_bounds, matches_age_group, ski_season_label
+
+logger = logging.getLogger(__name__)
 
 FORMULA_VERSION = "run-v1"
 
@@ -20,6 +23,17 @@ class RatingRepository(ReadRepository):
         return await self.session.execute(
             text(sql), {f"p{i}": v for i, v in enumerate(args)}
         )
+
+    async def _rl_points_map(self, season_day: Any) -> dict[int, float]:
+        if not await self.fetchval("SELECT to_regclass('rl_points') IS NOT NULL"):
+            logger.warning("Таблица rl_points отсутствует, очки RL не учитываются")
+            return {}
+        rl_rows = await self.fetch(
+            """SELECT DISTINCT ON (athlete_id) athlete_id, points FROM rl_points
+               WHERE season = ? ORDER BY athlete_id, computed_at DESC""",
+            ski_season_label(season_day),
+        )
+        return {r["athlete_id"]: float(r["points"]) for r in rl_rows}
 
     async def fetch(self, query, *args):
         return (await self._query(query, args)).mappings().all()
@@ -137,14 +151,7 @@ class RatingRepository(ReadRepository):
             )
 
             # Для лыж учитываем очки RL
-            if sport == "ski":
-                try:
-                    rl_rows = await self.fetch("SELECT athlete_id, points FROM rl_points")
-                    rl_map = {r["athlete_id"]: float(r["points"]) for r in rl_rows}
-                except Exception:
-                    rl_map = {}
-            else:
-                rl_map = {}
+            rl_map = await self._rl_points_map(end_date) if sport == "ski" else {}
 
             processed = []
             for r in cut_rows:
@@ -176,10 +183,9 @@ class RatingRepository(ReadRepository):
                 s_lower = search.lower().replace("ё", "е")
                 processed = [p for p in processed if s_lower in p["display_name"].lower().replace("ё", "е")]
 
-            # Определение rank_delta по снимку за предыдущий месяц (~30 дней)
-            target_snap_date = end_date - timedelta(days=30)
             snap_map: dict[int, int] = {}
-            try:
+            if window is None:
+                target_snap_date = end_date - timedelta(days=30)
                 prev_snaps = await self.fetch(
                     """
                     SELECT athlete_id, rank
@@ -193,8 +199,6 @@ class RatingRepository(ReadRepository):
                     sport, sport, target_snap_date,
                 )
                 snap_map = {s["athlete_id"]: int(s["rank"]) for s in prev_snaps}
-            except Exception:
-                pass
 
             total_count = len(processed)
             ranked_rows = []
@@ -232,7 +236,6 @@ class RatingRepository(ReadRepository):
                 )
                 return {**dict(version), "sport": sport, "rows": rows, "total": total}
 
-        # Ищем период в rating_entry или fallback на running_athlete_rating
         period = await self.fetchrow(
             """
             SELECT period_start, period_end
@@ -243,141 +246,73 @@ class RatingRepository(ReadRepository):
             """,
             sport,
         )
-        if not period and sport == "run":
-            period = await self.fetchrow(
-                """
-                SELECT period_start, period_end
-                FROM running_athlete_rating
-                WHERE formula_version = ?
-                ORDER BY period_end DESC
-                LIMIT 1
-                """,
-                FORMULA_VERSION,
-            )
 
         if not period:
             return {"sport": sport, "period_start": None, "period_end": None, "rows": [], "total": 0}
 
-        # Загрузка строк из rating_entry или fallback
         conditions = [
+            "re.sport = ?",
+            "re.period_type = 'rolling'",
+            "re.period_start = ?",
+            "re.period_end = ?",
             "a.is_hidden = FALSE",
             "a.employee_status != 'not_employee'",
         ]
+        params: list[Any] = [sport, period["period_start"], period["period_end"]]
+        if gender in ("M", "F"):
+            conditions.append("a.gender = ?")
+            params.append(gender)
+        if age_group:
+            year_min, year_max = birth_year_bounds(age_group, int(str(period["period_end"])[:4]))
+            if year_min is not None:
+                conditions.append("a.birth_year >= ?")
+                params.append(year_min)
+            conditions.append("a.birth_year <= ?")
+            params.append(year_max)
+        if search:
+            conditions.append("a.name_key LIKE ?")
+            params.append(f"%{search.lower().replace('ё', 'е')}%")
 
-        try:
-            # Пробуем rating_entry
-            conditions_re = [
-                "re.sport = ?",
-                "re.period_type = 'rolling'",
-                "re.period_start = ?",
-                "re.period_end = ?",
-            ] + conditions
-            params_re: list[Any] = [sport, period["period_start"], period["period_end"]]
-            if gender in ("M", "F"):
-                conditions_re.append("a.gender = ?")
-                params_re.append(gender)
-            if age_group:
-                year_min, year_max = birth_year_bounds(age_group, int(str(period["period_end"])[:4]))
-                if year_min is not None:
-                    conditions_re.append("a.birth_year >= ?")
-                    params_re.append(year_min)
-                conditions_re.append("a.birth_year <= ?")
-                params_re.append(year_max)
-            if search:
-                conditions_re.append("a.name_key LIKE ?")
-                params_re.append(f"%{search.lower().replace('ё', 'е')}%")
-
-            where_re = " AND ".join(conditions_re)
-            raw_rows = await self.fetch(
-                f"""
-                SELECT re.rank, a.id AS athlete_id, a.display_name, a.birth_year,
-                       a.gender, re.points, re.best_points, re.starts_count
-                FROM rating_entry re
-                JOIN athlete a ON a.id = re.athlete_id
-                WHERE {where_re}
-                ORDER BY re.points DESC, re.best_points DESC, re.starts_count DESC, re.athlete_id
-                LIMIT ?
-                """,
-                *params_re,
-                limit,
-            )
-            total = await self.fetchval(
-                f"""
-                SELECT COUNT(*)
-                FROM rating_entry re
-                JOIN athlete a ON a.id = re.athlete_id
-                WHERE {where_re}
-                """,
-                *params_re,
-            )
-        except Exception:
-            raw_rows = []
-            total = 0
-
-        if not raw_rows and sport == "run":
-            conditions_rar = [
-                "ar.formula_version = ?",
-                "ar.period_start = ?",
-                "ar.period_end = ?",
-            ] + conditions
-            params_rar: list[Any] = [FORMULA_VERSION, period["period_start"], period["period_end"]]
-            if gender in ("M", "F"):
-                conditions_rar.append("a.gender = ?")
-                params_rar.append(gender)
-            if age_group:
-                year_min, year_max = birth_year_bounds(age_group, int(str(period["period_end"])[:4]))
-                if year_min is not None:
-                    conditions_rar.append("a.birth_year >= ?")
-                    params_rar.append(year_min)
-                conditions_rar.append("a.birth_year <= ?")
-                params_rar.append(year_max)
-            if search:
-                conditions_rar.append("a.name_key LIKE ?")
-                params_rar.append(f"%{search.lower().replace('ё', 'е')}%")
-
-            where_rar = " AND ".join(conditions_rar)
-            raw_rows = await self.fetch(
-                f"""
-                SELECT ar.rank, a.id AS athlete_id, a.display_name, a.birth_year,
-                       a.gender, ar.points, ar.best_points, ar.starts_count
-                FROM running_athlete_rating ar
-                JOIN athlete a ON a.id = ar.athlete_id
-                WHERE {where_rar}
-                ORDER BY ar.points DESC, ar.best_points DESC, ar.starts_count DESC, ar.athlete_id
-                LIMIT ?
-                """,
-                *params_rar,
-                limit,
-            )
-            total = await self.fetchval(
-                f"""
-                SELECT COUNT(*)
-                FROM running_athlete_rating ar
-                JOIN athlete a ON a.id = ar.athlete_id
-                WHERE {where_rar}
-                """,
-                *params_rar,
-            )
+        where = " AND ".join(conditions)
+        raw_rows = await self.fetch(
+            f"""
+            SELECT re.rank, a.id AS athlete_id, a.display_name, a.birth_year,
+                   a.gender, re.points, re.best_points, re.starts_count
+            FROM rating_entry re
+            JOIN athlete a ON a.id = re.athlete_id
+            WHERE {where}
+            ORDER BY re.points DESC, re.best_points DESC, re.starts_count DESC, re.athlete_id
+            LIMIT ?
+            """,
+            *params,
+            limit,
+        )
+        total = await self.fetchval(
+            f"""
+            SELECT COUNT(*)
+            FROM rating_entry re
+            JOIN athlete a ON a.id = re.athlete_id
+            WHERE {where}
+            """,
+            *params,
+        )
 
         # Вычисляем rank_delta по rating_snapshot за прошлый месяц
         snap_map = {}
-        try:
-            p_end_date = date.fromisoformat(str(period["period_end"])[:10])
-            prev_snaps = await self.fetch(
-                """
-                SELECT athlete_id, rank
-                FROM rating_snapshot
-                WHERE sport = ?
-                  AND taken_on = (
-                      SELECT MAX(taken_on) FROM rating_snapshot
-                      WHERE sport = ? AND taken_on <= ?
-                  )
-                """,
-                sport, sport, p_end_date - timedelta(days=30),
-            )
-            snap_map = {s["athlete_id"]: int(s["rank"]) for s in prev_snaps}
-        except Exception:
-            pass
+        p_end_date = date.fromisoformat(str(period["period_end"])[:10])
+        prev_snaps = await self.fetch(
+            """
+            SELECT athlete_id, rank
+            FROM rating_snapshot
+            WHERE sport = ?
+              AND taken_on = (
+                  SELECT MAX(taken_on) FROM rating_snapshot
+                  WHERE sport = ? AND taken_on <= ?
+              )
+            """,
+            sport, sport, p_end_date - timedelta(days=30),
+        )
+        snap_map = {s["athlete_id"]: int(s["rank"]) for s in prev_snaps}
 
         rows = [
             {
@@ -445,8 +380,9 @@ class RatingRepository(ReadRepository):
         if not period:
             period = await self.fetchrow(
                 """
-                SELECT period_start, period_end FROM running_athlete_rating
-                WHERE formula_version = ? ORDER BY period_end DESC LIMIT 1
+                SELECT period_start, period_end FROM rating_entry
+                WHERE sport = 'run' AND period_type = 'rolling' AND formula_version = ?
+                ORDER BY period_end DESC LIMIT 1
                 """,
                 FORMULA_VERSION,
             )
@@ -601,12 +537,7 @@ class RatingRepository(ReadRepository):
             ("trail", "trail-v1", "ra.sport = 'trail'"),
         ]
 
-        rl_map: dict[int, float] = {}
-        try:
-            rl_rows = await self.fetch("SELECT athlete_id, points FROM rl_points")
-            rl_map = {r["athlete_id"]: float(r["points"]) for r in rl_rows}
-        except Exception:
-            pass
+        rl_map = await self._rl_points_map(end_date)
 
         run_aggregates: list[dict[str, Any]] = []
 
@@ -656,118 +587,79 @@ class RatingRepository(ReadRepository):
                 run_aggregates = processed_aggs
 
             # Clean and insert rating_entry and rating_snapshot
-            try:
-                await self.session.execute(
-                    text(
-                        """
-                        DELETE FROM rating_entry
-                        WHERE sport = :sp AND period_type = 'rolling'
-                          AND period_start = :p_start AND period_end = :p_end
-                        """
-                    ),
-                    {"sp": sp, "p_start": start_str, "p_end": end_str},
-                )
-                for rank, item in enumerate(processed_aggs, 1):
-                    await self.session.execute(
-                        text(
-                            """
-                            INSERT INTO rating_entry (
-                                sport, period_type, period_start, period_end,
-                                athlete_id, formula_version, points, best_points, starts_count, rank
-                            ) VALUES (
-                                :sport, 'rolling', :period_start, :period_end,
-                                :athlete_id, :formula_version, :points, :best_points, :starts_count, :rank
-                            )
-                            ON CONFLICT (sport, period_type, period_start, period_end, athlete_id) DO UPDATE SET
-                                points = EXCLUDED.points,
-                                best_points = EXCLUDED.best_points,
-                                starts_count = EXCLUDED.starts_count,
-                                rank = EXCLUDED.rank
-                            """
-                        ),
-                        {
-                            "sport": sp,
-                            "period_start": start_str,
-                            "period_end": end_str,
-                            "athlete_id": item["athlete_id"],
-                            "formula_version": f_ver,
-                            "points": item["points"],
-                            "best_points": item["best_points"],
-                            "starts_count": item["starts_count"],
-                            "rank": rank,
-                        },
-                    )
-
-                # Snapshot for ▲▼ dynamics
-                await self.session.execute(
-                    text(
-                        """
-                        DELETE FROM rating_snapshot
-                        WHERE sport = :sp AND taken_on = :t_on
-                        """
-                    ),
-                    {"sp": sp, "t_on": end_date},
-                )
-                for rank, item in enumerate(processed_aggs, 1):
-                    await self.session.execute(
-                        text(
-                            """
-                            INSERT INTO rating_snapshot (
-                                sport, taken_on, athlete_id, rank, points
-                            ) VALUES (
-                                :sport, :taken_on, :athlete_id, :rank, :points
-                            )
-                            ON CONFLICT (sport, taken_on, athlete_id) DO UPDATE SET
-                                rank = EXCLUDED.rank,
-                                points = EXCLUDED.points
-                            """
-                        ),
-                        {
-                            "sport": sp,
-                            "taken_on": end_date,
-                            "athlete_id": item["athlete_id"],
-                            "rank": rank,
-                            "points": item["points"],
-                        },
-                    )
-            except Exception:
-                pass
-
-        # Legacy running_athlete_rating synchronization
-        await self.session.execute(
-            text(
-                """
-                DELETE FROM running_athlete_rating
-                WHERE formula_version = :ver AND period_start = :p_start AND period_end = :p_end
-                """
-            ),
-            {"ver": formula_version, "p_start": start_str, "p_end": end_str},
-        )
-
-        for rank, agg in enumerate(run_aggregates, 1):
             await self.session.execute(
                 text(
                     """
-                    INSERT INTO running_athlete_rating (
-                        athlete_id, formula_version, period_start, period_end,
-                        points, best_points, starts_count, rank
-                    ) VALUES (
-                        :athlete_id, :formula_version, :period_start, :period_end,
-                        :points, :best_points, :starts_count, :rank
-                    )
+                    DELETE FROM rating_entry
+                    WHERE sport = :sp AND period_type = 'rolling'
+                      AND period_start = :p_start AND period_end = :p_end
                     """
                 ),
-                {
-                    "athlete_id": agg["athlete_id"],
-                    "formula_version": formula_version,
-                    "period_start": start_str,
-                    "period_end": end_str,
-                    "points": agg["points"],
-                    "best_points": agg["best_points"],
-                    "starts_count": agg["starts_count"],
-                    "rank": rank,
-                },
+                {"sp": sp, "p_start": start_str, "p_end": end_str},
             )
+            for rank, item in enumerate(processed_aggs, 1):
+                await self.session.execute(
+                    text(
+                        """
+                        INSERT INTO rating_entry (
+                            sport, period_type, period_start, period_end,
+                            athlete_id, formula_version, points, best_points, starts_count, rank
+                        ) VALUES (
+                            :sport, 'rolling', :period_start, :period_end,
+                            :athlete_id, :formula_version, :points, :best_points, :starts_count, :rank
+                        )
+                        ON CONFLICT (sport, period_type, period_start, period_end, athlete_id) DO UPDATE SET
+                            points = EXCLUDED.points,
+                            best_points = EXCLUDED.best_points,
+                            starts_count = EXCLUDED.starts_count,
+                            rank = EXCLUDED.rank
+                        """
+                    ),
+                    {
+                        "sport": sp,
+                        "period_start": start_str,
+                        "period_end": end_str,
+                        "athlete_id": item["athlete_id"],
+                        "formula_version": f_ver,
+                        "points": item["points"],
+                        "best_points": item["best_points"],
+                        "starts_count": item["starts_count"],
+                        "rank": rank,
+                    },
+                )
+
+            # Snapshot for ▲▼ dynamics
+            await self.session.execute(
+                text(
+                    """
+                    DELETE FROM rating_snapshot
+                    WHERE sport = :sp AND taken_on = :t_on
+                    """
+                ),
+                {"sp": sp, "t_on": end_date},
+            )
+            for rank, item in enumerate(processed_aggs, 1):
+                await self.session.execute(
+                    text(
+                        """
+                        INSERT INTO rating_snapshot (
+                            sport, taken_on, athlete_id, rank, points
+                        ) VALUES (
+                            :sport, :taken_on, :athlete_id, :rank, :points
+                        )
+                        ON CONFLICT (sport, taken_on, athlete_id) DO UPDATE SET
+                            rank = EXCLUDED.rank,
+                            points = EXCLUDED.points
+                        """
+                    ),
+                    {
+                        "sport": sp,
+                        "taken_on": end_date,
+                        "athlete_id": item["athlete_id"],
+                        "rank": rank,
+                        "points": item["points"],
+                    },
+                )
 
         await self.session.commit()
         return {

@@ -41,12 +41,16 @@ class FakeDb:
         self.anonymized = {}
         self.audits = []
         self.committed = []
+        self.sql = []
 
     def overdue(self, cutoff):
+        def clock(row):
+            return row[1] if row[1] is not None else (row[2] if len(row) > 2 else None)
+
         return sorted(
             i
-            for i, (status, since) in self.athletes.items()
-            if status == "not_employee" and since is not None and since <= cutoff
+            for i, row in self.athletes.items()
+            if row[0] == "not_employee" and clock(row) is not None and clock(row) <= cutoff
         )
 
 
@@ -66,6 +70,7 @@ class FakeSession:
 
     async def execute(self, clause, params=None):
         sql = str(clause)
+        self.db.sql.append(sql)
         if "SELECT id FROM athlete" in sql and "FOR UPDATE" not in sql:
             ids = [i for i in self.db.overdue(params["cutoff"]) if i > params["after_id"]]
             return Result(ids[: params["limit"]])
@@ -106,6 +111,23 @@ async def test_only_athletes_past_grace_are_anonymized():
     stats = await anonymize_overdue_not_employees(factory(db), grace_days=7, now=NOW)
     assert stats == {"athletes": 2, "rows": 4, "failed": 0}
     assert db.audits == [1, 2]
+
+
+@pytest.mark.asyncio
+async def test_missing_since_falls_back_to_created_at_plus_grace():
+    db = FakeDb(
+        {
+            1: ("not_employee", None, days_ago(8)),
+            2: ("not_employee", None, days_ago(3)),
+            3: ("not_employee", days_ago(2), days_ago(90)),
+            4: ("not_employee", None),
+        }
+    )
+    stats = await anonymize_overdue_not_employees(factory(db), grace_days=7, now=NOW)
+    assert stats["athletes"] == 1
+    assert db.audits == [1]
+    selects = [q for q in db.sql if "SELECT id FROM athlete" in q]
+    assert selects and all("COALESCE(not_employee_since, created_at) <= :cutoff" in q for q in selects)
 
 
 @pytest.mark.asyncio

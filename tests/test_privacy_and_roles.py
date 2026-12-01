@@ -101,9 +101,35 @@ def test_race_protocol_hides_not_employee_and_hidden_from_user(client, auth_head
     assert page["pinned_athlete_result"] is None
     assert page["competition"]["athlete_result"] is None
     assert page["sber_finishers_count"] == 1
-    assert all(leader["athlete_id"] != 2 for leader in page["rating_leaders"])
+    assert "rating_leaders" not in page
     found = client.get("/api/races/1/results?search=Иванова", headers=headers).json()
     assert found == []
+
+
+def _search_ids(client, headers, term):
+    return {r["result_id"] for r in client.get(f"/api/races/1/results?search={term}", headers=headers).json()}
+
+
+def test_protocol_search_never_matches_rows_hidden_from_the_role(client, auth_headers, imported_url):
+    user, captain = auth_headers("user"), auth_headers("captain")
+    assert _search_ids(client, user, "Фёдоров") == {1}
+    assert _search_ids(client, user, "A-7") == {1}
+    for headers in (user, captain):
+        assert _search_ids(client, headers, "Other") == set()
+        assert _search_ids(client, headers, "003") == set()
+    assert _search_ids(client, user, "Иванович") == set()
+
+    with psycopg.connect(imported_url) as con:
+        con.execute("UPDATE athlete SET is_hidden=true WHERE id=2")
+        con.commit()
+    for headers in (user, captain):
+        assert _search_ids(client, headers, "Иванова") == set()
+
+    with psycopg.connect(imported_url) as con:
+        con.execute("UPDATE athlete SET is_hidden=false, employee_status='not_employee' WHERE id=2")
+        con.commit()
+    for headers in (user, captain):
+        assert _search_ids(client, headers, "Иванова") == set()
 
 
 def _run_anonymization_job(url):
@@ -155,6 +181,23 @@ def test_not_employee_verdict_defers_anonymization_until_grace_passes(
     assert untouched[0] == "Фёдоров Иван"
     assert not untouched[1]
     assert audits == 1
+
+
+def test_not_employee_without_since_uses_created_at_fallback(client, imported_url):
+    with psycopg.connect(imported_url) as con:
+        con.execute(
+            "UPDATE athlete SET employee_status='not_employee', not_employee_since=NULL, "
+            "created_at = now() - interval '1 day' WHERE id=2"
+        )
+        con.commit()
+    assert _run_anonymization_job(imported_url)["athletes"] == 0
+    with psycopg.connect(imported_url) as con:
+        assert not con.execute("SELECT is_anonymized FROM result WHERE id=2").fetchone()[0]
+        con.execute("UPDATE athlete SET created_at = now() - interval '8 days' WHERE id=2")
+        con.commit()
+    assert _run_anonymization_job(imported_url)["athletes"] == 1
+    with psycopg.connect(imported_url) as con:
+        assert con.execute("SELECT is_anonymized FROM result WHERE id=2").fetchone()[0]
 
 
 def test_revert_within_grace_keeps_data(client, auth_headers, imported_url):

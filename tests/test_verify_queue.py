@@ -109,11 +109,11 @@ def test_verify_queue_top_n_change_and_setting(client, imported_url, auth_header
     """Смена N меняет очередь; дефолт берётся из настроек setting (SPEC v1.3 §3.5, §5)."""
     admin_headers = auth_headers("admin")
 
-    # Создаём несколько спортсменов с местами с 1 по 15 в running_athlete_rating
+    # Создаём несколько спортсменов с местами с 1 по 15 в rating_entry
     with psycopg.connect(imported_url) as con:
         # Узнаем текущий период рейтинга
         period = con.execute(
-            "SELECT period_start, period_end FROM running_athlete_rating LIMIT 1"
+            "SELECT period_start, period_end FROM rating_entry WHERE sport = 'run' LIMIT 1"
         ).fetchone()
         p_start, p_end = period[0], period[1]
 
@@ -123,7 +123,7 @@ def test_verify_queue_top_n_change_and_setting(client, imported_url, auth_header
                 (i, f"Спортсмен {i}", f"спортсмен {i}"),
             )
             con.execute(
-                "INSERT INTO running_athlete_rating (athlete_id, formula_version, period_start, period_end, points, best_points, starts_count, rank) VALUES (%s, 'run-v1', %s, %s, %s, %s, 1, %s) ON CONFLICT (athlete_id, formula_version, period_start, period_end) DO UPDATE SET points = EXCLUDED.points, rank = EXCLUDED.rank",
+                "INSERT INTO rating_entry (sport, period_type, athlete_id, formula_version, period_start, period_end, points, best_points, starts_count, rank) VALUES ('run', 'rolling', %s, 'run-v1', %s, %s, %s, %s, 1, %s) ON CONFLICT (sport, period_type, period_start, period_end, athlete_id) DO UPDATE SET points = EXCLUDED.points, rank = EXCLUDED.rank",
                 (i, p_start, p_end, 100 - (i - 10), 100 - (i - 10), i),
             )
         con.commit()
@@ -166,3 +166,30 @@ def test_get_top_n_setting_fallback_unit():
     assert val == 10
 
 
+
+
+def test_verify_queue_filters_by_sport_per_rating_entry(client, imported_url, auth_headers):
+    with psycopg.connect(imported_url) as con:
+        con.execute("UPDATE athlete SET employee_status = 'presumed' WHERE id IN (1, 2)")
+        con.execute(
+            """
+            INSERT INTO rating_entry (sport, period_type, period_start, period_end, athlete_id,
+                                      formula_version, points, best_points, starts_count, rank)
+            VALUES ('ski', 'rolling', '2025-11-19', '2026-11-19', 2, 'ski-v1', 50, 50, 1, 1)
+            """
+        )
+        con.execute(
+            "UPDATE app_user SET role = 'captain' WHERE username = 'user'"
+        )
+        con.execute("INSERT INTO captain_sport (user_id, sport) SELECT id, 'ski' FROM app_user WHERE username = 'user'")
+        con.commit()
+
+    admin = client.get("/api/admin/verify-queue?top_n=10", headers=auth_headers("admin")).json()
+    assert {(i["athlete_id"], i["sport"]) for i in admin} >= {(1, "run"), (2, "run"), (2, "ski")}
+
+    ski_only = client.get("/api/admin/verify-queue?sport=ski", headers=auth_headers("admin")).json()
+    assert {i["sport"] for i in ski_only} == {"ski"}
+
+    captain_ski = client.get("/api/admin/verify-queue", headers=auth_headers("user")).json()
+    assert {(i["athlete_id"], i["sport"]) for i in captain_ski} == {(2, "ski")}
+    assert client.get("/api/admin/verify-queue?sport=run", headers=auth_headers("user")).status_code == 403

@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -30,6 +31,8 @@ if str(PARSER_DIR) not in sys.path:
     sys.path.insert(0, str(PARSER_DIR))
 
 import agent_queue as aq  # noqa: E402
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/agent-review", tags=["agent-review"], dependencies=[Depends(require_admin)])
 STATUSES = ["proposed", "approved", "rejected", "resolved", "known", "new", "all"]
@@ -215,8 +218,8 @@ def _cleanup_issue_files(con, issue_id: int) -> list[str]:
                 for edit in patch["edits"]:
                     if "file" in edit:
                         files_to_remove.add(Path(edit["file"]).name)
-        except Exception:
-            pass
+        except (ValueError, TypeError, KeyError) as ex:
+            logger.warning("Не удалось разобрать patch задачи %s: %s", issue_id, ex)
 
     if source_name:
         clean = source_name.split('.')[0].lower()
@@ -234,8 +237,8 @@ def _cleanup_issue_files(con, issue_id: int) -> list[str]:
                 try:
                     target.unlink()
                     deleted.append(str(target.name))
-                except Exception:
-                    pass
+                except OSError:
+                    logger.warning("Не удалось удалить файл %s", target, exc_info=True)
     return deleted
 
 

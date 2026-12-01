@@ -13,7 +13,6 @@
 from __future__ import annotations
 
 import json
-from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, status
 
@@ -33,69 +32,6 @@ router = APIRouter(prefix="/admin/verify-queue", tags=["verify-queue"])
 
 
 class VerifyQueueRepository(ReadRepository):
-    async def list_unverified_top(self, top_n: int = 10, sport: str | None = None) -> list[dict[str, Any]]:
-        # Сначала проверяем, есть ли опубликованный рейтинг в rating_version
-        sql = """
-        WITH latest_period AS (
-            SELECT period_start, period_end
-            FROM running_athlete_rating
-            WHERE formula_version = 'run-v1'
-            ORDER BY period_end DESC
-            LIMIT 1
-        ),
-        ranked_athletes AS (
-            SELECT
-                a.id AS athlete_id,
-                a.display_name,
-                a.first_name,
-                a.last_name,
-                a.middle_name,
-                a.gender,
-                a.birth_date,
-                a.birth_year,
-                a.employee_status,
-                ar.points,
-                ar.starts_count,
-                'run' AS sport,
-                ROW_NUMBER() OVER (
-                    PARTITION BY a.gender
-                    ORDER BY ar.points DESC, ar.best_points DESC, ar.starts_count DESC, a.id
-                ) AS rank
-            FROM running_athlete_rating ar
-            JOIN latest_period lp ON lp.period_start = ar.period_start AND lp.period_end = ar.period_end
-            JOIN athlete a ON a.id = ar.athlete_id
-            WHERE ar.formula_version = 'run-v1'
-              AND a.is_hidden = FALSE
-              AND (a.employee_status IS NULL OR a.employee_status != 'not_employee')
-        )
-        SELECT
-            ra.athlete_id,
-            ra.display_name,
-            ra.first_name,
-            ra.last_name,
-            ra.middle_name,
-            ra.gender,
-            ra.birth_date,
-            ra.birth_year,
-            ra.sport,
-            ra.rank,
-            ra.points,
-            ra.starts_count,
-            ra.employee_status,
-            u.id AS linked_user_id,
-            u.username AS linked_username,
-            u.email AS linked_user_email
-        FROM ranked_athletes ra
-        LEFT JOIN app_user u ON u.athlete_id = ra.athlete_id
-        WHERE ra.rank <= :top_n
-          AND (ra.employee_status IS NULL OR ra.employee_status != 'confirmed')
-        ORDER BY ra.sport, ra.gender, ra.rank;
-        """
-        rows = await self.rows(sql, {"top_n": top_n})
-        if sport:
-            rows = [r for r in rows if r["sport"] == sport]
-        return rows
-
     async def get_athlete(self, athlete_id: int):
         return await self.row(
             "SELECT id, display_name, employee_status FROM athlete WHERE id = :athlete_id",
@@ -158,17 +94,17 @@ async def get_verify_queue(
     sport: str | None = Query(None, description="Фильтр по виду спорта"),
 ):
     """Возвращает список неподтверждённых спортсменов (presumed) из топ-N каждого рейтинга (SPEC §3.5, §10.4)."""
-    # Капитан может просматривать очередь только по своим видам спорта
-    if current_user.role == "captain" and current_user.captain_sports:
-        if sport and sport not in current_user.captain_sports:
+    sports: list[str] | None = [sport] if sport else None
+    if current_user.role == "captain":
+        allowed = list(current_user.captain_sports)
+        if sport and sport not in allowed:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=f"У вас нет прав на просмотр очереди по виду спорта '{sport}'",
             )
-        if not sport:
-            sport = list(current_user.captain_sports)[0]
+        sports = [sport] if sport else allowed
 
-    rows = await get_unverified_queue(session, top_n=top_n, sport=sport)
+    rows = await get_unverified_queue(session, top_n=top_n, sports=sports)
 
     results: list[VerifyQueueItem] = []
     for r in rows:

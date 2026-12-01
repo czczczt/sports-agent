@@ -97,6 +97,7 @@ async def test_rating_as_of_cut_does_not_mutate_snapshots():
         return []
 
     repo.fetch = mock_fetch
+    repo.fetchval = AsyncMock(return_value=False)
 
     page = await repo.get_rating_page(sport="ski", as_of=date(2026, 3, 1))
 

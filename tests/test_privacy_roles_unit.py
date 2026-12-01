@@ -96,9 +96,6 @@ class FakeEventsRepo:
     async def race_counts(self, race_id):
         return {"finishers": 3, "sber_finishers": 1}
 
-    async def rating_leaders(self, race_id, limit):
-        return []
-
     async def finishers(self, race_id):
         return [
             {"id": 1, "chip_time_s": 2400.0, "gun_time_s": None, "place_abs": 1, "athlete_id": 1},

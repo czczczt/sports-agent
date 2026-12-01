@@ -17,6 +17,12 @@ _MIN_YEAR = 2000
 _MAX_YEAR = 2100
 
 
+def ski_season_label(day: date) -> str:
+    """Лыжный сезон 1 июля - 30 июня в виде '2025/26' (SPEC v1.3 §9.6)."""
+    start = day.year if day.month >= 7 else day.year - 1
+    return f"{start}/{(start + 1) % 100:02d}"
+
+
 def normalize_age_group(value: str | None) -> str | None:
     """Приводит age_group к ключу AGE_GROUPS; '60 ' из '60+' в URL читается как '60+'."""
     if value is None or not value.strip():
