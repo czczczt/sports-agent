@@ -15,7 +15,7 @@ export function RatingTableRow({ row, isMe, plainPlace = false }: RatingTableRow
   return (
     <tr className={isMe ? 'me-row' : undefined} id={isMe ? 'me-row' : undefined}>
       <td>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <div className={layout.place}>
           <span className={`rating-place rating-place--${medal}`}>{row.rank}</span>
           {row.rank_delta !== null && row.rank_delta !== undefined && (
             <span

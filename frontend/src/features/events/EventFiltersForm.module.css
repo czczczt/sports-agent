@@ -1,7 +1,28 @@
+.filters :global(.input) {
+  min-height: var(--control-h, 44px);
+  font-size: 15px;
+}
+
 .actions {
   flex-wrap: nowrap;
+  gap: var(--space-8px);
 }
 
 .button {
-  min-height: 40px;
+  min-height: var(--control-h, 44px);
+  white-space: nowrap;
+}
+
+@media (760px < width <= 74rem) {
+  .actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+}
+
+@media (max-width: 760px) {
+  .actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }

@@ -111,3 +111,45 @@
 .history {
   min-width: min(100%, 260px);
 }
+
+.note {
+  margin: 0 0 var(--space-12px);
+}
+
+.sourceGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: var(--space-8px);
+}
+
+.sourceItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8px);
+  min-width: 0;
+  padding: 0 var(--space-12px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.sourceChoice {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-8px);
+  min-width: 0;
+  min-height: var(--control-h, 44px);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.sourceChoice input {
+  flex: 0 0 auto;
+  accent-color: var(--brand-fill);
+}
+
+.sourceItem :global(.chip) {
+  flex: none;
+}

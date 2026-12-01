@@ -46,35 +46,42 @@ export function CollectionForm({
     <form className={`card card--pad ${styles.stack}`} onSubmit={submit}>
       <fieldset className={styles.sources} disabled={starting}>
         <legend className="h2">Площадки для сбора</legend>
-        <div className={styles.columns}>
-          {sources.map(({ code, label, automatic, enabled }) => (
-            <div className={styles.panel} key={code}>
-              <Checkbox
-                className={styles.choice}
-                checked={!excluded.has(code)}
-                onChange={({ target: { checked } }) => {
-                  setExcluded((previous) => {
-                    const next = new Set(previous);
-                    if (checked) next.delete(code);
-                    else next.add(code);
-                    return next;
-                  });
-                  setError('');
-                }}
-              >
-                <strong>{label}</strong>
-              </Checkbox>
-              <p className={`small muted ${styles.sourceMeta}`}>
-                {!enabled
-                  ? 'Площадка отключена в реестре'
-                  : automatic
-                    ? 'Автопоиск доступен'
-                    : (codes[code] ?? '').trim()
-                      ? 'Автопоиск недоступен · сбор по коду старта'
-                      : 'Автопоиск недоступен · нужен код старта'}
-              </p>
-            </div>
-          ))}
+        {sources.some(({ enabled, automatic }) => enabled && !automatic) && (
+          <p className={`small muted ${styles.note}`}>
+            Для площадок с пометкой «Нужен код» автопоиск недоступен — укажите коды стартов ниже.
+          </p>
+        )}
+        <div className={styles.sourceGrid}>
+          {sources.map(({ code, label, automatic, enabled }) => {
+            const hasCode = (codes[code] ?? '').trim() !== '';
+            const [status, tone] = !enabled
+              ? ['Отключена', 'muted']
+              : automatic
+                ? ['Автопоиск', 'brand']
+                : hasCode
+                  ? ['По коду', 'brand']
+                  : ['Нужен код', 'muted'];
+            return (
+              <div className={styles.sourceItem} key={code}>
+                <Checkbox
+                  className={styles.sourceChoice}
+                  checked={!excluded.has(code)}
+                  onChange={({ target: { checked } }) => {
+                    setExcluded((previous) => {
+                      const next = new Set(previous);
+                      if (checked) next.delete(code);
+                      else next.add(code);
+                      return next;
+                    });
+                    setError('');
+                  }}
+                >
+                  <strong>{label}</strong>
+                </Checkbox>
+                <span className={`chip chip--sm chip--${tone}`}>{status}</span>
+              </div>
+            );
+          })}
         </div>
         {sources.length === 0 && <p className="muted">В реестре нет площадок.</p>}
         {sources.some(({ enabled }) => enabled) && (

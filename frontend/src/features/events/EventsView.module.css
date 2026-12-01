@@ -1,0 +1,10 @@
+.plan {
+  min-height: var(--control-h, 44px);
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .plan {
+    width: 100%;
+  }
+}

@@ -35,7 +35,7 @@ export function EventFiltersForm({
 
   return (
     <form className="card card--pad" id="events-filter-form" onSubmit={submit}>
-      <div className="form-filters">
+      <div className={['form-filters', styles.filters].join(' ')}>
         <label className="field">
           Название забега
           <input

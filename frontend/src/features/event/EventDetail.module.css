@@ -9,8 +9,13 @@
   max-width: 420px;
 }
 
+.location :global(.tile) {
+  padding: var(--space-12px) var(--space-14px);
+}
+
 .distance {
-  padding: var(--space-14px) var(--space-20px);
+  min-height: 56px;
+  padding: var(--space-12px) var(--space-20px);
 }
 
 .name {
@@ -24,4 +29,18 @@
 
 .participants {
   color: var(--text-primary);
+}
+
+@media (max-width: 760px) {
+  .header {
+    padding: var(--space-16px);
+  }
+
+  .location {
+    max-width: none;
+  }
+
+  .distance {
+    padding: var(--space-12px) var(--space-16px);
+  }
 }
