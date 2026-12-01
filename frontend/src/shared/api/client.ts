@@ -14,10 +14,12 @@ export class ApiError extends Error {
 
 const validationIssue = z.object({ loc: z.array(z.union([z.string(), z.number()])), msg: z.string() });
 const errorBody = z.object({ detail: z.union([z.string(), z.array(validationIssue)]) });
-const tokenSchema = z.string().min(1).nullable();
+const SESSION_PATHS = ['/api/auth/login', '/api/auth/me', '/api/auth/logout'];
 
-export function readToken(): string | null {
-  return tokenSchema.catch(null).parse(localStorage.getItem('auth_token'));
+let unauthorizedHandler: (() => void) | null = null;
+
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
 }
 
 export function readCookie(name: string): string | null {
@@ -45,8 +47,6 @@ export const client = createClient<paths>({
 
 client.use({
   onRequest({ request }) {
-    const token = readToken();
-    if (token) request.headers.set('Authorization', 'Bearer ' + token);
     if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method.toUpperCase())) {
       const csrf = readCookie('csrf_token');
       if (csrf) request.headers.set('X-CSRF-Token', csrf);
@@ -56,6 +56,9 @@ client.use({
   },
   async onResponse({ response }) {
     if (response.ok) return response;
+    if (response.status === 401 && !SESSION_PATHS.includes(new URL(response.url).pathname)) {
+      unauthorizedHandler?.();
+    }
     const payload: unknown = await response.json().catch(() => null);
     const parsed = errorBody.safeParse(payload);
     const detail = parsed.success ? parsed.data.detail : response.statusText;

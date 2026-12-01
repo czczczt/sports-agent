@@ -44,7 +44,6 @@ async function checkWidth(page: Page) {
 }
 
 async function signInAs(page: Page, role: 'admin' | 'captain' | 'user') {
-  await page.addInitScript(() => localStorage.setItem('auth_token', 'test-session'));
   await page.route('**/api/auth/me', (route) =>
     route.fulfill({ json: { id: 1, username: role, display_name: role, role } }),
   );
@@ -90,7 +89,13 @@ test.describe('Статус на телефоне', () => {
         requests++;
         return route.fulfill({ json: status });
       });
-      if (role !== 'guest') await signInAs(page, role);
+      if (role === 'guest') {
+        await page.route('**/api/auth/me', (route) =>
+          route.fulfill({ status: 401, json: { detail: 'Not authenticated' } }),
+        );
+      } else {
+        await signInAs(page, role);
+      }
       await page.goto('/status');
       if (role === 'guest') {
         await expect(page.getByRole('heading', { name: 'Вход в систему' })).toBeVisible();

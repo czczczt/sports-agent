@@ -44,3 +44,4 @@ export type AdminSettingItem = Schemas['AdminSettingItem'];
 export type AdminRaceUpdate = Schemas['AdminRaceUpdate'];
 export type AdminRaceDetail = Schemas['AdminRaceDetail'];
 export type ManualProtocolRow = Schemas['ManualProtocolRow'];
+export type SessionItem = Schemas['SessionOut'];

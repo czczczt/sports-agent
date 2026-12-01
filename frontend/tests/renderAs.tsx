@@ -11,19 +11,24 @@ export const API = 'http://localhost:5173';
 
 export type Role = 'admin' | 'captain' | 'user';
 
-export function renderAs(role: Role, ui: ReactNode, options: { route?: string; sports?: string[] } = {}) {
-  localStorage.setItem('auth_token', 'test-token');
+export function renderAs(
+  role: Role | null,
+  ui: ReactNode,
+  options: { route?: string; sports?: string[] } = {},
+) {
   server.use(
     http.get(`${API}/api/auth/me`, () =>
-      HttpResponse.json({
-        id: 1,
-        username: role,
-        role,
-        status: 'active',
-        display_name: role,
-        athlete_id: null,
-        captain_sports: options.sports ?? [],
-      }),
+      role === null
+        ? HttpResponse.json({ detail: 'Not authenticated' }, { status: 401 })
+        : HttpResponse.json({
+            id: 1,
+            username: role,
+            role,
+            status: 'active',
+            display_name: role,
+            athlete_id: null,
+            captain_sports: options.sports ?? [],
+          }),
     ),
   );
   const cache = new QueryClient({

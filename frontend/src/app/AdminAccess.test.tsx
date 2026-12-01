@@ -10,7 +10,6 @@ import { ThemeProvider } from '@/shared/theme';
 import { routes } from './router';
 
 function open(role: Role, path: string, sports: string[] = []) {
-  localStorage.setItem('auth_token', 'test-token');
   server.use(
     http.get(`${API}/api/auth/me`, () =>
       HttpResponse.json({

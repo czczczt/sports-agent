@@ -3,7 +3,6 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 const longSource = 'test-' + 'very-long-source-name-'.repeat(6);
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('auth_token', 'test-session'));
   await page.route('**/api/auth/me', (route) =>
     route.fulfill({
       json: { id: 1, username: 'admin', role: 'admin', display_name: 'Администратор' },

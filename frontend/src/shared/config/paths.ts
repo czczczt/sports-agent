@@ -12,6 +12,7 @@ export const routes = {
   admin: '/admin',
   adminCollection: '/admin/collection',
   agentReview: '/agent-review',
+  accountSessions: '/account/sessions',
   adminSummary: '/admin/summary',
   adminUsers: '/admin/users',
   adminSources: '/admin/sources',

@@ -67,7 +67,6 @@ const disputedRace = {
 };
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('auth_token', 'test-session'));
   await page.route('**/api/auth/me', (route) => route.fulfill({ json: user }));
 });
 

@@ -1,6 +1,6 @@
 import type { User } from '@/shared/api';
-import { ApiError, readToken } from '@/shared/api';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiError, setUnauthorizedHandler } from '@/shared/api';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { authApi } from './api';
 
@@ -16,10 +16,16 @@ interface AuthContextValue {
   closeAuthModal: () => void;
   login: (username: string, password: string) => Promise<User>;
   logout: () => Promise<void>;
+  logoutAll: () => Promise<void>;
 }
 
 const SESSION_KEY = ['session', 'me'] as const;
 const AuthContext = createContext<AuthContextValue | null>(null);
+
+function setSession(cache: QueryClient, user: User | null): void {
+  cache.removeQueries({ predicate: (query) => query.queryKey[0] !== SESSION_KEY[0] });
+  cache.setQueryData(SESSION_KEY, user);
+}
 
 interface AuthProviderProps {
   children: ReactNode;
@@ -27,42 +33,43 @@ interface AuthProviderProps {
 
 export function AuthProvider({ children }: AuthProviderProps): React.JSX.Element {
   const cache = useQueryClient();
-  const [hasToken, setHasToken] = useState(() => Boolean(readToken()));
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const closeAuthModal = useCallback(() => setIsAuthModalOpen(false), []);
   const session = useQuery({
     queryKey: SESSION_KEY,
-    queryFn: ({ signal }) => authApi.me(signal),
-    enabled: hasToken,
+    queryFn: ({ signal }) =>
+      authApi.me(signal).catch((error: unknown) => {
+        if (error instanceof ApiError && error.status === 401) return null;
+        throw error;
+      }),
   });
-  const clearSession = useCallback(() => {
-    localStorage.removeItem('auth_token');
-    setHasToken(false);
-    cache.clear();
-  }, [cache]);
+
   useEffect(() => {
-    if (session.error instanceof ApiError && session.error.status === 401) clearSession();
-  }, [session.error, clearSession]);
+    localStorage.removeItem('auth_token');
+  }, []);
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      if (cache.getQueryData(SESSION_KEY) === null) return;
+      setSession(cache, null);
+    });
+    return () => setUnauthorizedHandler(null);
+  }, [cache]);
 
   const signIn = useMutation({ mutationFn: authApi.login });
-  const signOut = useMutation({ mutationFn: authApi.logout, onSettled: clearSession });
+  const signOut = useMutation({ mutationFn: authApi.logout, onSettled: () => setSession(cache, null) });
+  const signOutAll = useMutation({ mutationFn: authApi.logoutAll, onSettled: () => setSession(cache, null) });
   const login = async (username: string, password: string): Promise<User> => {
     const result = await signIn.mutateAsync({ username, password });
-    cache.clear();
-    localStorage.setItem('auth_token', result.access_token);
-    cache.setQueryData(SESSION_KEY, result.user);
-    setHasToken(true);
+    setSession(cache, result);
     closeAuthModal();
-    return result.user;
+    return result;
   };
-  const user = hasToken ? (session.data ?? null) : null;
-  const logout = async () => {
-    await signOut.mutateAsync();
-  };
+  const user = session.data ?? null;
 
   const value: AuthContextValue = {
     user,
-    isLoading: hasToken && session.isLoading,
+    isLoading: session.isLoading,
     isAuthenticated: user !== null,
     isAdmin: user?.role === 'admin',
     isCaptain: user?.role === 'captain',
@@ -71,7 +78,12 @@ export function AuthProvider({ children }: AuthProviderProps): React.JSX.Element
     openAuthModal: () => setIsAuthModalOpen(true),
     closeAuthModal,
     login,
-    logout,
+    logout: async () => {
+      await signOut.mutateAsync();
+    },
+    logoutAll: async () => {
+      await signOutAll.mutateAsync();
+    },
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

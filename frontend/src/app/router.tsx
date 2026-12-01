@@ -92,6 +92,11 @@ export const routes: RouteObject[] = [
           { path: routePaths.adminSettings, lazy: () => import('@/pages/admin-settings') },
         ],
       },
+      {
+        path: routePaths.accountSessions,
+        lazy: () => import('@/pages/sessions'),
+        handle: handle({ section: 'search', pageClass: 'page--narrow' }),
+      },
       { path: '*', element: <NotFound />, handle: handle({ section: 'search' }) },
     ],
   },
