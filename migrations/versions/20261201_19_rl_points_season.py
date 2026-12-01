@@ -9,7 +9,7 @@ depends_on = None
 
 SEASON_OF = """
     extract(year FROM ({day} AT TIME ZONE 'UTC') - interval '6 months')::int::text || '/' ||
-    lpad(((extract(year FROM ({day} AT TIME ZONE 'UTC') - interval '6 months')::int + 1) % 100)::text, 2, '0')
+    lpad(mod(extract(year FROM ({day} AT TIME ZONE 'UTC') - interval '6 months')::int + 1, 100)::text, 2, '0')
 """
 
 
