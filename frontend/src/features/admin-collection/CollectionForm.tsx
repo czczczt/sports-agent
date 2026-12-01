@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Checkbox } from '@/shared/ui';
 import type { CollectionSource, CollectionStartRequest } from './api';
 import styles from './AdminCollectionView.module.css';
 
@@ -48,22 +49,21 @@ export function CollectionForm({
         <div className={styles.columns}>
           {sources.map(({ code, label, automatic, enabled }) => (
             <div className={styles.panel} key={code}>
-              <label className={styles.choice}>
-                <input
-                  type="checkbox"
-                  checked={!excluded.has(code)}
-                  onChange={({ target: { checked } }) => {
-                    setExcluded((previous) => {
-                      const next = new Set(previous);
-                      if (checked) next.delete(code);
-                      else next.add(code);
-                      return next;
-                    });
-                    setError('');
-                  }}
-                />
+              <Checkbox
+                className={styles.choice}
+                checked={!excluded.has(code)}
+                onChange={({ target: { checked } }) => {
+                  setExcluded((previous) => {
+                    const next = new Set(previous);
+                    if (checked) next.delete(code);
+                    else next.add(code);
+                    return next;
+                  });
+                  setError('');
+                }}
+              >
                 <strong>{label}</strong>
-              </label>
+              </Checkbox>
               <p className={`small muted ${styles.sourceMeta}`}>
                 {!enabled
                   ? 'Площадка отключена в реестре'

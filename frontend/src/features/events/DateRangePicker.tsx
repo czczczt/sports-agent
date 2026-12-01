@@ -126,7 +126,7 @@ export function DateRangePicker({ from, to, onChange }: Props): React.JSX.Elemen
           className="input input--sm"
           type="text"
           id="date_range_picker"
-          placeholder="01.01.2000"
+          placeholder="дд.мм.гггг"
           readOnly
           autoComplete="off"
         />
