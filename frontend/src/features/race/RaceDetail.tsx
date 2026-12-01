@@ -1,6 +1,6 @@
 import type { RacePage as RacePageData } from '@/shared/api';
 import { paths } from '@/shared/config';
-import { dateRu, hms, plural } from '@/shared/lib';
+import { dateRu, hms } from '@/shared/lib';
 import { BackLink, DistancePills, Icon } from '@/shared/ui';
 import { Link } from 'react-router-dom';
 import styles from './RaceDetail.module.css';
@@ -24,8 +24,7 @@ export function RaceDetail({
   search,
   onSearch,
 }: RaceDetailProps): React.JSX.Element {
-  const { race, event, results, competition } = data;
-  const finCount = competition ? competition.total_finishers : results.length;
+  const { race, event, competition, finishers_count: finishers, sber_finishers_count: sberFinishers } = data;
   const place = event?.place || event?.address;
 
   return (
@@ -53,8 +52,12 @@ export function RaceDetail({
           )}
           <div className={['grid-2', styles.metrics].join(' ')}>
             <div className="tile">
-              <div className="tile__value num">{finCount}</div>
-              <div className="tile__label">{plural(finCount, 'финишёр', 'финишёра', 'финишёров')}</div>
+              <div className="tile__value num">{finishers ?? '—'}</div>
+              <div className="tile__label">Всего финишировало</div>
+            </div>
+            <div className="tile">
+              <div className="tile__value num">{sberFinishers ?? '—'}</div>
+              <div className="tile__label">Сотрудников Сбера</div>
             </div>
             {competition && (
               <>

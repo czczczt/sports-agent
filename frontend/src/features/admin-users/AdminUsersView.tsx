@@ -3,8 +3,9 @@ import { dateRu, sportTitle } from '@/shared/lib';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { labelOf, roleOptions, statusOptions } from './options';
+import { CreateUserForm } from './CreateUserForm';
 import { UserForm } from './UserForm';
-import { useAdminUsers } from './useAdminUsers';
+import { useAdminUsers, useUpdateUser } from './useAdminUsers';
 
 const anyRole = [{ value: '', label: 'Все роли' }, ...roleOptions];
 const anyStatus = [{ value: '', label: 'Все статусы' }, ...statusOptions];
@@ -12,6 +13,9 @@ const anyStatus = [{ value: '', label: 'Все статусы' }, ...statusOptio
 function UsersPanel(): React.JSX.Element {
   const [params, setParams] = useSearchParams();
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [confirmId, setConfirmId] = useState<number | null>(null);
+  const toggle = useUpdateUser();
   const filters = { role: params.get('role') ?? '', status: params.get('status') ?? '' };
   const query = useAdminUsers(filters);
   const setFilter = (key: string, value: string) => {
@@ -23,6 +27,12 @@ function UsersPanel(): React.JSX.Element {
 
   return (
     <>
+      <div className="admin-actions">
+        <button type="button" className="btn btn--sm btn--primary" onClick={() => setCreating(true)}>
+          Создать пользователя
+        </button>
+      </div>
+      {creating && <CreateUserForm onClose={() => setCreating(false)} />}
       <div className="admin-form-grid" role="group" aria-label="Фильтры">
         <SelectField
           label="Роль"
@@ -45,6 +55,11 @@ function UsersPanel(): React.JSX.Element {
           return (
             <>
               {editing && <UserForm key={editing.id} user={editing} onClose={() => setEditingId(null)} />}
+              {toggle.error && (
+                <div className="admin-notice" data-error role="alert">
+                  {toggle.error.message}
+                </div>
+              )}
               {users.length === 0 ? (
                 <EmptyState title="Пользователей не найдено" text="Измените фильтры." />
               ) : (
@@ -57,6 +72,7 @@ function UsersPanel(): React.JSX.Element {
                         <th>Роль</th>
                         <th>Статус</th>
                         <th>Виды спорта</th>
+                        <th>Город</th>
                         <th>Создан</th>
                         <th />
                       </tr>
@@ -69,6 +85,7 @@ function UsersPanel(): React.JSX.Element {
                           <td>{labelOf(roleOptions, user.role)}</td>
                           <td>{labelOf(statusOptions, user.status)}</td>
                           <td>{(user.captain_sports ?? []).map(sportTitle).join(', ') || '—'}</td>
+                          <td>{user.city || '—'}</td>
                           <td className="nowrap">{dateRu(user.created_at)}</td>
                           <td className="right">
                             <button
@@ -79,6 +96,45 @@ function UsersPanel(): React.JSX.Element {
                             >
                               Изменить
                             </button>
+                            {confirmId === user.id ? (
+                              <>
+                                <button
+                                  type="button"
+                                  className="btn btn--sm btn--danger"
+                                  disabled={toggle.isPending}
+                                  onClick={() =>
+                                    toggle.mutate(
+                                      {
+                                        id: user.id,
+                                        body: { status: user.status === 'blocked' ? 'active' : 'blocked' },
+                                      },
+                                      { onSettled: () => setConfirmId(null) },
+                                    )
+                                  }
+                                >
+                                  Подтвердить {user.username}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn--sm btn--ghost"
+                                  onClick={() => setConfirmId(null)}
+                                >
+                                  Отмена
+                                </button>
+                                {user.status !== 'blocked' && (
+                                  <div className="small muted">Все сессии пользователя будут завершены</div>
+                                )}
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                className="btn btn--sm btn--ghost"
+                                aria-label={`${user.status === 'blocked' ? 'Разблокировать' : 'Заблокировать'} ${user.username}`}
+                                onClick={() => setConfirmId(user.id)}
+                              >
+                                {user.status === 'blocked' ? 'Разблокировать' : 'Заблокировать'}
+                              </button>
+                            )}
                           </td>
                         </tr>
                       ))}

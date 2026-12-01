@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { vi } from 'vitest';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { server } from './server';
@@ -46,4 +47,10 @@ export function renderAs(
 export async function choose(select: HTMLElement, label: string) {
   select.focus();
   await userEvent.keyboard(label);
+}
+
+export function mockLayout() {
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 100, 200, 40));
+  Object.defineProperty(document.documentElement, 'clientHeight', { value: 800, configurable: true });
+  Object.defineProperty(document.documentElement, 'clientWidth', { value: 1200, configurable: true });
 }

@@ -15,6 +15,6 @@ export function AthleteName({ r, className }: AthleteNameProps): React.JSX.Eleme
       {displayName}
     </Link>
   ) : (
-    <span className={className}>{displayName}</span>
+    <span className={`${className} muted`}>{displayName}</span>
   );
 }

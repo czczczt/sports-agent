@@ -125,6 +125,7 @@ const SPORT_TITLES: Record<string, string> = {
   ski: 'Лыжи и биатлон',
   triathlon: 'Триатлон',
   trail: 'Трейл',
+  biathlon: 'Биатлон',
 };
 
 export function sportTitle(sport?: string | null): string {

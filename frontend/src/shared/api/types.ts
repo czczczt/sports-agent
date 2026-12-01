@@ -45,3 +45,6 @@ export type AdminRaceUpdate = Schemas['AdminRaceUpdate'];
 export type AdminRaceDetail = Schemas['AdminRaceDetail'];
 export type ManualProtocolRow = Schemas['ManualProtocolRow'];
 export type SessionItem = Schemas['SessionOut'];
+export type AdminUserCreate = Schemas['AdminUserCreate'];
+export type AdminSettingKey = Schemas['AdminSettingUpdate']['key'];
+export type DistanceClass = NonNullable<Schemas['AdminRaceUpdate']['scoring_class']>;

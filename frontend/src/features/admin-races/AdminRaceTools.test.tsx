@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { expect, it } from 'vitest';
-import { API, choose, renderAs } from '../../../tests/renderAs';
+import { API, choose, mockLayout, renderAs } from '../../../tests/renderAs';
 import { server } from '../../../tests/server';
 import { AdminRaceTools } from './AdminRaceTools';
 
@@ -96,4 +96,63 @@ it('админ удаляет протокол после подтвержден
   await userEvent.click(screen.getByRole('button', { name: 'Подтвердить удаление' }));
   expect(await screen.findByText(/Удалено строк: 12/)).toBeTruthy();
   expect(deleted).toBe(1);
+});
+
+async function paramsForm(sport: string, sports?: string[]) {
+  renderAs('admin', <AdminRaceTools raceId={5} sport={sport} />, { sports });
+  await openTools();
+  return screen.getByRole('form', { name: 'Параметры дистанции' });
+}
+
+const comboLabels = async (combo: HTMLElement) => {
+  mockLayout();
+  combo.focus();
+  await userEvent.keyboard('{ArrowDown}');
+  return screen.getAllByRole('option').map((o) => o.textContent);
+};
+
+it('классы дистанции зависят от вида спорта', async () => {
+  const form = await paramsForm('run');
+  const labels = await comboLabels(within(form).getByRole('combobox', { name: 'Класс зачёта' }));
+  expect(labels).toContain('Полумарафон');
+  expect(labels).toContain('1 миля');
+  expect(labels).not.toContain('Спринт');
+  expect(labels?.slice(0, 2)).toEqual(['Не менять', 'Не задан (снять)']);
+});
+
+it('для трейла классов нет, «снять» отправляет null, «не менять» не отправляет поле', async () => {
+  const bodies: unknown[] = [];
+  server.use(
+    http.patch(`${API}/api/admin/races/5`, async ({ request }) => {
+      bodies.push(await request.json());
+      return HttpResponse.json(raceDetail);
+    }),
+  );
+  const form = await paramsForm('trail');
+  const combo = within(form).getByRole('combobox', { name: 'Класс зачёта' });
+  expect(await comboLabels(combo)).toEqual(['Не менять', 'Не задан (снять)']);
+  await userEvent.keyboard('{Escape}');
+  await userEvent.click(within(form).getByRole('button', { name: 'Сохранить параметры' }));
+  await waitFor(() => expect(bodies).toHaveLength(1));
+  expect(bodies[0]).toEqual({});
+  await choose(combo, 'Не задан');
+  await userEvent.click(within(form).getByRole('button', { name: 'Сохранить параметры' }));
+  await waitFor(() => expect(bodies).toHaveLength(2));
+  expect(bodies[1]).toEqual({ scoring_class: null });
+});
+
+it('при смене спорта несовместимый класс сбрасывается', async () => {
+  const bodies: unknown[] = [];
+  server.use(
+    http.patch(`${API}/api/admin/races/5`, async ({ request }) => {
+      bodies.push(await request.json());
+      return HttpResponse.json(raceDetail);
+    }),
+  );
+  const form = await paramsForm('run');
+  await choose(within(form).getByRole('combobox', { name: 'Класс зачёта' }), 'Марафон');
+  await choose(within(form).getByRole('combobox', { name: 'Вид спорта' }), 'Триатлон');
+  await userEvent.click(within(form).getByRole('button', { name: 'Сохранить параметры' }));
+  await waitFor(() => expect(bodies).toHaveLength(1));
+  expect(bodies[0]).toEqual({ sport: 'triathlon' });
 });

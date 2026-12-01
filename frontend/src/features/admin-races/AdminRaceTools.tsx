@@ -3,7 +3,7 @@ import { DeleteProtocol } from './DeleteProtocol';
 import { ManualUpload } from './ManualUpload';
 import { RaceParamsForm } from './RaceParamsForm';
 
-const ALL_SPORTS = ['run', 'ski', 'triathlon', 'trail'];
+const ALL_SPORTS = ['run', 'ski', 'biathlon', 'triathlon', 'trail'];
 
 interface AdminRaceToolsProps {
   raceId: number;
@@ -19,7 +19,7 @@ export function AdminRaceTools({ raceId, sport }: AdminRaceToolsProps): React.JS
     <details className="card card--pad stack">
       <summary className="strong">Управление дистанцией</summary>
       <div className="stack">
-        <RaceParamsForm raceId={raceId} sports={isAdmin ? ALL_SPORTS : captainSports} />
+        <RaceParamsForm raceId={raceId} sports={isAdmin ? ALL_SPORTS : captainSports} currentSport={sport} />
         <ManualUpload raceId={raceId} />
         {isAdmin && <DeleteProtocol raceId={raceId} />}
       </div>

@@ -1,3 +1,4 @@
+import type { AdminSettingKey } from '@/shared/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { adminSettingsApi } from './api';
 
@@ -10,7 +11,7 @@ export function useAdminSettings() {
 export function useUpdateSetting() {
   const cache = useQueryClient();
   return useMutation({
-    mutationFn: ({ key: name, value }: { key: string; value: string | number }) =>
+    mutationFn: ({ key: name, value }: { key: AdminSettingKey; value: string | number }) =>
       adminSettingsApi.update(name, value),
     onSuccess: () => cache.invalidateQueries({ queryKey: key }),
   });

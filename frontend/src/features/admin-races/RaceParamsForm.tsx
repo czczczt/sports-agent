@@ -1,6 +1,7 @@
 import { sportTitle } from '@/shared/lib';
 import { SelectField } from '@/shared/ui';
 import { useState, type FormEvent } from 'react';
+import { classChoices, classPayload, KEEP } from './classes';
 import { useUpdateRace } from './useAdminRaces';
 
 const keep = { value: '', label: 'Не менять' };
@@ -15,9 +16,10 @@ const flagOptions = [keep, { value: 'true', label: 'Да' }, { value: 'false', l
 interface RaceParamsFormProps {
   raceId: number;
   sports: readonly string[];
+  currentSport?: string | null;
 }
 
-export function RaceParamsForm({ raceId, sports }: RaceParamsFormProps): React.JSX.Element {
+export function RaceParamsForm({ raceId, sports, currentSport }: RaceParamsFormProps): React.JSX.Element {
   const [sport, setSport] = useState('');
   const [scoringClass, setScoringClass] = useState('');
   const [override, setOverride] = useState('');
@@ -25,14 +27,23 @@ export function RaceParamsForm({ raceId, sports }: RaceParamsFormProps): React.J
   const [rl, setRl] = useState('');
   const [special, setSpecial] = useState('');
   const mutation = useUpdateRace(raceId);
+  const effectiveSport = sport || currentSport;
+  const classOptions = classChoices(effectiveSport);
+  const changeSport = (next: string) => {
+    const nextSport = next || currentSport;
+    const allowed = classChoices(nextSport).map((option) => option.value);
+    if (!allowed.includes(scoringClass)) setScoringClass(KEEP);
+    if (!allowed.includes(override)) setOverride(KEEP);
+    setSport(next);
+  };
   const sportOptions = [keep, ...sports.map((value) => ({ value, label: sportTitle(value) }))];
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     mutation.mutate({
       sport: sport || undefined,
-      scoring_class: scoringClass.trim() || undefined,
-      distance_class_override: override.trim() || undefined,
+      scoring_class: classPayload(scoringClass, effectiveSport),
+      distance_class_override: classPayload(override, effectiveSport),
       elevation_gain_m: elevation.trim() ? Number(elevation) : undefined,
       is_rl_series: rl ? rl === 'true' : undefined,
       special: special || undefined,
@@ -48,21 +59,23 @@ export function RaceParamsForm({ raceId, sports }: RaceParamsFormProps): React.J
           label="Вид спорта"
           name="race-sport"
           value={sport}
-          onChange={setSport}
+          onChange={changeSport}
           options={sportOptions}
         />
-        <label className="field">
-          Класс зачёта
-          <input
-            className="input input--sm"
-            value={scoringClass}
-            onChange={(e) => setScoringClass(e.target.value)}
-          />
-        </label>
-        <label className="field">
-          Переопределение класса дистанции
-          <input className="input input--sm" value={override} onChange={(e) => setOverride(e.target.value)} />
-        </label>
+        <SelectField
+          label="Класс зачёта"
+          name="race-scoring-class"
+          value={scoringClass}
+          onChange={setScoringClass}
+          options={classOptions}
+        />
+        <SelectField
+          label="Переопределение класса дистанции"
+          name="race-class-override"
+          value={override}
+          onChange={setOverride}
+          options={classOptions}
+        />
         <label className="field">
           Набор высоты, м
           <input

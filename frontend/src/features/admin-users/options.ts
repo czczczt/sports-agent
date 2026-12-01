@@ -11,7 +11,11 @@ export const statusOptions = [
   { value: 'blocked', label: 'Заблокирован' },
 ] as const;
 
-export const userSports = ['run', 'ski', 'triathlon', 'trail'] as const;
+export const userSports = ['run', 'ski', 'biathlon', 'triathlon', 'trail'] as const;
+
+export const createStatusOptions = statusOptions.filter(
+  (option) => option.value === 'active' || option.value === 'blocked',
+);
 
 export const labelOf = (options: readonly { value: string; label: string }[], value: string) =>
   options.find((option) => option.value === value)?.label ?? value;
