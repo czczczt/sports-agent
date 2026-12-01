@@ -213,8 +213,13 @@ select {
   gap: var(--space-8px);
 }
 .theme-toggle svg {
+  display: block;
   width: 18px;
   height: 18px;
+}
+.theme-toggle .icon-sun,
+.theme-toggle .icon-moon {
+  line-height: 0;
 }
 .header-link {
   font-size: 14px;
