@@ -105,7 +105,7 @@ class AccessRequestsRepository(ReadRepository):
 
     async def mark_presumed(self, athlete_id):
         return await self.execute(
-            "UPDATE athlete SET employee_status = 'presumed' WHERE id = :athlete_id",
+            "UPDATE athlete SET employee_status = 'presumed', not_employee_since = NULL WHERE id = :athlete_id",
             {"athlete_id": athlete_id},
         )
 

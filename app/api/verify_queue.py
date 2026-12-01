@@ -26,6 +26,7 @@ from app.models import (
     VerifyQueueItem,
 )
 from app.modules.auth.service import revoke_user_sessions
+from app.services.privacy_service import not_employee_since_set, not_employee_transition_action
 from app.services.rating_service import get_unverified_queue
 
 router = APIRouter(prefix="/admin/verify-queue", tags=["verify-queue"])
@@ -103,9 +104,9 @@ class VerifyQueueRepository(ReadRepository):
 
     async def update_employee_status(self, athlete_id: int, new_status: str):
         await self.execute(
-            """
+            f"""
             UPDATE athlete
-            SET employee_status = :new_status
+            SET employee_status = :new_status, {not_employee_since_set("new_status")}
             WHERE id = :athlete_id
             """,
             {"athlete_id": athlete_id, "new_status": new_status},
@@ -241,6 +242,16 @@ async def decide_verify_queue_item(
         entity_id=athlete_id,
         diff=audit_diff,
     )
+
+    transition = not_employee_transition_action(old_status, new_status)
+    if transition:
+        await repo.log_audit(
+            user_id=current_user.id,
+            action=transition,
+            entity="athlete",
+            entity_id=athlete_id,
+            diff={"old_status": old_status, "new_status": new_status, "moderator": moderator_name},
+        )
 
     auto_blocked = False
     # При not_employee автоматически блокируем связанную учётную запись (SPEC §5, §8.7)

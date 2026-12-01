@@ -29,6 +29,7 @@ from app.models import (
     RosterImportResult,
 )
 from app.modules.auth.service import revoke_user_sessions
+from app.services.privacy_service import not_employee_since_set, not_employee_transition_action
 from parser_running.normalize import format_display_name
 
 router = APIRouter(prefix="/admin/athletes", tags=["admin-athletes"])
@@ -126,13 +127,14 @@ class AdminAthletesRepository(ReadRepository):
                 display_name, first_name, last_name, middle_name,
                 birth_date, birth_year, gender, city, club,
                 employee_status, employee_since, employee_until,
-                is_hidden, name_key, created_at
+                is_hidden, name_key, created_at, not_employee_since
             )
             VALUES (
                 :display_name, :first_name, :last_name, :middle_name,
                 :birth_date, :birth_year, :gender, :city, :club,
                 :employee_status, :employee_since, :employee_until,
-                :is_hidden, :name_key, NOW()
+                :is_hidden, :name_key, NOW(),
+                CASE WHEN CAST(:employee_status AS text) = 'not_employee' THEN now() END
             )
             RETURNING id
             """,
@@ -161,6 +163,8 @@ class AdminAthletesRepository(ReadRepository):
         for k, v in updates.items():
             set_clauses.append(f"{k} = :{k}")
             params[k] = v
+        if "employee_status" in updates:
+            set_clauses.append(not_employee_since_set("employee_status"))
 
         if not set_clauses:
             return
@@ -367,6 +371,16 @@ async def update_admin_athlete(
 
     if updates:
         await repo.update_athlete(athlete_id, updates)
+
+    transition = not_employee_transition_action(old_status, new_status)
+    if transition:
+        await repo.log_audit(
+            user_id=current_user.id,
+            action=transition,
+            entity="athlete",
+            entity_id=athlete_id,
+            diff={"old_status": old_status, "new_status": new_status, "moderator": current_user.username},
+        )
 
     # При переводе в not_employee: автоматически блокируем связанную учётку (SPEC §5, §8.7)
     if new_status == "not_employee" and old_status != "not_employee":

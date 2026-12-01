@@ -22,6 +22,7 @@ from app.recipe_agent.collection import collect_source
 from app.recipe_agent.repository import RecipeRepository
 from app.recipe_agent.service import run_repair
 from app.services.privacy_service import (
+    anonymize_overdue_not_employees,
     purge_expired_bulk_drafts,
     purge_expired_raw_records,
     purge_stale_auth_sessions,
@@ -149,6 +150,21 @@ async def daily_cleanup_raw_task() -> dict[str, Any]:
             purged, purged_drafts, purged_sessions,
         )
         return {"purged": purged, "purged_drafts": purged_drafts, "purged_sessions": purged_sessions}
+    finally:
+        await engine.dispose()
+
+
+@procrastinate_app.periodic(cron="30 3 * * *")
+@procrastinate_app.task(name="app.worker.anonymize_not_employees_task", queue="maintenance")
+async def anonymize_not_employees_task() -> dict[str, Any]:
+    """Необратимо обезличивает результаты спортсменов, чей вердикт not_employee старше grace-периода."""
+    engine = create_async_engine(async_postgres_url(DATABASE_URL))
+    try:
+        stats = await anonymize_overdue_not_employees(lambda: AsyncSession(engine))
+        logger.info("Not-employee anonymization finished: %s", stats)
+        if stats["failed"]:
+            raise RuntimeError(f"Not-employee anonymization failed for {stats['failed']} athletes")
+        return stats
     finally:
         await engine.dispose()
 

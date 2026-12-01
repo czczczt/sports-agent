@@ -146,7 +146,7 @@ async def confirm_athlete_employee(
     ).scalar() or "presumed"
 
     await session.execute(
-        text("UPDATE athlete SET employee_status = 'confirmed' WHERE id = :id"),
+        text("UPDATE athlete SET employee_status = 'confirmed', not_employee_since = NULL WHERE id = :id"),
         {"id": athlete_id},
     )
 

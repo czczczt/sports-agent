@@ -48,6 +48,7 @@ class Settings(BaseSettings):
     lockout_minutes: int = 15
     frontend_base_url: str = "http://127.0.0.1:8000"
     raw_ttl_days: int = 90
+    not_employee_anonymize_grace_days: int = Field(default=7, ge=1)
     session_idle_hours: int = Field(default=12, ge=1)
     session_absolute_days: int = Field(default=30, ge=1)
     cookie_secure: bool = True
@@ -84,6 +85,7 @@ MAX_LOGIN_ATTEMPTS = settings.max_login_attempts
 LOCKOUT_MINUTES = settings.lockout_minutes
 FRONTEND_BASE_URL = settings.frontend_base_url
 RAW_TTL_DAYS = settings.raw_ttl_days
+NOT_EMPLOYEE_ANONYMIZE_GRACE_DAYS = settings.not_employee_anonymize_grace_days
 SESSION_IDLE_HOURS = settings.session_idle_hours
 SESSION_ABSOLUTE_DAYS = settings.session_absolute_days
 COOKIE_SECURE = settings.cookie_secure

@@ -80,6 +80,9 @@ SESSION_IDLE_HOURS=12
 SESSION_ABSOLUTE_DAYS=30
 COOKIE_SECURE=true
 
+# Дней до необратимого обезличивания результатов после вердикта not_employee (ночная задача воркера, 03:30 UTC)
+NOT_EMPLOYEE_ANONYMIZE_GRACE_DAYS=7
+
 # Default author for agent review decisions
 DEFAULT_AUTHOR=cz
 
