@@ -93,3 +93,21 @@ it('«Выйти везде» переводит приложение в сос�
   await userEvent.click(screen.getByRole('button', { name: 'Подтвердить выход везде' }));
   expect(await screen.findByText('Не авторизован')).toBeTruthy();
 });
+
+it('завершение уже отозванной сессии (404) не показывает ошибку и обновляет список', async () => {
+  let listCalls = 0;
+  server.use(
+    http.get(`${API}/api/auth/sessions`, () => {
+      listCalls += 1;
+      return HttpResponse.json(listCalls === 1 ? sessions : sessions.slice(0, 1));
+    }),
+    http.delete(`${API}/api/auth/sessions/other`, () =>
+      HttpResponse.json({ detail: 'Сессия не найдена' }, { status: 404 }),
+    ),
+  );
+  renderAs('user', <SessionsView />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Завершить' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Подтвердить' }));
+  await waitFor(() => expect(screen.queryByText('Chrome · Android')).toBeNull());
+  expect(screen.queryByRole('alert')).toBeNull();
+});

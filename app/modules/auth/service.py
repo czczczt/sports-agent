@@ -90,6 +90,9 @@ class AuthService:
     async def touch_session(self, session_id: int, now):
         return await self.repository.touch_session(session_id, now)
 
+    async def credentials_by_id(self, user_id: int):
+        return await self.repository.credentials_by_id(user_id)
+
     async def revoke_session_by_hash(self, token_hash: str, reason: str):
         return await self.repository.revoke_session_by_hash(token_hash, reason)
 

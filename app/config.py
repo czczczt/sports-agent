@@ -1,5 +1,6 @@
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -16,6 +17,19 @@ def normalize_postgres_url(value: str) -> str:
     }:
         raise ValueError("DATABASE_URL must be a PostgreSQL URL")
     return "postgresql:" + value.split(":", 1)[1]
+
+
+LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
+
+
+def cookie_config_warnings(frontend_base_url: str, cookie_secure: bool) -> list[str]:
+    """Возвращает предупреждения о несовместимых FRONTEND_BASE_URL и COOKIE_SECURE."""
+    parts = urlsplit(frontend_base_url)
+    if parts.scheme == "https" and not cookie_secure:
+        return ["FRONTEND_BASE_URL использует https, а COOKIE_SECURE=false: cookie сессии уйдут без флага Secure"]
+    if parts.scheme == "http" and cookie_secure and (parts.hostname or "") not in LOCAL_HOSTS:
+        return ["COOKIE_SECURE=true при http-адресе FRONTEND_BASE_URL вне localhost: браузер не сохранит cookie сессии"]
+    return []
 
 
 class Settings(BaseSettings):

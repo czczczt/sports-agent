@@ -33,6 +33,7 @@ from app.config import (
 )
 from app.core.email import send_password_reset_email
 from app.models import (
+    ChangePasswordRequest,
     LoginRequest,
     PasswordResetConfirm,
     PasswordResetRequest,
@@ -162,15 +163,21 @@ async def _expire_session_best_effort(conn: AuthServiceDep, token_hash: str) -> 
         await conn.rollback()
 
 
-async def _touch_best_effort(conn: AuthServiceDep, session_id: int, now: datetime) -> bool:
-    # почему: параллельные запросы SPA конфликтуют по строке сессии под REPEATABLE READ, проигравший не должен падать
-    try:
-        await conn.touch_session(session_id, now)
-        await conn.commit()
-    except SQLAlchemyError:
-        await conn.rollback()
-        return False
-    return True
+TOUCH_ATTEMPTS = 3
+
+
+async def _touch_reliably(conn: AuthServiceDep, session_id: int, now: datetime) -> bool:
+    # почему: под REPEATABLE READ конкурентное продление даёт сбой сериализации; откат начинает новый снимок и повтор видит чужое продление
+    for attempt in range(1, TOUCH_ATTEMPTS + 1):
+        try:
+            await conn.touch_session(session_id, now)
+            await conn.commit()
+            return True
+        except SQLAlchemyError:
+            await conn.rollback()
+            if attempt == TOUCH_ATTEMPTS:
+                logger.warning("Не удалось продлить сессию %s за %s попыток", session_id, attempt, exc_info=True)
+    return False
 
 
 async def get_auth_context(
@@ -219,7 +226,7 @@ async def get_auth_context(
                 detail="Доступ закрыт: статус сотрудника снят (not_employee)",
             )
 
-    if needs_touch(now, session_row["last_seen_at"]) and await _touch_best_effort(conn, session_row["id"], now):
+    if needs_touch(now, session_row["last_seen_at"]) and await _touch_reliably(conn, session_row["id"], now):
         _set_session_cookies(
             response,
             sid,
@@ -439,6 +446,47 @@ async def logout_all(conn: AuthServiceDep, context: AuthContextDep, response: Re
     await conn.commit()
     _clear_session_cookies(response)
     return {"status": "ok", "revoked": revoked}
+
+
+@router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
+async def change_password(
+    body: ChangePasswordRequest, conn: AuthServiceDep, context: AuthContextDep
+) -> Response:
+    user_id = context.user.id
+    creds = await conn.credentials_by_id(user_id)
+    now_utc = datetime.now(UTC)
+    if creds is None:
+        raise _unauthorized("Пользователь не найден")
+    if creds["locked_until"] and creds["locked_until"] > now_utc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Учётная запись временно заблокирована из-за частых неудачных попыток. Попробуйте позже.",
+        )
+    try:
+        await asyncio.to_thread(_HASHER.verify, creds["password_hash"], body.current_password)
+    except (VerificationError, InvalidHashError):
+        updated = await conn.record_failed_login(
+            user_id, max_attempts=MAX_LOGIN_ATTEMPTS, lockout_minutes=LOCKOUT_MINUTES
+        )
+        await conn.commit()
+        if updated and updated["locked_until"] and updated["locked_until"] > now_utc:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Превышено число попыток ({MAX_LOGIN_ATTEMPTS}). Доступ временно заблокирован на {LOCKOUT_MINUTES} минут.",
+            )
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Неверный текущий пароль")
+
+    if body.new_password == body.current_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Новый пароль должен отличаться от текущего"
+        )
+
+    new_hash = await asyncio.to_thread(_HASHER.hash, body.new_password)
+    await conn.update_user_password(user_id, new_hash)
+    await conn.revoke_user_sessions(user_id, "password_changed", context.session_public_id)
+    await conn.log_audit(user_id=user_id, action="password_change", entity="app_user", entity_id=user_id)
+    await conn.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/me", response_model=UserOut)

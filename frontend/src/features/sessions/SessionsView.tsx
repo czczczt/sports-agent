@@ -2,6 +2,7 @@ import { dateTimeRu } from '@/shared/lib';
 import { useAuth } from '@/shared/session';
 import { AsyncView, EmptyState } from '@/shared/ui';
 import { useState } from 'react';
+import { ChangePasswordForm } from './ChangePasswordForm';
 import styles from './SessionsView.module.css';
 import { describeAgent } from './userAgent';
 import { useRevokeOthers, useRevokeSession, useSessions } from './useSessions';
@@ -144,6 +145,7 @@ export function SessionsView(): React.JSX.Element {
           }
         />
       </div>
+      <ChangePasswordForm />
     </>
   );
 }

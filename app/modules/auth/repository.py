@@ -1,5 +1,7 @@
 from app.core.repository import ReadRepository
 
+from .session_policy import TOUCH_INTERVAL
+
 
 class AuthRepository(ReadRepository):
     async def user_by_username(self, username):
@@ -161,8 +163,17 @@ class AuthRepository(ReadRepository):
 
     async def touch_session(self, session_id: int, now):
         await self.execute(
-            "UPDATE auth_session SET last_seen_at = :now WHERE id = :session_id AND revoked_at IS NULL",
-            {"session_id": session_id, "now": now},
+            """
+            UPDATE auth_session SET last_seen_at = :now
+            WHERE id = :session_id AND revoked_at IS NULL AND last_seen_at < :stale_before
+        """,
+            {"session_id": session_id, "now": now, "stale_before": now - TOUCH_INTERVAL},
+        )
+
+    async def credentials_by_id(self, user_id: int):
+        return await self.row(
+            "SELECT id, password_hash, locked_until FROM app_user WHERE id = :user_id",
+            {"user_id": user_id},
         )
 
     async def revoke_session_by_hash(self, token_hash: str, reason: str):
