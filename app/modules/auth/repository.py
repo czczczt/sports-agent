@@ -258,6 +258,12 @@ class AuthRepository(ReadRepository):
             {"token_id": token_id},
         )
 
+    async def invalidate_reset_tokens(self, user_id: int):
+        await self.execute(
+            "UPDATE password_reset_token SET used_at = NOW() WHERE user_id = :user_id AND used_at IS NULL",
+            {"user_id": user_id},
+        )
+
     async def update_user_password(self, user_id: int, password_hash: str):
         await self.execute(
             """

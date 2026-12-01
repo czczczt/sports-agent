@@ -33,6 +33,9 @@ class PasswordFake(FakeAuthService):
             raise OperationalError("UPDATE auth_session", {}, Exception("could not serialize access"))
         await super().touch_session(session_id, now)
 
+    async def invalidate_reset_tokens(self, user_id):
+        return None
+
     async def credentials_by_id(self, user_id):
         return self.users.get(user_id)
 
@@ -176,3 +179,12 @@ def test_change_password_requires_session_and_csrf(client, fake):
     assert client.post("/api/auth/change-password", json=body).status_code == 403
     client.cookies.clear()
     assert client.post("/api/auth/change-password", json=body).status_code == 401
+
+
+def test_password_flows_invalidate_outstanding_reset_tokens():
+    import inspect
+
+    from app.api import auth
+
+    assert "invalidate_reset_tokens" in inspect.getsource(auth.change_password)
+    assert "invalidate_reset_tokens" in inspect.getsource(auth.confirm_password_reset)

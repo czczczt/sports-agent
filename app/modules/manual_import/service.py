@@ -20,6 +20,7 @@ from app.pipeline.duplicates import reconcile_duplicates
 from app.pipeline.errors import PilotRejected
 from app.pipeline.rating_publication import publish_rating
 from app.pipeline.validation import validate_event
+from app.services.privacy_service import _ANONYMIZE_SET
 from app.services.rating_service import recalculate_rating_sync
 from parser_running.normalize import is_sber_club
 
@@ -181,6 +182,14 @@ def confirm(race_id: int, token: str, user_id: int | None) -> dict[str, Any]:
         if race_row_counts(conn, race_id)["foreign_rows"]:
             raise ImportConflict("В дистанции есть результаты из других источников. Удали протокол и повтори импорт.")
         incoming = [row["external_participant_id"] for row in payload]
+        anonymized_ids = [
+            row[0]
+            for row in conn.execute(
+                """SELECT external_participant_id FROM result
+                   WHERE race_id = %s AND external_participant_id LIKE %s AND is_anonymized IS TRUE""",
+                (race_id, PID_PREFIX + "%"),
+            ).fetchall()
+        ]
         removed = conn.execute(
             """DELETE FROM result WHERE race_id = %s AND external_participant_id LIKE %s
                AND NOT (external_participant_id = ANY(%s))""",
@@ -191,6 +200,11 @@ def confirm(race_id: int, token: str, user_id: int | None) -> dict[str, Any]:
         try:
             save_race_rows(conn, ctx["source_id"], ctx["competition_id"], comp, event["races"][0]["race"], payload)
             reconcile_duplicates(conn, ctx["competition_id"])
+            if anonymized_ids:
+                conn.execute(
+                    f"UPDATE result SET {_ANONYMIZE_SET} WHERE race_id = %s AND external_participant_id = ANY(%s)",
+                    (race_id, anonymized_ids),
+                )
             recalculated, version_id = _publish(conn, ctx, race_id)
         except PilotRejected as exc:
             raise ImportRejected(str(exc)) from exc

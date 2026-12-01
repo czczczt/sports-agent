@@ -121,6 +121,9 @@ class AuthService:
     async def mark_reset_token_used(self, token_id: int):
         return await self.repository.mark_reset_token_used(token_id)
 
+    async def invalidate_reset_tokens(self, user_id: int):
+        return await self.repository.invalidate_reset_tokens(user_id)
+
     async def update_user_password(self, user_id: int, password_hash: str):
         return await self.repository.update_user_password(user_id, password_hash)
 

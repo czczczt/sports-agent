@@ -483,6 +483,7 @@ async def change_password(
 
     new_hash = await asyncio.to_thread(_HASHER.hash, body.new_password)
     await conn.update_user_password(user_id, new_hash)
+    await conn.invalidate_reset_tokens(user_id)
     await conn.revoke_user_sessions(user_id, "password_changed", context.session_public_id)
     await conn.log_audit(user_id=user_id, action="password_change", entity="app_user", entity_id=user_id)
     await conn.commit()
@@ -623,6 +624,7 @@ async def confirm_password_reset(
     new_hash = await asyncio.to_thread(_HASHER.hash, body.new_password)
     await conn.update_user_password(reset_row["user_id"], new_hash)
     await conn.mark_reset_token_used(reset_row["id"])
+    await conn.invalidate_reset_tokens(reset_row["user_id"])
     await conn.revoke_user_sessions(reset_row["user_id"], "password_reset")
     await conn.log_audit(
         user_id=reset_row["user_id"],

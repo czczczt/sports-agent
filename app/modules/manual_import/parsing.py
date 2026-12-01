@@ -115,10 +115,16 @@ def _read_xlsx(data: bytes) -> list[list[Any]]:
         raise ImportFileError(400, "Не удалось прочитать XLSX") from None
     rows: list[list[Any]] = []
     try:
-        for index, values in enumerate(workbook.active.iter_rows(values_only=True)):
-            if index > MAX_ROWS * 5:
+        sheet = workbook.active
+        for index, values in enumerate(
+            sheet.iter_rows(max_row=MAX_ROWS * 2 + 1, max_col=MAX_COLUMNS + 1, values_only=True)
+        ):
+            if index > MAX_ROWS * 2:
                 raise ImportFileError(413, f"В файле больше {MAX_ROWS} строк")
-            rows.append([_cell(v) for v in values])
+            cells = [_cell(v) for v in values]
+            while cells and _blank(cells[-1]):
+                cells.pop()
+            rows.append(cells)
     except ImportFileError:
         raise
     except Exception:
@@ -151,6 +157,7 @@ def read_table(filename: str, content_type: str | None, data: bytes) -> tuple[li
         while label in columns:
             label += " (2)"
         columns.append(label)
+    body = [(line, row + [None] * (len(columns) - len(row))) for line, row in body]
     return columns, body
 
 

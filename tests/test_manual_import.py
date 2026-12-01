@@ -300,3 +300,23 @@ def test_confirm_endpoint_maps_replay_and_errors(http, monkeypatch):
 def test_old_manual_upload_is_deprecated_in_openapi():
     operation = app.openapi()["paths"]["/api/admin/races/{race_id}/manual-upload"]["post"]
     assert operation["deprecated"] is True
+
+
+def test_xlsx_wider_than_column_cap_is_rejected_while_streaming():
+    import io
+
+    import openpyxl
+
+    from app.modules.manual_import.parsing import MAX_COLUMNS, ImportFileError, read_table
+
+    book = openpyxl.Workbook()
+    book.active.append([f"c{i}" for i in range(MAX_COLUMNS + 5)])
+    buffer = io.BytesIO()
+    book.save(buffer)
+    with pytest.raises(ImportFileError) as error:
+        read_table(
+            "wide.xlsx",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            buffer.getvalue(),
+        )
+    assert error.value.status_code == 413
