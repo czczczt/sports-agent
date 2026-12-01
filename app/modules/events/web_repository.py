@@ -308,34 +308,6 @@ class EventsWebRepository(ReadRepository):
             {"race_id": race_id, "athlete_id": athlete_id},
         )
 
-    async def rating_leaders(self, race_id, limit):
-        return await self.rows(
-            """
-            SELECT ar.rank AS rating_rank, ar.points AS rating_points,
-                   ar.starts_count AS rating_starts,
-                   r.athlete_id, r.id AS result_id, COALESCE(a.display_name, 'Участник') AS full_name_raw,
-                   r.place_abs, r.chip_time_s, r.gun_time_s
-            FROM web_result r
-            JOIN athlete a ON a.id = r.athlete_id
-            JOIN web_athlete_rating ar ON ar.athlete_id = r.athlete_id
-            WHERE a.is_hidden IS NOT TRUE
-              AND (a.employee_status IS NULL OR a.employee_status != 'not_employee')
-              AND r.race_id = :race_id
-              AND r.status = 'FIN'
-              AND r.duplicate_of IS NULL
-              AND ar.formula_version = 'run-v1'
-              AND ar.period_end = (
-                  SELECT MAX(period_end)
-                  FROM web_athlete_rating
-                  WHERE formula_version = 'run-v1'
-              )
-            ORDER BY ar.points DESC, ar.best_points DESC, ar.starts_count DESC,
-                     ar.rank ASC
-            LIMIT :limit
-        """,
-            {"race_id": race_id, "limit": limit},
-        )
-
     async def race(self, race_id):
         return await self.row(
             """

@@ -14,12 +14,8 @@ pip install requests beautifulsoup4 lxml "psycopg[binary]"
 Дальше из `parser_running/`:
 ```bash
 python seed_journal.py                              # журнал ERRORS.md → очередь issue + known_exception
-python run.py --source russiarunning --events 40   # также: timerman, runc, grom
-python run.py --source russiarunning --events 300 --sber-only   # RR: протоколы только там, где в клубах есть Сбер
 python dedup.py                                     # дедупликация стартов и результатов
 python recon_blocked.py                             # разведка гео-заблокированных площадок (запускать из РФ)
-python run.py --source runc --events 20 --offline   # повторный прогон только из кеша, сеть запрещена
-python migrate_sqlite.py                            # перенос старой SQLite: пересборка из кеша + построчная сверка
 ```
 Ответы площадок кешируются в `data/raw/<площадка>/`, повторный прогон идёт без сети и ничего не задваивает. Таблица `raw` хранит, какой ответ (файл кеша) к какому старту и дистанции относится; `raw.object_ref` совпадает с `issue.object_ref`.
 `data/` в git не попадает (персональные данные).
@@ -93,7 +89,5 @@ python migrate_sqlite.py                            # перенос старо�
 | `db.py` | PostgreSQL: `source`, `competition`, `race`, `raw`, `club`, `result`, `issue`, `known_exception`, `agent_run`; `report_issue()` |
 | `seed_journal.py` | Перенос журнала ERRORS.md в очередь `issue` и стартовые `known_exception` |
 | `evals/` | Протокол агента-ремонтника, проверяющий модуль и тест-кейсы (см. [evals/README.md](evals/README.md); спека агента — [docs/agent-spec.md](../docs/agent-spec.md), путеводитель — [docs/agent-guide.md](../docs/agent-guide.md)) |
-| `run.py` | Общий прогон для всех площадок, отчёт `data/report_<площадка>.json` |
 | `dedup.py` | Дедуп стартов и результатов, отчёт `data/report_dedup.json` |
-| `migrate_sqlite.py` | Перенос прототипа SQLite → PostgreSQL повторным прогоном из кеша и построчная сверка, отчёт `data/report_migration.json` |
 | `recon_blocked.py` | Разведка площадок, недоступных с зарубежных IP |

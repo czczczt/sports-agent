@@ -80,7 +80,7 @@ def report(con, labels: Path = GOLDEN) -> dict:
                                       to_jsonb(ra)->>'class_source' AS class_source,
                                       to_jsonb(ra)->>'distance_class_override' AS distance_class_override
                                FROM race ra JOIN competition c ON c.id=ra.competition_id''').fetchall()
-        has_norms = cur.execute("SELECT to_regclass('norm') IS NOT NULL AS present").fetchone()['present']
+        has_norms = cur.execute("SELECT to_regclass('rating_norm') IS NOT NULL AS present").fetchone()['present']
         has_synonyms = cur.execute("SELECT to_regclass('distance_synonym') IS NOT NULL AS present").fetchone()['present']
     norms = load_norms(con) if has_norms else NORMS_2026
     synonyms = load_synonyms(con) if has_synonyms else None

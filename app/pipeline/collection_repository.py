@@ -1,17 +1,12 @@
 """Persist validated source protocols inside the caller transaction."""
 
-import re
 
+from app.core.names import norm_name
 from app.pipeline.duplicates import reconcile_duplicates
 from app.pipeline.errors import PilotRejected
 from app.pipeline.operator_issues import check_elevation, record_issue
 from parser_running import store
 from parser_running.normalize import format_display_name, is_sber_club
-
-
-def norm_name(name):
-    """Same identity key as init_athletes, without importing the CLI module."""
-    return " ".join(sorted(re.findall(r"[a-zа-я0-9]+", (name or "").lower().replace("ё", "е"))))
 
 
 def _link_athlete(con, result_id, row, event_year):

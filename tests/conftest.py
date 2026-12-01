@@ -1,7 +1,6 @@
 import asyncio
 import os
 import secrets
-import sqlite3
 import subprocess
 import sys
 import uuid
@@ -82,59 +81,48 @@ def migrated_url(postgres_url):
     return postgres_url
 
 
-@pytest.fixture
-def sqlite_source(tmp_path):
-    path = tmp_path / "source.db"
-    with sqlite3.connect(path) as connection:
-        connection.executescript("""
-        CREATE TABLE source(id INTEGER PRIMARY KEY,name TEXT,base_url TEXT,platform TEXT);
-        CREATE TABLE event(id INTEGER PRIMARY KEY,source_id INTEGER,external_id TEXT,code TEXT,title TEXT,
-          date_begin TEXT,date_end TEXT,place TEXT,address TEXT,sport TEXT,url TEXT,canonical_event_id INTEGER,fetched_at TEXT);
-        CREATE TABLE race(id INTEGER PRIMARY KEY,event_id INTEGER,external_id TEXT,name_raw TEXT,
-          distance_km_raw REAL,distance_m INTEGER,norm_distance TEXT,race_type TEXT,place_by TEXT,is_final_protocol INTEGER,total_count INTEGER);
-        CREATE TABLE athlete(id INTEGER PRIMARY KEY,display_name TEXT,name_key TEXT,gender TEXT,birth_year INTEGER,
-          city TEXT,region TEXT,club TEXT,starts_count INTEGER,results_count INTEGER,created_at TEXT);
-        CREATE TABLE result(id INTEGER PRIMARY KEY,race_id INTEGER,external_participant_id TEXT,bib TEXT,
-          full_name_raw TEXT,gender TEXT,age INTEGER,birth_date TEXT,birth_year INTEGER,country TEXT,region TEXT,city TEXT,
-          club_raw TEXT,club_source TEXT,status TEXT,place_abs INTEGER,place_gender INTEGER,age_group TEXT,
-          chip_time_s REAL,gun_time_s REAL,duplicate_of INTEGER);
-        CREATE TABLE result_athlete(result_id INTEGER PRIMARY KEY,athlete_id INTEGER NOT NULL REFERENCES athlete(id));
-        CREATE TABLE athlete_assessment_cache(athlete_id INTEGER PRIMARY KEY,assessment_text TEXT,metrics_json TEXT,model TEXT,created_at TEXT);
-        CREATE TABLE rating_norm(year INTEGER,distance_class TEXT,gender TEXT,value REAL,unit TEXT);
-        CREATE TABLE rating_score(result_id INTEGER,formula_version TEXT,points REAL,reason TEXT,breakdown_json TEXT);
-        CREATE TABLE running_athlete_rating(athlete_id INTEGER,formula_version TEXT,period_start TEXT,period_end TEXT,
-          points REAL,best_points REAL,starts_count INTEGER,rank INTEGER);
-        INSERT INTO source VALUES(1,'test','https://example.test','test');
-        INSERT INTO event VALUES(1,1,'e1','e1','Test event','2026-11-01','2026-11-01','Test city',NULL,'run',NULL,NULL,'2026-11-02 10:20:30');
-        INSERT INTO race VALUES(1,1,'r1','10 km',10,10000,'10k','individual','chip',1,3);
-        INSERT INTO athlete VALUES(1,'Фёдоров Иван','иван федоров','M',1990,'city','region','club',1,1,'2026-11-02 10:20:30');
-        INSERT INTO athlete VALUES(2,'Иванова Анна','анна иванова','F',1991,NULL,NULL,NULL,1,1,'2026-11-02 10:20:30');
-        INSERT INTO result(id,race_id,bib,full_name_raw,gender,birth_year,status,place_abs,place_gender,chip_time_s,gun_time_s)
-          VALUES(1,1,'A-7','Фёдоров Иван','M',1990,'FIN',1,1,2400,2403),
-                (2,1,NULL,'Иванова Анна','F',1991,'FIN',2,1,2500,2504),
-                (3,1,'003','Other Runner','M',1980,'FIN',3,2,2600,2605);
-        INSERT INTO result_athlete VALUES(1,1),(2,2);
-        INSERT INTO rating_norm VALUES(2026,'10k','M',2300,'s');
-        INSERT INTO rating_score VALUES(1,'run-v1',123.456,NULL,'{"original":true}');
-        INSERT INTO running_athlete_rating VALUES(1,'run-v1','2025-11-19','2026-11-19',123.456,123.456,1,7),
-          (2,'run-v1','2025-11-19','2026-11-19',87.125,87.125,1,3);
-        ALTER TABLE athlete ADD COLUMN first_name TEXT;
-        ALTER TABLE athlete ADD COLUMN last_name TEXT;
-        ALTER TABLE athlete ADD COLUMN middle_name TEXT;
-        ALTER TABLE athlete ADD COLUMN birth_date TEXT;
-        ALTER TABLE athlete ADD COLUMN employee_status TEXT DEFAULT 'presumed';
-        ALTER TABLE athlete ADD COLUMN is_hidden INTEGER DEFAULT 0;
-        UPDATE athlete SET first_name='Иван',last_name='Фёдоров',middle_name='Иванович',birth_date='1990-05-15' WHERE id=1;
-        UPDATE athlete SET first_name='Анна',last_name='Иванова',middle_name='Петровна',birth_date='1991-06-17' WHERE id=2;
-        """)
-    return path
+SEED_SQL = """
+INSERT INTO source(id, name, base_url, platform) VALUES (1, 'test', 'https://example.test', 'test');
+INSERT INTO competition(id, source_id, external_id, code, name, date_begin, date_end, location, sport_type, fetched_at)
+  VALUES (1, 1, 'e1', 'e1', 'Test event', '2026-11-01', '2026-11-01', 'Test city', 'run', '2026-11-02 10:20:30+00');
+INSERT INTO race(id, competition_id, external_id, name, distance_km_raw, distance_m, distance_type, race_type,
+                 place_by, is_final_protocol, total_count)
+  VALUES (1, 1, 'r1', '10 km', 10, 10000, '10k', 'individual', 'chip', true, 3);
+INSERT INTO athlete(id, display_name, name_key, gender, birth_year, city, region, club, starts_count, results_count,
+                    created_at, first_name, last_name, middle_name, birth_date)
+  VALUES (1, 'Фёдоров Иван', 'иван федоров', 'M', 1990, 'city', 'region', 'club', 1, 1, '2026-11-02 10:20:30+00',
+          'Иван', 'Фёдоров', 'Иванович', '1990-05-15'),
+         (2, 'Иванова Анна', 'анна иванова', 'F', 1991, NULL, NULL, NULL, 1, 1, '2026-11-02 10:20:30+00',
+          'Анна', 'Иванова', 'Петровна', '1991-06-17');
+INSERT INTO result(id, race_id, bib, full_name_raw, gender, birth_year, status, position, position_gender,
+                   chip_time_s, gun_time_s)
+  VALUES (1, 1, 'A-7', 'Фёдоров Иван', 'M', 1990, 'FIN', 1, 1, 2400, 2403),
+         (2, 1, NULL, 'Иванова Анна', 'F', 1991, 'FIN', 2, 1, 2500, 2504),
+         (3, 1, '003', 'Other Runner', 'M', 1980, 'FIN', 3, 2, 2600, 2605);
+INSERT INTO result_athlete(result_id, athlete_id) VALUES (1, 1), (2, 2);
+INSERT INTO rating_norm(year, distance_class, gender, value, unit) VALUES (2026, '10k', 'M', 2300, 's');
+INSERT INTO rating_score(result_id, formula_version, points, reason, breakdown_json)
+  VALUES (1, 'run-v1', 123.456, NULL, '{"original":true}');
+INSERT INTO rating_entry(sport, period_type, period_start, period_end, athlete_id, formula_version, points,
+                         best_points, starts_count, rank)
+  VALUES ('run', 'rolling', '2025-11-19', '2026-11-19', 1, 'run-v1', 123.456, 123.456, 1, 7),
+         ('run', 'rolling', '2025-11-19', '2026-11-19', 2, 'run-v1', 87.125, 87.125, 1, 3);
+"""
+
+IDENTITY_TABLES = ("source", "competition", "race", "athlete", "result")
 
 
 @pytest.fixture
-def imported_url(migrated_url, sqlite_source):
-    from app.pipeline.import_sqlite import migrate
-
-    migrate(sqlite_source, migrated_url)
+def imported_url(migrated_url):
+    with psycopg.connect(migrated_url) as connection:
+        connection.execute(SEED_SQL)
+        for table in IDENTITY_TABLES:
+            connection.execute(
+                sql.SQL("SELECT setval(pg_get_serial_sequence(%s, 'id'), (SELECT max(id) FROM {}))").format(
+                    sql.Identifier(table)
+                ),
+                (table,),
+            )
     return migrated_url
 
 
@@ -259,3 +247,12 @@ def pilot_client(migrated_url, monkeypatch):
 
         client.event_hooks["request"].append(attach_csrf)
         yield client
+
+
+@pytest.fixture(autouse=True)
+def _reset_login_limiter():
+    from app.api.auth import LOGIN_LIMITER
+
+    LOGIN_LIMITER.reset()
+    yield
+    LOGIN_LIMITER.reset()

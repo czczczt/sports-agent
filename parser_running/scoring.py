@@ -248,20 +248,20 @@ def calculate(result: dict, race: dict, norms: list[dict],
 
 # Computed layer is initialized explicitly; the parser/security allowlist is unchanged.
 DDL = """
-CREATE TABLE IF NOT EXISTS norm (
-    year integer NOT NULL CHECK (year BETWEEN 1 AND 9999),
+CREATE TABLE IF NOT EXISTS rating_norm (
+    year integer NOT NULL,
     distance_class text NOT NULL,
     gender text NOT NULL CHECK (gender IN ('M', 'F')),
-    value double precision NOT NULL CHECK (value > 0 AND value < 'Infinity'::float8),
-    unit text NOT NULL CHECK (unit = CASE WHEN distance_class = '24h' THEN 'km' ELSE 's' END),
+    value double precision NOT NULL CHECK (value > 0),
+    unit text NOT NULL CHECK (unit IN ('s', 'km')),
     PRIMARY KEY (year, distance_class, gender)
 );
-CREATE TABLE IF NOT EXISTS score (
-    result_id bigint NOT NULL REFERENCES result(id) ON DELETE CASCADE,
+CREATE TABLE IF NOT EXISTS rating_score (
+    result_id integer NOT NULL REFERENCES result(id) ON DELETE CASCADE,
     formula_version text NOT NULL,
-    points double precision CHECK (points > 0 AND points < 'Infinity'::float8),
+    points double precision,
     reason text,
-    breakdown jsonb NOT NULL,
+    breakdown_json text NOT NULL,
     PRIMARY KEY (result_id, formula_version),
     CHECK ((points IS NOT NULL AND reason IS NULL) OR (points IS NULL AND reason IS NOT NULL))
 );
@@ -281,7 +281,7 @@ def seed_norms(con) -> None:
     from distance_classification import seed_synonyms
     seed_synonyms(con)
     with con.cursor() as cur:
-        cur.executemany('''INSERT INTO norm(year, distance_class, gender, value, unit)
+        cur.executemany('''INSERT INTO rating_norm(year, distance_class, gender, value, unit)
                           VALUES (%(year)s, %(distance_class)s, %(gender)s, %(value)s, %(unit)s)
                           ON CONFLICT (year, distance_class, gender) DO NOTHING''', NORMS_2026)
 
@@ -289,14 +289,15 @@ def seed_norms(con) -> None:
 def load_norms(con) -> list[dict]:
     from psycopg.rows import dict_row
     with con.cursor(row_factory=dict_row) as cur:
-        return cur.execute('SELECT * FROM norm ORDER BY year, distance_class, gender').fetchall()
+        return cur.execute('SELECT * FROM rating_norm ORDER BY year, distance_class, gender').fetchall()
 
 
 def get_score(con, result_id: int, formula_version: str = FORMULA_VERSION) -> dict | None:
     """Retrieve a stored score or missing-score explanation, retaining full precision."""
     from psycopg.rows import dict_row
     with con.cursor(row_factory=dict_row) as cur:
-        return cur.execute('SELECT * FROM score WHERE result_id = %s AND formula_version = %s',
+        return cur.execute('''SELECT result_id, formula_version, points, reason, breakdown_json::jsonb AS breakdown
+                              FROM rating_score WHERE result_id = %s AND formula_version = %s''',
                            (result_id, formula_version)).fetchone()
 
 
@@ -307,7 +308,7 @@ def recalculate(con, formula_version: str = FORMULA_VERSION) -> dict:
     The caller commits the transaction (or rolls it back).
     """
     from psycopg.rows import dict_row
-    from psycopg.types.json import Jsonb
+    import json
     import uuid
 
     with con.transaction():
@@ -327,13 +328,13 @@ def recalculate(con, formula_version: str = FORMULA_VERSION) -> dict:
                 for row in rows:
                     outcome = calculate(row, row, norms, formula_version, synonyms)
                     batch.append((row['id'], formula_version, outcome['points'], outcome['reason'],
-                                  Jsonb(outcome['breakdown'])))
-                writer.executemany('''INSERT INTO score(result_id, formula_version, points, reason, breakdown)
+                                  json.dumps(outcome['breakdown'], ensure_ascii=False, allow_nan=False)))
+                writer.executemany('''INSERT INTO rating_score(result_id, formula_version, points, reason, breakdown_json)
                                       VALUES (%s,%s,%s,%s,%s)
                                       ON CONFLICT (result_id, formula_version) DO UPDATE SET
-                                      points = excluded.points, reason = excluded.reason, breakdown = excluded.breakdown
-                                      WHERE (score.points, score.reason, score.breakdown) IS DISTINCT FROM
-                                            (excluded.points, excluded.reason, excluded.breakdown)''', batch)
+                                      points = excluded.points, reason = excluded.reason, breakdown_json = excluded.breakdown_json
+                                      WHERE (rating_score.points, rating_score.reason, rating_score.breakdown_json) IS DISTINCT FROM
+                                            (excluded.points, excluded.reason, excluded.breakdown_json)''', batch)
         return score_report(con, formula_version)
 
 
@@ -349,12 +350,13 @@ def score_report(con, formula_version: str = FORMULA_VERSION, sample_limit: int 
                                   count(*) FILTER (WHERE points >= 500 AND points < 1000) AS from_500_to_1000,
                                   count(*) FILTER (WHERE points = 1000) AS exactly_1000,
                                   count(*) FILTER (WHERE points > 1000) AS over_1000
-                                  FROM score WHERE formula_version = %s''', params).fetchone()
-        reasons = cur.execute('''SELECT reason, count(*) AS n FROM score
+                                  FROM rating_score WHERE formula_version = %s''', params).fetchone()
+        reasons = cur.execute('''SELECT reason, count(*) AS n FROM rating_score
                                  WHERE formula_version = %s AND reason IS NOT NULL GROUP BY reason ORDER BY reason''', params).fetchall()
-        classes = cur.execute('''SELECT coalesce(breakdown->>'class', 'unclassified') AS class, count(*) AS n
-                                 FROM score WHERE formula_version = %s GROUP BY 1 ORDER BY 1''', params).fetchall()
-        examples = cur.execute('''SELECT * FROM score WHERE formula_version = %s ORDER BY result_id LIMIT %s''',
+        classes = cur.execute('''SELECT coalesce(breakdown_json::jsonb->>'class', 'unclassified') AS class, count(*) AS n
+                                 FROM rating_score WHERE formula_version = %s GROUP BY 1 ORDER BY 1''', params).fetchall()
+        examples = cur.execute('''SELECT result_id, formula_version, points, reason, breakdown_json::jsonb AS breakdown
+                                 FROM rating_score WHERE formula_version = %s ORDER BY result_id LIMIT %s''',
                                (formula_version, sample_limit)).fetchall()
     return {'formula_version': formula_version,
             **{key: summary[key] for key in ('total', 'scored', 'unscored')},

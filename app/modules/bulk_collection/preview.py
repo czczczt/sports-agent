@@ -9,7 +9,7 @@ from itertools import combinations
 
 from psycopg.rows import dict_row
 
-from app.pipeline.collection_repository import norm_name
+from app.core.names import norm_name
 from app.pipeline.duplicates import AGGREGATORS
 from parser_running.normalize import km_to_m
 

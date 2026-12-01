@@ -56,11 +56,6 @@ class EventService:
             self.repository, race_id, athlete_id
         )
 
-    async def get_race_rating_leaders(self, race_id: int, limit: int = 3):
-        return await events_service.get_race_rating_leaders(
-            self.repository, race_id, limit
-        )
-
     async def get_race_competition(self, race_id: int, athlete_id: int | None = None):
         return await events_service.get_race_competition(
             self.repository, race_id, athlete_id

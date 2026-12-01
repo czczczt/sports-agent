@@ -207,15 +207,6 @@ async def get_athlete_race_result(
     return _row_to_protocol_item(row, dist_m, privileged)
 
 
-async def get_race_rating_leaders(
-    conn: EventsWebRepository,
-    race_id: int,
-    limit: int = 3,
-) -> list[dict]:
-    rows = await conn.rating_leaders(race_id, limit)
-    return [dict(row) for row in rows]
-
-
 async def get_race_competition(
     conn: EventsWebRepository, race_id: int, athlete_id: int | None = None
 ) -> CompetitionDistribution | None:
@@ -371,7 +362,6 @@ async def get_race_page(
         "competition": await get_race_competition(
             conn, race_id=race_id, athlete_id=athlete_id
         ),
-        "rating_leaders": await get_race_rating_leaders(conn, race_id=race_id),
         "finishers_count": finishers_count,
         "sber_finishers_count": counts["sber_finishers"],
     }

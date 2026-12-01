@@ -74,7 +74,10 @@ class AdminSummaryRepository(ReadRepository):
                            ORDER BY COALESCE(r.points, 0) DESC
                        ) as rank
                 FROM athlete a
-                JOIN running_athlete_rating r ON r.athlete_id = a.id
+                JOIN rating_entry r ON r.athlete_id = a.id AND r.sport = 'run' AND r.period_type = 'rolling'
+                 AND r.period_end = (
+                     SELECT MAX(period_end) FROM rating_entry WHERE sport = 'run' AND period_type = 'rolling'
+                 )
                 WHERE a.employee_status IS NULL OR a.employee_status != 'confirmed'
             )
             SELECT COUNT(*) FROM ranked WHERE rank <= :top_n
