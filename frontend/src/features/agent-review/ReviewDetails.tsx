@@ -1,5 +1,5 @@
 import type { AgentReviewItem } from '@/shared/api';
-import { dateTimeRu, sourceName } from '@/shared/lib';
+import { dateTimeRu, safeHref, sourceName } from '@/shared/lib';
 import { Icon } from '@/shared/ui';
 import styles from './ReviewCard.module.css';
 import { StatusBadge } from './StatusBadge';
@@ -88,7 +88,7 @@ export function ReviewDetails({ item: it }: ReviewDetailsProps): React.JSX.Eleme
                   <>
                     {' '}
                     ·{' '}
-                    <a href={rv.pr_url} target="_blank" rel="noopener noreferrer">
+                    <a href={safeHref(rv.pr_url)} target="_blank" rel="noopener noreferrer">
                       PR <Icon name="external" className="icon-sm" />
                     </a>
                   </>

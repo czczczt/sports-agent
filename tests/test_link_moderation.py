@@ -62,6 +62,9 @@ class FakeRepo:
     async def is_sber(self, club):
         return self.sber
 
+    async def athlete_sports(self, athlete_id):
+        return {99: {"ski", "run"}, 12: {"ski"}}.get(athlete_id, set())
+
 
 ADMIN = Actor(1, "admin", ())
 
@@ -135,6 +138,18 @@ async def test_captain_is_limited_to_own_sports():
     assert error.value.status_code == 403
     await apply_decision(FakeRepo(proposal(sport="biathlon")), captain, 5, LinkDecision(action="reject"))
     assert captain.may_see("SKI") and not captain.may_see("trail")
+
+
+@pytest.mark.asyncio
+async def test_captain_cannot_link_to_athlete_with_starts_outside_own_sports():
+    captain = Actor(2, "captain", ("ski",))
+    row = proposal(sport="ski")
+    with pytest.raises(ModerationError) as error:
+        await apply_decision(FakeRepo(row), captain, 5, LinkDecision(action="other", athlete_id=99))
+    assert error.value.status_code == 403
+    result, athlete_id = await apply_decision(FakeRepo(row), captain, 5, LinkDecision(action="other", athlete_id=12))
+    assert (result.status, athlete_id) == ("resolved", 12)
+    await apply_decision(FakeRepo(row), ADMIN, 5, LinkDecision(action="other", athlete_id=99))
 
 
 def test_proposal_output_exposes_row_fields_and_candidate_breakdown():

@@ -1,5 +1,5 @@
 import type { LinkCandidate, LinkDecisionPayload, LinkProposal } from '@/shared/api';
-import { dateRu, formatFullName, genderLabel, hms, sportTitle } from '@/shared/lib';
+import { dateRu, formatFullName, genderLabel, hms, safeHref, sportTitle } from '@/shared/lib';
 import { useState } from 'react';
 import styles from './AdminRequestsView.module.css';
 
@@ -70,8 +70,13 @@ export function LinkProposalCard({
         <div>
           Место: {row.place ?? '—'} · Время: {row.time_s != null ? hms(row.time_s) : '—'}
         </div>
-        {row.source_url && (
-          <a className={styles.candidateLink} href={row.source_url} target="_blank" rel="noreferrer">
+        {safeHref(row.source_url) && (
+          <a
+            className={styles.candidateLink}
+            href={safeHref(row.source_url)}
+            target="_blank"
+            rel="noreferrer"
+          >
             Протокол на сайте источника
           </a>
         )}

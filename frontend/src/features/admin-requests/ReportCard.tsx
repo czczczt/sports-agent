@@ -1,5 +1,6 @@
 import type { ReportItem } from '@/shared/api';
 import { paths } from '@/shared/config';
+import { safeHref } from '@/shared/lib';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import styles from './AdminRequestsView.module.css';
@@ -71,7 +72,7 @@ export function ReportCard({ rep }: ReportCardProps): React.JSX.Element {
           {rep.url && (
             <span>
               Ссылка:{' '}
-              <a href={rep.url} target="_blank" rel="noreferrer" className={styles.referenceLink}>
+              <a href={safeHref(rep.url)} target="_blank" rel="noreferrer" className={styles.referenceLink}>
                 {rep.url}
               </a>
             </span>

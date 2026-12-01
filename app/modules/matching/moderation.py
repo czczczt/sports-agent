@@ -15,6 +15,7 @@ from app.modules.matching.schemas import (
     LinkProposalOut,
     ProtocolRowOut,
 )
+from app.modules.rating.calculator import SPORT_SQL
 from parser_running.normalize import format_display_name
 from parser_running.normalize import is_sber_club as match_sber_club
 
@@ -127,6 +128,18 @@ class LinkModerationRepository(ReadRepository):
             return {}
         return {row["id"]: row for row in await self.rows(ATHLETES_SQL, {"ids": ids})}
 
+    async def athlete_sports(self, athlete_id: int) -> set[str]:
+        rows = await self.rows(
+            f"""SELECT DISTINCT lower({SPORT_SQL}) AS sport
+                FROM result_athlete l
+                JOIN result r ON r.id = l.result_id
+                JOIN race ra ON ra.id = r.race_id
+                JOIN competition c ON c.id = ra.competition_id
+                WHERE l.athlete_id = :id""",
+            {"id": athlete_id},
+        )
+        return {row["sport"] for row in rows}
+
     async def is_linked(self, result_id: int) -> bool:
         return bool(await self.scalar("SELECT 1 FROM result_athlete WHERE result_id = :id", {"id": result_id}))
 
@@ -205,7 +218,9 @@ def _row_year(row: Any) -> int | None:
     return None
 
 
-async def _choose(repo: LinkModerationRepository, proposal: Any, decision: LinkDecision) -> tuple[int, float | None]:
+async def _choose(
+    repo: LinkModerationRepository, actor: Actor, proposal: Any, decision: LinkDecision,
+) -> tuple[int, float | None]:
     scores = {item["athlete_id"]: item["score"] for item in proposal["candidates"]}
     if decision.action == "confirm":
         athlete_id = decision.athlete_id or (proposal["candidates"][0]["athlete_id"] if scores else None)
@@ -216,6 +231,10 @@ async def _choose(repo: LinkModerationRepository, proposal: Any, decision: LinkD
         raise ModerationError(422, "Не указан спортсмен")
     if decision.athlete_id not in await repo.athletes([decision.athlete_id]):
         raise ModerationError(404, "Спортсмен не найден")
+    if decision.athlete_id not in scores and actor.role != "admin":
+        sports = await repo.athlete_sports(decision.athlete_id)
+        if not all(actor.may_see(sport) for sport in sports):
+            raise ModerationError(403, "Доступ запрещён: у спортсмена есть старты вне видов спорта капитана")
     return decision.athlete_id, scores.get(decision.athlete_id)
 
 
@@ -244,7 +263,7 @@ async def apply_decision(
         status = decision.employee_status or ("presumed" if await repo.is_sber(proposal["club_raw"]) else "confirmed")
         athlete_id = await repo.create_athlete(proposal, status, _row_year(proposal))
     else:
-        athlete_id, score = await _choose(repo, proposal, decision)
+        athlete_id, score = await _choose(repo, actor, proposal, decision)
         name = proposal["full_name_raw"]
         if name and norm_name(name):
             await repo.alias(athlete_id, norm_name(name), format_display_name(name) or name, actor.id)
