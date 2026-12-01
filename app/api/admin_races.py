@@ -226,14 +226,14 @@ async def update_admin_race(
     )
 
 
-@router.post("/{race_id}/manual-upload", response_model=ManualProtocolUploadResponse)
+@router.post("/{race_id}/manual-upload", response_model=ManualProtocolUploadResponse, deprecated=True)
 async def manual_upload_protocol(
     race_id: int,
     data: ManualProtocolUploadRequest,
     current_user: CaptainOrAdminDep,
     session: SessionDep,
 ):
-    """Ручная загрузка результатов протокола (SPEC v1.3 §2, §3.2, §3.5).
+    """Устарело: используй manual-import/preview и manual-import/confirm. Ручная загрузка JSON без общих проверок (SPEC v1.3 §2, §3.2, §3.5).
 
     Капитан может загружать результаты только для своего вида спорта (иначе 403).
     """
@@ -256,8 +256,8 @@ async def manual_upload_protocol(
 
     # Обновляем total_count у race
     await repo.execute(
-        "UPDATE race SET total_count = COALESCE(total_count, 0) + :added WHERE id = :race_id",
-        {"added": imported_count, "race_id": race_id},
+        "UPDATE race SET total_count = (SELECT count(*) FROM result WHERE race_id = :race_id) WHERE id = :race_id",
+        {"race_id": race_id},
     )
 
     await repo.log_audit(

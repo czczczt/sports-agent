@@ -1,14 +1,27 @@
-import type { AdminRaceUpdate, ManualProtocolRow } from '@/shared/api';
+import type { AdminRaceUpdate } from '@/shared/api';
 import { client, responseData } from '@/shared/api';
 
 export const adminRacesApi = {
   update: (raceId: number, body: AdminRaceUpdate) =>
     responseData(client.PATCH('/api/admin/races/{race_id}', { params: { path: { race_id: raceId } }, body })),
-  manualUpload: (raceId: number, rows: ManualProtocolRow[]) =>
+  previewImport: (raceId: number, file: File, mapping?: Record<string, string>) =>
     responseData(
-      client.POST('/api/admin/races/{race_id}/manual-upload', {
+      client.POST('/api/admin/races/{race_id}/manual-import/preview', {
         params: { path: { race_id: raceId } },
-        body: { rows },
+        body: { file: '' },
+        bodySerializer: () => {
+          const form = new FormData();
+          form.append('file', file);
+          if (mapping) form.append('mapping', JSON.stringify(mapping));
+          return form;
+        },
+      }),
+    ),
+  confirmImport: (raceId: number, draftToken: string) =>
+    responseData(
+      client.POST('/api/admin/races/{race_id}/manual-import/confirm', {
+        params: { path: { race_id: raceId } },
+        body: { draft_token: draftToken },
       }),
     ),
   deleteProtocol: (raceId: number) =>

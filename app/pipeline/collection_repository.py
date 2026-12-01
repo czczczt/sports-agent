@@ -38,6 +38,64 @@ def _link_athlete(con, result_id, row, event_year):
                 (result_id, athlete_id))
 
 
+def save_race_rows(con, source_id: int, competition_id: int, comp: dict, race: dict, rows: list[dict]) -> int:
+    """Upsert one race and its rows; returns race_id. Caller owns the transaction."""
+    race_id = store.save_race(con, competition_id, race)
+    effective_elevation = con.execute(
+        """UPDATE race SET sport_type=%s, sport=%s, source_url=%s,
+                  elevation_gain_m=COALESCE(%s, elevation_gain_m), season=%s, series=%s,
+                  source_discipline=%s, is_final_protocol=%s, source_distance_class=%s
+           WHERE id=%s RETURNING elevation_gain_m""",
+        (race["sport"], race["sport"], race.get("url"), race.get("elevation_gain_m"),
+         race.get("season"), race.get("series"), race.get("source_discipline"),
+         race.get("is_final"), race.get("distance_class"), race_id),
+    ).fetchone()[0]
+    check_elevation(con, source_id, competition_id, race, effective_elevation)
+    clubs = store.club_ids(con, {r["club_raw"] for r in rows if r.get("club_raw")})
+    existing = con.execute("SELECT id,external_participant_id,bib,full_name_raw,gender,is_anonymized FROM result WHERE race_id=%s FOR UPDATE", (race_id,)).fetchall()
+    by_pid, legacy = {}, {}
+    for result in existing:
+        if result[1]:
+            by_pid.setdefault(result[1], []).append(result)
+        else:
+            legacy.setdefault((str(result[2]), norm_name(result[3]), result[4]), []).append(result)
+    incoming = {str(row["external_participant_id"]) for row in rows}
+    if set(by_pid) - incoming:
+        raise PilotRejected("Source protocol dropped previously stored participants")
+    matched_existing = set()
+    for row in rows:
+        pid = str(row["external_participant_id"])
+        matches = by_pid.get(pid, [])
+        if not matches:
+            matches = legacy.pop((str(row.get("bib")), norm_name(row.get("full_name_raw")), row.get("gender")), [])
+        if len(matches) > 1:
+            raise PilotRejected("Ambiguous existing result")
+        values = [row.get(k) for k in store.RESULT_FIELDS]
+        values[0] = pid
+        values[1] = str(values[1]) if values[1] is not None else None
+        columns = ("club_id", *store.RESULT_COLUMNS, "source_profile_id", "position_age_group",
+                   "official_time_s", "toplist_points")
+        params = [clubs.get(row.get("club_raw")), *values, row.get("source_profile_id"),
+                  row.get("place_age_group"), row.get("official_time_s"), row.get("toplist_points")]
+        if matches:
+            prior = matches[0]
+            if prior[5]:
+                redacted = {"full_name_raw": "Участник", "bib": None, "club_id": None,
+                            "club_raw": None, "city": None, "country": None, "region": None,
+                            "club_source": None, "source_profile_id": None}
+                params = [redacted.get(column, value) for column, value in zip(columns, params)]
+            result_id = prior[0]
+            matched_existing.add(result_id)
+            con.execute(f"UPDATE result SET {','.join(c+'=%s' for c in columns)} WHERE id=%s", (*params, result_id))
+        else:
+            result_id = con.execute(f"INSERT INTO result(race_id,{','.join(columns)}) VALUES ({','.join(['%s']*(len(columns)+1))}) RETURNING id", (race_id, *params)).fetchone()[0]
+        if race["race_type"] == "individual" and (not matches or not matches[0][5]):
+            _link_athlete(con, result_id, row, int(comp["date_begin"][:4]))
+    if {row[0] for row in existing} - matched_existing:
+        raise PilotRejected("Source protocol cannot reconcile previously stored legacy participants")
+    return race_id
+
+
 def save_event(
     connection, source_id: int, event: dict, *, selected_race_ids: set[str] | None = None,
     defer_event_update: bool = False, reconcile: bool = True,
@@ -73,60 +131,7 @@ def save_event(
         if selected_race_ids is None or str(item["race"]["external_id"]) in selected_race_ids
     ]
     for item in races:
-        race, rows = item["race"], item["rows"]
-        race_id = store.save_race(con, competition_id, race)
-        effective_elevation = con.execute(
-            """UPDATE race SET sport_type=%s, sport=%s, source_url=%s,
-                      elevation_gain_m=COALESCE(%s, elevation_gain_m), season=%s, series=%s,
-                      source_discipline=%s, is_final_protocol=%s, source_distance_class=%s
-               WHERE id=%s RETURNING elevation_gain_m""",
-            (race["sport"], race["sport"], race.get("url"), race.get("elevation_gain_m"),
-             race.get("season"), race.get("series"), race.get("source_discipline"),
-             race.get("is_final"), race.get("distance_class"), race_id),
-        ).fetchone()[0]
-        check_elevation(con, source_id, competition_id, race, effective_elevation)
-        clubs = store.club_ids(con, {r["club_raw"] for r in rows if r.get("club_raw")})
-        existing = con.execute("SELECT id,external_participant_id,bib,full_name_raw,gender,is_anonymized FROM result WHERE race_id=%s FOR UPDATE", (race_id,)).fetchall()
-        by_pid, legacy = {}, {}
-        for result in existing:
-            if result[1]:
-                by_pid.setdefault(result[1], []).append(result)
-            else:
-                legacy.setdefault((str(result[2]), norm_name(result[3]), result[4]), []).append(result)
-        incoming = {str(row["external_participant_id"]) for row in rows}
-        if set(by_pid) - incoming:
-            raise PilotRejected("Source protocol dropped previously stored participants")
-        matched_existing = set()
-        for row in rows:
-            pid = str(row["external_participant_id"])
-            matches = by_pid.get(pid, [])
-            if not matches:
-                matches = legacy.pop((str(row.get("bib")), norm_name(row.get("full_name_raw")), row.get("gender")), [])
-            if len(matches) > 1:
-                raise PilotRejected("Ambiguous existing result")
-            values = [row.get(k) for k in store.RESULT_FIELDS]
-            values[0] = pid
-            values[1] = str(values[1]) if values[1] is not None else None
-            columns = ("club_id", *store.RESULT_COLUMNS, "source_profile_id", "position_age_group",
-                       "official_time_s", "toplist_points")
-            params = [clubs.get(row.get("club_raw")), *values, row.get("source_profile_id"),
-                      row.get("place_age_group"), row.get("official_time_s"), row.get("toplist_points")]
-            if matches:
-                prior = matches[0]
-                if prior[5]:
-                    redacted = {"full_name_raw": "Участник", "bib": None, "club_id": None,
-                                "club_raw": None, "city": None, "country": None, "region": None,
-                                "club_source": None, "source_profile_id": None}
-                    params = [redacted.get(column, value) for column, value in zip(columns, params)]
-                result_id = prior[0]
-                matched_existing.add(result_id)
-                con.execute(f"UPDATE result SET {','.join(c+'=%s' for c in columns)} WHERE id=%s", (*params, result_id))
-            else:
-                result_id = con.execute(f"INSERT INTO result(race_id,{','.join(columns)}) VALUES ({','.join(['%s']*(len(columns)+1))}) RETURNING id", (race_id, *params)).fetchone()[0]
-            if race["race_type"] == "individual" and (not matches or not matches[0][5]):
-                _link_athlete(con, result_id, row, int(comp["date_begin"][:4]))
-        if {row[0] for row in existing} - matched_existing:
-            raise PilotRejected("Source protocol cannot reconcile previously stored legacy participants")
+        save_race_rows(con, source_id, competition_id, comp, item["race"], item["rows"])
     for issue in event.get("review_items", []):
         record_issue(con, source_id, competition_id, issue["kind"], issue["external_ref"])
     if reconcile:

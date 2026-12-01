@@ -1,4 +1,4 @@
-import type { AdminRaceUpdate, ManualProtocolRow } from '@/shared/api';
+import type { AdminRaceUpdate } from '@/shared/api';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { adminRacesApi } from './api';
 
@@ -13,8 +13,23 @@ function useRaceMutation<V, R>(raceId: number, fn: (raceId: number, value: V) =>
 export const useUpdateRace = (raceId: number) =>
   useRaceMutation(raceId, (id, body: AdminRaceUpdate) => adminRacesApi.update(id, body));
 
-export const useManualUpload = (raceId: number) =>
-  useRaceMutation(raceId, (id, rows: ManualProtocolRow[]) => adminRacesApi.manualUpload(id, rows));
-
 export const useDeleteProtocol = (raceId: number) =>
   useRaceMutation(raceId, (id) => adminRacesApi.deleteProtocol(id));
+
+export const usePreviewImport = (raceId: number) =>
+  useMutation({
+    mutationFn: (v: { file: File; mapping?: Record<string, string> }) =>
+      adminRacesApi.previewImport(raceId, v.file, v.mapping),
+  });
+
+export function useConfirmImport(raceId: number) {
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: (draftToken: string) => adminRacesApi.confirmImport(raceId, draftToken),
+    onSuccess: () =>
+      Promise.all([
+        cache.invalidateQueries({ queryKey: ['race'] }),
+        cache.invalidateQueries({ queryKey: ['rating'] }),
+      ]),
+  });
+}

@@ -21,17 +21,12 @@ async function openTools() {
   await screen.findByRole('heading', { name: 'Управление дистанцией' });
 }
 
-it('капитан своего вида спорта правит параметры и грузит протокол, но не видит удаление', async () => {
+it('капитан своего вида спорта правит параметры, но не видит удаление', async () => {
   let patch: unknown = null;
-  let upload: unknown = null;
   server.use(
     http.patch(`${API}/api/admin/races/5`, async ({ request }) => {
       patch = await request.json();
       return HttpResponse.json(raceDetail);
-    }),
-    http.post(`${API}/api/admin/races/5/manual-upload`, async ({ request }) => {
-      upload = await request.json();
-      return HttpResponse.json({ success: true, race_id: 5, imported_count: 1, message: 'Готово' });
     }),
   );
   renderAs('captain', <AdminRaceTools raceId={5} sport="trail" />, { sports: ['trail'] });
@@ -45,28 +40,6 @@ it('капитан своего вида спорта правит параме�
   await waitFor(() => expect(patch).not.toBeNull());
   expect(patch).toEqual({ elevation_gain_m: 350, special: 'worlds' });
   expect(await screen.findByText(/Сохранено:/)).toBeTruthy();
-
-  const textarea = screen.getByLabelText('Строки протокола');
-  await userEvent.click(textarea);
-  await userEvent.paste('Иванов Иван;M;1990;Клуб;FIN;1;0:45:10');
-  expect(
-    within(screen.getByRole('table', { name: 'Предпросмотр протокола' })).getByText('45:10'),
-  ).toBeTruthy();
-  await userEvent.click(screen.getByRole('button', { name: /Загрузить/ }));
-  await waitFor(() => expect(upload).not.toBeNull());
-  expect(upload).toMatchObject({
-    rows: [{ full_name_raw: 'Иванов Иван', chip_time_s: 2710, status: 'FIN' }],
-  });
-  expect(await screen.findByText(/Загружено строк: 1/)).toBeTruthy();
-});
-
-it('ошибки строк блокируют загрузку', async () => {
-  renderAs('admin', <AdminRaceTools raceId={5} sport="run" />);
-  await openTools();
-  await userEvent.click(screen.getByLabelText('Строки протокола'));
-  await userEvent.paste(';M;;;FIN;;0:50:00');
-  expect((await screen.findByRole('alert')).textContent).toContain('Строка 1: не указано ФИО');
-  expect((screen.getByRole('button', { name: /Загрузить/ }) as HTMLButtonElement).disabled).toBe(true);
 });
 
 it('капитан не видит инструменты чужого вида спорта', async () => {

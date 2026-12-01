@@ -1,6 +1,6 @@
 import { useAuth } from '@/shared/session';
 import { DeleteProtocol } from './DeleteProtocol';
-import { ManualUpload } from './ManualUpload';
+import { ManualImport } from './ManualImport';
 import { RaceParamsForm } from './RaceParamsForm';
 
 const ALL_SPORTS = ['run', 'ski', 'biathlon', 'triathlon', 'trail'];
@@ -37,7 +37,7 @@ export function AdminRaceTools({ raceId, sport }: AdminRaceToolsProps): React.JS
       </h2>
       <div className="stack">
         <RaceParamsForm raceId={raceId} sports={isAdmin ? ALL_SPORTS : captainSports} currentSport={sport} />
-        <ManualUpload raceId={raceId} />
+        <ManualImport raceId={raceId} />
         {isAdmin && <DeleteProtocol raceId={raceId} />}
       </div>
     </section>
