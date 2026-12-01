@@ -195,7 +195,7 @@ def test_postgres_created_at_migration_defaults_and_downgrade(postgres_url):
         ).fetchone()[0]
     assert abs((created[1] - created[0]).total_seconds()) < 600
     assert nullable == "NO"
-    alembic(postgres_url, "20261201_20")
+    alembic(postgres_url, "20261201_20", action="downgrade")
     with psycopg.connect(postgres_url) as con:
         assert not con.execute(
             "SELECT 1 FROM information_schema.columns WHERE table_name='result' AND column_name='created_at'"

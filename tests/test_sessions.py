@@ -63,17 +63,28 @@ def test_admin_role_change_revokes_sessions(client, imported_url, session_header
     assert active_sessions(imported_url, "admin") == 1
 
 
-@pytest.mark.parametrize("new_status", ["blocked", "rejected"])
-def test_admin_status_change_revokes_sessions(client, imported_url, session_headers, new_status):
+def test_admin_status_change_revokes_sessions(client, imported_url, session_headers):
     session_headers("user")
     admin = session_headers("admin")
 
     response = client.patch(
-        f"/api/admin/users/{user_id(imported_url, 'user')}", json={"status": new_status}, headers=admin
+        f"/api/admin/users/{user_id(imported_url, 'user')}", json={"status": "blocked"}, headers=admin
     )
 
     assert response.status_code == 200, response.text
     assert active_sessions(imported_url, "user") == 0
+
+
+def test_admin_patch_rejects_status_set_only_by_access_requests(client, imported_url, session_headers):
+    session_headers("user")
+    admin = session_headers("admin")
+
+    response = client.patch(
+        f"/api/admin/users/{user_id(imported_url, 'user')}", json={"status": "rejected"}, headers=admin
+    )
+
+    assert response.status_code == 422
+    assert active_sessions(imported_url, "user") == 1
 
 
 def test_admin_patch_without_role_or_status_change_keeps_sessions(client, imported_url, session_headers):
@@ -155,7 +166,7 @@ def test_last_seen_is_written_at_most_every_five_minutes(client, imported_url, s
 
 
 @pytest.mark.asyncio
-async def test_purge_removes_only_long_expired_or_revoked_sessions(imported_url):
+async def test_purge_removes_only_long_expired_or_revoked_sessions(client, imported_url):
     from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
     from app.core.database import async_postgres_url

@@ -130,17 +130,19 @@ async def test_window_period_filters_age_group_and_reports_period():
     assert page["total"] == 2
 
 
-def test_rating_api_rejects_unknown_filters(client):
-    assert client.get("/api/rating?age_group=20-29").status_code == 422
-    assert client.get("/api/rating?period=nonsense").status_code == 422
-    assert client.get("/api/rating?sport=ski&period=2025").status_code == 422
-    assert client.get("/api/rating?sport=run&period=ski_2026_27").status_code == 422
-    assert client.get("/api/rating?period=2025&as_of=2026-01-01").status_code == 422
+def test_rating_api_rejects_unknown_filters(client, session_headers):
+    headers = session_headers("user")
+    assert client.get("/api/rating?age_group=20-29", headers=headers).status_code == 422
+    assert client.get("/api/rating?period=nonsense", headers=headers).status_code == 422
+    assert client.get("/api/rating?sport=ski&period=2025", headers=headers).status_code == 422
+    assert client.get("/api/rating?sport=run&period=ski_2026_27", headers=headers).status_code == 422
+    assert client.get("/api/rating?period=2025&as_of=2026-01-01", headers=headers).status_code == 422
 
 
-def test_rating_api_accepts_new_params(client):
-    res = client.get("/api/rating?sport=run&age_group=30-39&period=2025")
+def test_rating_api_accepts_new_params(client, session_headers):
+    headers = session_headers("user")
+    res = client.get("/api/rating?sport=run&age_group=30-39&period=2025", headers=headers)
     assert res.status_code == 200
     assert res.json()["period_start"] == "2025-01-01"
     assert res.json()["period_end"] == "2025-12-31"
-    assert client.get("/api/rating?age_group=60%2B").status_code == 200
+    assert client.get("/api/rating?age_group=60%2B", headers=headers).status_code == 200

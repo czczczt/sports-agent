@@ -11,9 +11,9 @@ HEADER = "Место;Номер;ФИО;Год рождения;Пол;Клуб;�
 FULL = HEADER + (
     "1;101;Фёдоров Иван;1990;М;Сбер;0:40:10\n"
     "2;102;Иванова Анна;1991;Ж;Другой;0:41:00\n"
-    "3;103;Новый Участник;1985;М;;0:42:30\n"
+    "3;103;Новый Участник;1985;М;Сбер;0:42:30\n"
 )
-TWO = HEADER + "1;101;Фёдоров Иван;1990;М;Сбер;0:40:10\n2;103;Новый Участник;1985;М;;0:42:30\n"
+TWO = HEADER + "1;101;Фёдоров Иван;1990;М;Сбер;0:40:10\n2;103;Новый Участник;1985;М;Сбер;0:42:30\n"
 
 
 @pytest.fixture
@@ -48,12 +48,12 @@ def confirm(env, token, race_id=1):
 
 def db(env, sql, params=()):
     with psycopg.connect(env["url"]) as conn:
-        return conn.execute(sql, params).fetchall()
+        return conn.execute(sql, params or None).fetchall()
 
 
 def test_preview_does_not_change_site_data(env):
     body = preview(env).json()
-    assert body["can_confirm"] and body["linking"]["linked"] == 1 and body["linking"]["new_athletes"] == 1
+    assert body["can_confirm"] and body["linking"]["linked"] == 2 and body["linking"]["new_athletes"] == 1
     assert db(env, "SELECT count(*) FROM result WHERE race_id = 1") == [(0,)]
     assert env["calls"] == []
 
