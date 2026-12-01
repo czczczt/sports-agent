@@ -22,6 +22,7 @@ jobs:
       DATABASE_URL: postgresql://stage0:stage0-ci-only@127.0.0.1:5432/postgres
       AUTH_SECRET_KEY: stage0-ci-only-secret-key-0123456789abcdef
       TEST_POSTGRES_ADMIN_URL: postgresql://stage0:stage0-ci-only@127.0.0.1:5432/postgres
+      SCORING_TEST_DATABASE_URL: postgresql://stage0:stage0-ci-only@127.0.0.1:5432/postgres
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -41,7 +42,7 @@ jobs:
           python -m alembic downgrade base
           python -m alembic upgrade head
       - name: Run Pytest Suite
-        run: python -m pytest tests/stage0 tests/test_auth.py tests/test_athlete_fields.py tests/test_privacy_and_roles.py tests/test_requests_and_reports.py tests/test_verify_queue.py tests/test_admin_athletes.py tests/test_captain_moderation.py tests/test_distance_scoring.py tests/test_scoring.py tests/test_multi_sport_calculator.py tests/test_golden_scoring.py tests/test_openapi_drift.py tests/test_backup.py tests/test_rating_recalculation.py tests/test_rating_multisport_and_asof.py tests/test_calendar_and_series.py tests/test_block9_formula_and_ui.py tests/test_init_athletes.py tests/test_procrastinate_worker.py tests/test_recipe_agent.py tests/test_status_api.py tests/test_russia_running_pilot.py tests/test_russia_running_pipeline.py tests/test_collection_sources.py tests/test_probeg_adapter.py tests/test_grom_myrunstats_pipeline.py tests/test_ironstar_russialoppet.py tests/test_wave2_collection.py tests/test_wave2_html.py tests/test_wave2_myfinish_orgeo.py tests/test_wave2_trail_tri.py tests/test_bulk_collection.py tests/test_bulk_retention.py tests/test_bulk_approval_publication.py -q
+        run: python -m pytest tests/stage0 tests/test_auth.py tests/test_athlete_fields.py tests/test_privacy_and_roles.py tests/test_requests_and_reports.py tests/test_verify_queue.py tests/test_admin_athletes.py tests/test_captain_moderation.py tests/test_distance_scoring.py tests/test_scoring.py tests/test_multi_sport_calculator.py tests/test_golden_scoring.py tests/test_openapi_drift.py tests/test_backup.py tests/test_rating_recalculation.py tests/test_rating_multisport_and_asof.py tests/test_calendar_and_series.py tests/test_block9_formula_and_ui.py tests/test_init_athletes.py tests/test_procrastinate_worker.py tests/test_recipe_agent.py tests/test_status_api.py tests/test_russia_running_pilot.py tests/test_russia_running_pipeline.py tests/test_collection_sources.py tests/test_probeg_adapter.py tests/test_grom_myrunstats_pipeline.py tests/test_ironstar_russialoppet.py tests/test_wave2_collection.py tests/test_wave2_html.py tests/test_wave2_myfinish_orgeo.py tests/test_wave2_trail_tri.py tests/test_bulk_collection.py tests/test_bulk_retention.py tests/test_bulk_approval_publication.py tests/test_access_requests_pending_count.py tests/test_admin_race_classes.py tests/test_admin_settings_validation.py tests/test_admin_users_create.py tests/test_agent_review_admin.py tests/test_csrf.py tests/test_display_name_normalization.py tests/test_not_employee_grace_unit.py tests/test_privacy_roles_unit.py tests/test_rating_filters_periods.py tests/test_rating_write_errors.py tests/test_request_guard.py tests/test_scoring_db.py tests/test_session_policy.py tests/test_sessions.py tests/test_sessions_http.py tests/test_verify_queue_scope.py tests/test_silent_excepts.py tests/test_protocol_search_privacy.py tests/test_admin_lists_sources_archive.py tests/test_dropped_tables.py tests/test_route_auth_audit.py -q
 
 
   frontend:
@@ -59,6 +60,8 @@ jobs:
         run: npm run gen:api
         working-directory: frontend
       - run: git diff --exit-code -- frontend/src/shared/api/schema.d.ts
+      - run: npm run format:check
+        working-directory: frontend
       - run: npm run lint && npm test
         working-directory: frontend
       - run: npm run build

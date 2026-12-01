@@ -70,19 +70,26 @@ flowchart LR
   - **Трейл (`trail-v1`)**: `max(0, 10 × (km + D+ / 100) × (1 − (Ta − Tl) / Tl) + Bmed)` при наличии положительного набора высоты `D+`.
 
 ### Сбор протоколов и календарь стартов
-- В реестре источников (`app/pipeline/sources.py`) настроены 15 кодов площадок: `RussiaRunning`, `Timerman`, `Гонка Легкова`, `Pioner Cup`, `ПроБЕГ`, `IRONSTAR`, `Grom`, `Russialoppet`, `MyRunStats`, `Results.zone`, `TopList`, `Orgeo`, `TriStats`, `RaceTime`, `MyFinish` (по результатам приёмки второй волны автоматический импорт подтверждён для `Results.zone`, `TopList` и `Orgeo`; `TriStats`, `RaceTime` и `MyFinish` ограничены особенностями исходных площадок).
+- В реестре источников (`app/pipeline/sources.py`) 15 адаптеров, из них работают 12: `RussiaRunning`, `Timerman`, `Гонка Легкова`, `Pioner Cup`, `ПроБЕГ`, `IRONSTAR`, `Grom`, `Russialoppet`, `MyRunStats`, `Results.zone`, `TopList`, `Orgeo` (`Orgeo` только для пары официальных PDF). Три заблокированы по дизайну: `TriStats` (разобран один захардкоженный забег, сверка с протоколом хронометриста не проходит), `RaceTime` (после разбора всегда отказ до подтверждения финального протокола) и `MyFinish` (заглушка). Результаты приёмки второй волны — `docs/parser-wave-2-acceptance.md`. Автообнаружение стартов есть только у `RussiaRunning`, регулярного автосбора по расписанию нет.
 - Экран `/admin/collection`: массовое обнаружение стартов, предпросмотр счётчиков и возможных дублей, утверждение дистанций и публикация рейтинга, а также мониторинг фоновых очередей и статуса сервисов на `/status` (для `admin`).
 - Календарь соревнований (`/events-view`) с поддержкой плановых стартов (`planned`), серий (`series_name`) и объединения дублей; на карточке дистанции (`/races-view/:id`) доступны медиана, показатель топ-25%, гистограмма времени и протокол участников.
 
 ### Учётные записи и защита персональных данных
-- Регистрация с заявкой на подтверждение, вход по логину/паролю (`Argon2`), серверные сессии в PostgreSQL (непрозрачный токен в `httpOnly`-cookie `sid`, скользящий idle-таймаут `SESSION_IDLE_HOURS=12`, абсолютный потолок `SESSION_ABSOLUTE_DAYS=30`, список и отзыв своих сессий `/api/auth/sessions`; все сессии гасятся при сбросе пароля, смене роли, блокировке и переводе в `not_employee`) и сброс пароля через SMTP. `COOKIE_SECURE=false` нужен только для локальной разработки по http; смена `AUTH_SECRET_KEY` (перец хешей токенов) разлогинивает всех.
-- Блокировка входа после превышения числа неудачных попыток (`MAX_LOGIN_ATTEMPTS=5`, `LOCKOUT_MINUTES=15`).
+- Регистрация с заявкой на подтверждение, вход по логину/паролю (`Argon2`), серверные сессии в PostgreSQL (непрозрачный токен в `httpOnly`-cookie `sid`, заголовок `Authorization: Bearer` не поддерживается, мутирующие запросы защищены double-submit CSRF: cookie `csrf_token` и заголовок `X-CSRF-Token`; скользящий idle-таймаут `SESSION_IDLE_HOURS=12`, абсолютный потолок `SESSION_ABSOLUTE_DAYS=30`, список и отзыв своих сессий `/api/auth/sessions`; все сессии гасятся при сбросе пароля, смене роли, блокировке и переводе в `not_employee`) и сброс пароля через SMTP. `COOKIE_SECURE=false` нужен только для локальной разработки по http; смена `AUTH_SECRET_KEY` (перец хешей токенов) разлогинивает всех.
+- Блокировка входа после превышения числа неудачных попыток по логину (`MAX_LOGIN_ATTEMPTS=5`, `LOCKOUT_MINUTES=15`) и лимит неудачных входов по IP (`LOGIN_IP_MAX_FAILURES=20` за `LOGIN_IP_WINDOW_SECONDS=900`, ответ `429` с `Retry-After`). `TRUSTED_PROXIES` задаёт сети прокси (Caddy), чьему `X-Forwarded-For` доверяет лимитер; `ALLOWED_ORIGINS` дополняет список разрешённых `Origin`/`Referer` для `/login`, `/register` и `/password-reset*` (кроме `FRONTEND_BASE_URL`, например `http://localhost:5173` для `vite dev`).
 - Обезличивание посторонних участников в протоколах (`is_anonymized`) и сокрытие отчества, точной даты рождения, клуба, города и региона для непривилегированных пользователей.
 - Статусы сотрудника (`presumed`, `confirmed`, `not_employee`) с автоматической блокировкой учётной записи при переводе в `not_employee`, флаг скрытия профиля (`is_hidden`), импорт списков из `CSV`/`XLSX` и очистка устаревших сырых снимков и черновиков по политике `RAW_TTL_DAYS=90`. Вердикт `not_employee` сразу скрывает человека в выдаче, а необратимое обезличивание его строк в протоколах ночная задача воркера (03:30 UTC) выполняет через `NOT_EMPLOYEE_ANONYMIZE_GRACE_DAYS=7` дней; до этого вердикт можно откатить сменой статуса.
 
+## Маршруты API
+
+- Все `/api/*`, кроме `/api/auth/login|register|password-reset*`, требуют cookie `sid`: `/api/auth/*` (вход, `me`, `sessions`), `/api/athletes/*`, `/api/events/*`, `/api/races/*`, `/api/rating` и `/api/rating/formula`, `/api/reports`, `/api/status`, `/api/v1/runs`, `/api/agent-review/*` (только admin).
+- Администрирование под `/api/admin/*`: `summary`, `athletes` (captain и admin, импорт ростера `POST /import`), `users`, `sources`, `settings`, `races`, `events`, `collection/*`, `verify-queue`, `access-requests`; роли `user`, `captain`, `admin`.
+- Списки `/api/admin/users` и `/api/admin/athletes` принимают `limit` (по умолчанию 50, максимум 200) и `offset`; общее число записей по фильтру приходит в заголовке `X-Total-Count`.
+- `GET /api/rating`: параметры `sport`, `gender`, `age_group`, `period` (`rolling`, год, `ski_YYYY_YY`), `as_of`; `rank_delta` для архивных периодов всегда `null`. Очки Russialoppet для лыж берутся из `rl_points` за лыжный сезон (1 июля - 30 июня) даты среза.
+
 ## Технологический стек
 
-- **Backend**: Python 3.12, FastAPI, Uvicorn, Pydantic v2, SQLAlchemy (async), `asyncpg`, `psycopg`, Alembic (17 миграций).
+- **Backend**: Python 3.12, FastAPI, Uvicorn, Pydantic v2, SQLAlchemy (async), `asyncpg`, `psycopg`, Alembic (19 миграций).
 - **БД и очереди**: PostgreSQL 16, Procrastinate (очереди `collect`, `bulk-collect`, `agent`, `rebuild`, `maintenance`).
 - **Парсинг**: `httpx`, `requests`, `BeautifulSoup4`, `lxml`, `pdfplumber`, `pypdfium2`, `openpyxl`, `Crawl4AI`.
 - **ИИ-контур**: LangGraph, `langgraph-checkpoint-postgres`, LangChain (`langchain-gigachat`, `langchain-ollama`, `langchain-openai`).
@@ -134,14 +141,15 @@ sports-agent/
 
 ## Запуск в Docker
 
-- Локальный стек (`db`, `migrate`, `api`, `worker`, `worker-browser`):
+- Локальный стек (`db`, `migrate`, `api`, `worker`):
   ```bash
   docker compose up --build
   ```
-- Продакшн-конфигурация (дополнительно поднимает `caddy` на портах `80`/`443` и сервис ежедневного резервного копирования `backup`):
+- Продакшн-конфигурация (`db`, `migrate`, `api`, `worker`, `caddy` на портах `80`/`443`, `backup` с ежедневным `pg_dump`). В проде `COOKIE_SECURE=true`:
   ```bash
   docker compose -f docker-compose.prod.yaml up -d --build
   ```
+- Первый деплой идёт с `NOT_EMPLOYEE_ANONYMIZE_GRACE_DAYS=30` (дефолт в `docker-compose.prod.yaml` и `.env.example`); после приёмки заказчиком вернуть значение 7.
 - Проверки доступности сервиса: `GET /health/live` и `GET /health/ready`.
 
 ## Проверки и CI
