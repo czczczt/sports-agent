@@ -3784,6 +3784,625 @@
         }
       }
     },
+    "/api/admin/club-patterns": {
+      "get": {
+        "tags": [
+          "admin-club-patterns"
+        ],
+        "summary": "List Club Patterns",
+        "description": "Список паттернов детектора клуба.",
+        "operationId": "list_club_patterns_api_admin_club_patterns_get",
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClubPatternOut"
+                  },
+                  "title": "Response List Club Patterns Api Admin Club Patterns Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "admin-club-patterns"
+        ],
+        "summary": "Add Club Pattern",
+        "description": "Добавляет паттерн детектора клуба (include или стоп-лист).",
+        "operationId": "add_club_pattern_api_admin_club_patterns_post",
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClubPatternCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubPatternOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/club-patterns/{pattern_id}": {
+      "delete": {
+        "tags": [
+          "admin-club-patterns"
+        ],
+        "summary": "Delete Club Pattern",
+        "description": "Удаляет паттерн детектора клуба.",
+        "operationId": "delete_club_pattern_api_admin_club_patterns__pattern_id__delete",
+        "parameters": [
+          {
+            "name": "pattern_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Pattern Id"
+            }
+          },
+          {
+            "name": "sid",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/club-patterns/report": {
+      "get": {
+        "tags": [
+          "admin-club-patterns"
+        ],
+        "summary": "Club Report",
+        "description": "Отчёт: названия клубов, на которые сработал детектор, и почти попавшие (есть «сб»/«sb»).",
+        "operationId": "club_report_api_admin_club_patterns_report_get",
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubReport"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/club-patterns/rerun": {
+      "get": {
+        "tags": [
+          "admin-club-patterns"
+        ],
+        "summary": "Rerun Status",
+        "description": "Состояние последнего перезапуска детектора.",
+        "operationId": "rerun_status_api_admin_club_patterns_rerun_get",
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RerunStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "admin-club-patterns"
+        ],
+        "summary": "Rerun Detector",
+        "description": "Ставит в очередь перезапуск детектора по всем необезличенным строкам.",
+        "operationId": "rerun_detector_api_admin_club_patterns_rerun_post",
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sid"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RerunStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/link-moderation": {
+      "get": {
+        "tags": [
+          "link-moderation"
+        ],
+        "summary": "List Link Proposals",
+        "description": "Очередь спорных привязок: строка протокола и кандидаты с разбивкой оценки (SPEC §8.3).",
+        "operationId": "list_link_proposals_api_admin_link_moderation_get",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "pending",
+                "rejected",
+                "resolved"
+              ],
+              "type": "string",
+              "default": "pending",
+              "title": "Status"
+            }
+          },
+          {
+            "name": "sport",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sport"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "sid",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LinkProposalOut"
+                  },
+                  "title": "Response List Link Proposals Api Admin Link Moderation Get"
+                }
+              }
+            },
+            "headers": {
+              "X-Total-Count": {
+                "description": "Общее число записей по фильтру без учёта limit и offset",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Limit": {
+                "description": "Применённый limit",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Offset": {
+                "description": "Применённый offset",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/link-moderation/pending-count": {
+      "get": {
+        "tags": [
+          "link-moderation"
+        ],
+        "summary": "Pending Links Count",
+        "description": "Число спорных привязок в очереди в пределах видов спорта пользователя.",
+        "operationId": "pending_links_count_api_admin_link_moderation_pending_count_get",
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingLinksCount"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/link-moderation/{proposal_id}/decision": {
+      "post": {
+        "tags": [
+          "link-moderation"
+        ],
+        "summary": "Decide Link",
+        "description": "Подтвердить, выбрать другого спортсмена, создать нового или отклонить привязку (SPEC §8.3).",
+        "operationId": "decide_link_api_admin_link_moderation__proposal_id__decision_post",
+        "parameters": [
+          {
+            "name": "proposal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Proposal Id"
+            }
+          },
+          {
+            "name": "sid",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkDecision"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkDecisionResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/link-moderation/decisions": {
+      "post": {
+        "tags": [
+          "link-moderation"
+        ],
+        "summary": "Decide Links",
+        "description": "Групповое действие: подтвердить лучшего кандидата, создать новых или отклонить; сбой одной не отменяет остальные.",
+        "operationId": "decide_links_api_admin_link_moderation_decisions_post",
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkGroupDecision"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkGroupDecisionResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/summary": {
       "get": {
         "tags": [
@@ -6297,6 +6916,7 @@
             "enum": [
               "top_n_verify",
               "match_threshold",
+              "match_review_threshold",
               "raw_ttl_days",
               "match_window_days",
               "rating_period"
@@ -7889,6 +8509,80 @@
         ],
         "title": "Body_preview_manual_import_api_admin_races__race_id__manual_import_preview_post"
       },
+      "CandidateOut": {
+        "properties": {
+          "athlete_id": {
+            "type": "integer",
+            "title": "Athlete Id"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "birth_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth Year"
+          },
+          "gender": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "employee_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employee Status"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score"
+          },
+          "breakdown": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Breakdown"
+          }
+        },
+        "type": "object",
+        "required": [
+          "athlete_id",
+          "display_name",
+          "score"
+        ],
+        "title": "CandidateOut"
+      },
       "CaptainNotEmployeeItem": {
         "properties": {
           "audit_id": {
@@ -7997,6 +8691,144 @@
           "deleted_files"
         ],
         "title": "ClearResult"
+      },
+      "ClubPatternCreate": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "include",
+              "exclude"
+            ],
+            "title": "Kind"
+          },
+          "match": {
+            "type": "string",
+            "enum": [
+              "substring",
+              "word"
+            ],
+            "title": "Match"
+          },
+          "pattern": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Pattern"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "match",
+          "pattern"
+        ],
+        "title": "ClubPatternCreate"
+      },
+      "ClubPatternOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "include",
+              "exclude"
+            ],
+            "title": "Kind"
+          },
+          "match": {
+            "type": "string",
+            "enum": [
+              "substring",
+              "word"
+            ],
+            "title": "Match"
+          },
+          "pattern": {
+            "type": "string",
+            "title": "Pattern"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "match",
+          "pattern"
+        ],
+        "title": "ClubPatternOut"
+      },
+      "ClubReport": {
+        "properties": {
+          "matched": {
+            "items": {
+              "$ref": "#/components/schemas/ClubStat"
+            },
+            "type": "array",
+            "title": "Matched"
+          },
+          "near_misses": {
+            "items": {
+              "$ref": "#/components/schemas/ClubStat"
+            },
+            "type": "array",
+            "title": "Near Misses"
+          }
+        },
+        "type": "object",
+        "required": [
+          "matched",
+          "near_misses"
+        ],
+        "title": "ClubReport"
+      },
+      "ClubStat": {
+        "properties": {
+          "club": {
+            "type": "string",
+            "title": "Club"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "athletes": {
+            "type": "integer",
+            "title": "Athletes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "club",
+          "rows",
+          "athletes"
+        ],
+        "title": "ClubStat"
       },
       "CompetitionAthleteResult": {
         "properties": {
@@ -8905,6 +9737,204 @@
         ],
         "title": "KnownStart"
       },
+      "LinkDecision": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "confirm",
+              "other",
+              "new",
+              "reject"
+            ],
+            "title": "Action"
+          },
+          "athlete_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Athlete Id",
+            "description": "Для other обязателен; для confirm — кандидат вместо лучшего"
+          },
+          "employee_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "presumed",
+                  "confirmed",
+                  "not_employee"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employee Status",
+            "description": "Для new: по умолчанию presumed для клуба Сбера и confirmed для остальных"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "title": "LinkDecision"
+      },
+      "LinkDecisionResult": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "athlete_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Athlete Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status"
+        ],
+        "title": "LinkDecisionResult"
+      },
+      "LinkGroupDecision": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Ids"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "confirm",
+              "new",
+              "reject"
+            ],
+            "title": "Action"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ids",
+          "action"
+        ],
+        "title": "LinkGroupDecision"
+      },
+      "LinkGroupDecisionResult": {
+        "properties": {
+          "applied": {
+            "items": {
+              "$ref": "#/components/schemas/LinkDecisionResult"
+            },
+            "type": "array",
+            "title": "Applied"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/LinkSkipped"
+            },
+            "type": "array",
+            "title": "Skipped"
+          }
+        },
+        "type": "object",
+        "required": [
+          "applied",
+          "skipped"
+        ],
+        "title": "LinkGroupDecisionResult"
+      },
+      "LinkProposalOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "result_id": {
+            "type": "integer",
+            "title": "Result Id"
+          },
+          "sport": {
+            "type": "string",
+            "title": "Sport"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "row": {
+            "$ref": "#/components/schemas/ProtocolRowOut"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateOut"
+            },
+            "type": "array",
+            "title": "Candidates"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "result_id",
+          "sport",
+          "status",
+          "row",
+          "candidates"
+        ],
+        "title": "LinkProposalOut"
+      },
+      "LinkSkipped": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "reason"
+        ],
+        "title": "LinkSkipped"
+      },
       "LinkingStats": {
         "properties": {
           "linked": {
@@ -9489,6 +10519,19 @@
         ],
         "title": "PendingAccessRequestsCount"
       },
+      "PendingLinksCount": {
+        "properties": {
+          "pending": {
+            "type": "integer",
+            "title": "Pending"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pending"
+        ],
+        "title": "PendingLinksCount"
+      },
       "PersonalBestItem": {
         "properties": {
           "norm_distance": {
@@ -9788,6 +10831,166 @@
           "external_participant_id"
         ],
         "title": "PreviewRow"
+      },
+      "ProtocolRowOut": {
+        "properties": {
+          "full_name_raw": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name Raw"
+          },
+          "bib": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bib"
+          },
+          "gender": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender"
+          },
+          "age": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age"
+          },
+          "birth_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth Year"
+          },
+          "birth_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth Date"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "club_raw": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Club Raw"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          },
+          "time_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time S"
+          },
+          "event_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Title"
+          },
+          "event_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Date"
+          },
+          "race_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Race Name"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          }
+        },
+        "type": "object",
+        "title": "ProtocolRowOut"
       },
       "ProtocolSample": {
         "properties": {
@@ -10267,6 +11470,17 @@
               }
             ],
             "title": "Warning"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
           },
           "preferred_protocol_key": {
             "anyOf": [
@@ -11821,6 +13035,55 @@
         ],
         "title": "ReportOut"
       },
+      "RerunStatus": {
+        "properties": {
+          "job_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "todo",
+                  "doing",
+                  "succeeded",
+                  "failed",
+                  "cancelled",
+                  "aborting",
+                  "aborted"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Status"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          }
+        },
+        "type": "object",
+        "title": "RerunStatus"
+      },
       "ResultRow": {
         "properties": {
           "full_name_raw": {
@@ -12023,6 +13286,32 @@
         ],
         "title": "RevokedResponse"
       },
+      "RosterAmbiguous": {
+        "properties": {
+          "line": {
+            "type": "integer",
+            "title": "Line"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "candidate_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Candidate Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "line",
+          "name",
+          "candidate_ids"
+        ],
+        "title": "RosterAmbiguous"
+      },
       "RosterImportResult": {
         "properties": {
           "total": {
@@ -12036,6 +13325,14 @@
           "updated": {
             "type": "integer",
             "title": "Updated"
+          },
+          "ambiguous": {
+            "items": {
+              "$ref": "#/components/schemas/RosterAmbiguous"
+            },
+            "type": "array",
+            "title": "Ambiguous",
+            "default": []
           },
           "errors": {
             "items": {
@@ -12882,6 +14179,18 @@
             ],
             "title": "Employee Status",
             "default": "presumed"
+          },
+          "review_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "club_pattern_excluded"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Reason"
           },
           "linked_user_id": {
             "anyOf": [

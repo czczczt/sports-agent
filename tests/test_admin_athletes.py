@@ -81,3 +81,16 @@ def test_import_athletes_csv(client, auth_headers):
     assert result["total"] == 2
     assert result["created"] >= 1
     assert len(result["errors"]) == 0
+
+
+def test_import_uses_matcher_for_update_ambiguity_and_new(client, auth_headers):
+    admin_auth = auth_headers("admin")
+    csv_content = """Фамилия,Имя,Год рождения,Пол
+Фёдоров,Иван,1990,М
+Иванова,Анна,,Ж
+Совсем,Новый,1980,М
+"""
+    files = {"file": ("athletes.csv", io.BytesIO(csv_content.encode("utf-8")), "text/csv")}
+    result = client.post("/api/admin/athletes/import", files=files, headers=admin_auth).json()
+    assert (result["total"], result["updated"], result["created"]) == (3, 1, 1)
+    assert [(item["line"], item["candidate_ids"]) for item in result["ambiguous"]] == [(3, [2])]

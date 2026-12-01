@@ -1,5 +1,5 @@
 import type { SystemStatus } from '@/shared/api';
-import { integer, sourceName, sportTitle } from '@/shared/lib';
+import { integer, safeHref, sourceName, sportTitle } from '@/shared/lib';
 import { EmptyState, Icon } from '@/shared/ui';
 import type { ReactNode } from 'react';
 import styles from './StatusView.module.css';
@@ -31,7 +31,7 @@ const fields: { label: string; numeric?: boolean; value: (adapter: Adapter) => R
 function AdapterName({ adapter }: { adapter: Adapter }) {
   const name = sourceName(adapter.name);
   return adapter.base_url ? (
-    <a href={adapter.base_url} target="_blank" rel="noopener noreferrer" className={styles.source}>
+    <a href={safeHref(adapter.base_url)} target="_blank" rel="noopener noreferrer" className={styles.source}>
       {name} <Icon name="external" className="icon-sm" />
     </a>
   ) : (

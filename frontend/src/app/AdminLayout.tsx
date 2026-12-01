@@ -8,6 +8,7 @@ const links = [
   { to: paths.adminAthletes, label: 'Спортсмены', adminOnly: false },
   { to: paths.adminUsers, label: 'Пользователи', adminOnly: true },
   { to: paths.adminSources, label: 'Источники', adminOnly: true },
+  { to: paths.adminClubs, label: 'Клубы Сбера', adminOnly: true },
   { to: paths.adminSettings, label: 'Настройки', adminOnly: true },
 ];
 

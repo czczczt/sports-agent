@@ -7,7 +7,8 @@ import { useUpdateSetting } from './useAdminSettings';
 
 const titles: Record<string, string> = {
   top_n_verify: 'Размер топа для проверки сотрудников',
-  match_threshold: 'Порог сопоставления спортсменов',
+  match_threshold: 'Порог автопривязки результата к спортсмену',
+  match_review_threshold: 'Порог отправки привязки на модерацию',
   raw_ttl_days: 'Хранение сырых данных, дней',
   match_window_days: 'Окно сопоставления, дней',
   rating_period: 'Период рейтинга',

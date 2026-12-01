@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 
 # Зачётные дистанции ТЗ (м). 24 часа — отдельно (результат в км, а не во времени).
 NORM_DISTANCES_M = {
@@ -67,19 +68,51 @@ def km_from_name(name: str | None) -> float | None:
 # Детектор клуба Сбера по SPEC руководителя §8.1: подстрока «сбер/sber», аббревиатуры целым словом,
 # стоп-лист. Проверяем и название, и код клуба: у RR название бывает пустым (title = null),
 # а в коде «Айсберг» транслитом — «aysberg», тоже содержит «sber» (E16).
-SBER_SUBSTR = ("сбер", "sber")
-SBER_WORDS = re.compile(r"(?<![a-zа-яё])(стт|stt|сбт)(?![a-zа-яё])")
-SBER_STOP = ("айсберг", "aysberg", "aisberg", "iceberg")
+DEFAULT_CLUB_PATTERNS = (
+    ("include", "substring", "сбер"), ("include", "substring", "sber"),
+    ("include", "word", "стт"), ("include", "word", "stt"), ("include", "word", "сбт"),
+    ("exclude", "substring", "айсберг"), ("exclude", "substring", "aysberg"),
+    ("exclude", "substring", "aisberg"), ("exclude", "substring", "iceberg"),
+)
+
+_TRANSLIT = {
+    "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ё": "e", "ж": "zh", "з": "z", "и": "i",
+    "й": "y", "к": "k", "л": "l", "м": "m", "н": "n", "о": "o", "п": "p", "р": "r", "с": "s", "т": "t",
+    "у": "u", "ф": "f", "х": "kh", "ц": "ts", "ч": "ch", "ш": "sh", "щ": "shch", "ъ": "", "ы": "y",
+    "ь": "", "э": "e", "ю": "yu", "я": "ya",
+}
 
 
-def is_sber_club(*names: str | None) -> bool:
-    for name in names:
-        low = (name or "").lower()
-        if not low or any(s in low for s in SBER_STOP):
-            continue
-        if any(s in low for s in SBER_SUBSTR) or SBER_WORDS.search(low):
-            return True
-    return False
+def translit(text: str | None) -> str:
+    """Нижний регистр и кириллица -> латиница; остальные символы без изменений."""
+    return "".join(_TRANSLIT.get(ch, ch) for ch in (text or "").lower())
+
+
+def _side(patterns: tuple[tuple[str, str, str], ...], kind: str):
+    subs = tuple(t for k, m, p in patterns if k == kind and m == "substring" and (t := translit(p.strip())))
+    words = [re.escape(t) for k, m, p in patterns if k == kind and m == "word" and (t := translit(p.strip()))]
+    rx = re.compile(r"(?<![a-z])(?:" + "|".join(words) + r")(?![a-z])") if words else None
+    return lambda text: any(s in text for s in subs) or bool(rx and rx.search(text))
+
+
+@lru_cache(maxsize=16)
+def club_matcher(patterns: tuple[tuple[str, str, str], ...]):
+    """Собирает проверку клуба по набору (kind, match, pattern); результат кэшируется по набору."""
+    include, exclude = _side(patterns, "include"), _side(patterns, "exclude")
+
+    def test(names: tuple[str | None, ...]) -> bool:
+        for name in names:
+            text = translit(name)
+            if text and not exclude(text) and include(text):
+                return True
+        return False
+
+    return test
+
+
+def is_sber_club(*names: str | None, patterns=None) -> bool:
+    """Клуб Сбера по паттернам (по умолчанию встроенные); без обращения к БД."""
+    return club_matcher(tuple(patterns) if patterns is not None else DEFAULT_CLUB_PATTERNS)(names)
 
 
 def infer_place_by(rows: list[dict]) -> str:

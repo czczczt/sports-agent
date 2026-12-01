@@ -8,7 +8,9 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from app.agent_review import router as agent_review_router
 from app.api.access_requests import router as access_requests_router
 from app.api.admin_athletes import router as admin_athletes_router
+from app.api.admin_clubs import router as admin_clubs_router
 from app.api.admin_events import router as admin_events_router
+from app.api.admin_link_moderation import router as admin_link_moderation_router
 from app.api.admin_races import router as admin_races_router
 from app.api.admin_settings import router as admin_settings_router
 from app.api.admin_sources import router as admin_sources_router
@@ -90,6 +92,8 @@ for domain_router in (
     admin_users_router,
     admin_settings_router,
     admin_sources_router,
+    admin_clubs_router,
+    admin_link_moderation_router,
     admin_summary_router,
     bulk_collection_router,
     status_router,

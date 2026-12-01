@@ -1,5 +1,5 @@
 import { ApiError } from '@/shared/api';
-import { countLabel, dateRu, decimal, integer, sportTitle } from '@/shared/lib';
+import { countLabel, dateRu, decimal, integer, safeHref, sportTitle } from '@/shared/lib';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { collectionApi, type CollectionBatch, type CollectionProtocol, type CollectionRace } from './api';
@@ -56,7 +56,7 @@ function ProtocolVersion({
       {protocol.planned && <span className="small">Запланированный старт</span>}
       {preferred && <span className="small strong">Рекомендованный протокол</span>}
       {protocol.url && /^https?:\/\//i.test(protocol.url) && (
-        <a href={protocol.url} target="_blank" rel="noreferrer">
+        <a href={safeHref(protocol.url)} target="_blank" rel="noreferrer">
           Протокол на {label}
         </a>
       )}
@@ -98,6 +98,7 @@ function RaceVersions({
             ' · Есть опубликованный протокол'}
         </summary>
         {race.warning && <p className="small">{race.warning.replace(/^Возможный дубль: /, '')}</p>}
+        {race.note && <p className="small muted">{race.note}</p>}
         <fieldset className={styles.sources} disabled={disabled}>
           {conflicted && <legend className="small strong">Какой протокол применить</legend>}
           <div className={styles.columns}>

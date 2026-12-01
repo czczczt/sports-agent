@@ -36,7 +36,12 @@ function VerifyCard({
             {item.starts_count}
           </div>
         </div>
-        <span className="chip chip--sm chip--pending">Не проверен</span>
+        <div className={styles.chips}>
+          <span className="chip chip--sm chip--pending">Не проверен</span>
+          {item.review_reason === 'club_pattern_excluded' && (
+            <span className="chip chip--sm chip--error">Клуб исключён из шаблонов</span>
+          )}
+        </div>
       </div>
       <div className={styles.details}>
         <div>Дата рождения: {item.birth_date ? dateRu(item.birth_date) : (item.birth_year ?? '—')}</div>

@@ -194,3 +194,10 @@
     flex-wrap: wrap;
   }
 }
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6px);
+  justify-content: flex-end;
+}

@@ -43,8 +43,9 @@ SOURCE_CONFIG = {
 
 def fetch_event(source: str, event_code: str) -> dict:
     if source in RR_SOURCES:
+        from app.modules.matching.clubs import fetch_patterns
         from app.pipeline.russia_running import fetch_event as fetch_rr_event
 
-        return fetch_rr_event(event_code, source=source)
+        return fetch_rr_event(event_code, source=source, patterns=fetch_patterns())
     adapter = import_module(f"app.pipeline.{SourceCode(source).value}")
     return adapter.fetch_event(event_code)

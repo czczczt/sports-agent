@@ -17,11 +17,13 @@ SPORTS = {
 SKI_SOURCES = {"legkovrace", "pionercup"}
 
 
-def fetch_event(event_code: str, *, source: str = "russiarunning") -> dict:
+def fetch_event(event_code: str, *, source: str = "russiarunning", patterns=None) -> dict:
     """Read a final event from one configured RussiaRunning platform."""
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,200}", event_code):
         raise PilotRejected("Invalid RR event code")
     connector = RRConnector(source)
+    if patterns is not None:
+        connector.patterns = patterns
     connector.cli.cache = False
     try:
         raw = connector.cli.get_event(event_code)

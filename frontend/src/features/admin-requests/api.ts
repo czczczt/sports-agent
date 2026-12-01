@@ -1,4 +1,10 @@
-import type { AccessRequestDecisionPayload, ReportDecisionPayload, VerifyQueueDecision } from '@/shared/api';
+import type {
+  AccessRequestDecisionPayload,
+  LinkDecisionPayload,
+  LinkGroupDecisionPayload,
+  ReportDecisionPayload,
+  VerifyQueueDecision,
+} from '@/shared/api';
 import { client, responseData } from '@/shared/api';
 
 export const adminApi = {
@@ -40,4 +46,19 @@ export const adminApi = {
         body: body,
       }),
     ),
+  linkProposals: (sport: string | undefined, offset: number, limit: number, signal?: AbortSignal) =>
+    responseData(
+      client.GET('/api/admin/link-moderation', { params: { query: { sport, offset, limit } }, signal }),
+    ),
+  linkPendingCount: (signal?: AbortSignal) =>
+    responseData(client.GET('/api/admin/link-moderation/pending-count', { signal })),
+  decideLink: (id: number, body: LinkDecisionPayload) =>
+    responseData(
+      client.POST('/api/admin/link-moderation/{proposal_id}/decision', {
+        params: { path: { proposal_id: id } },
+        body,
+      }),
+    ),
+  decideLinks: (body: LinkGroupDecisionPayload) =>
+    responseData(client.POST('/api/admin/link-moderation/decisions', { body })),
 };

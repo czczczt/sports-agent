@@ -935,6 +935,174 @@ export interface paths {
         patch: operations["update_admin_source_api_admin_sources__source_id__patch"];
         trace?: never;
     };
+    "/api/admin/club-patterns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Club Patterns
+         * @description Список паттернов детектора клуба.
+         */
+        get: operations["list_club_patterns_api_admin_club_patterns_get"];
+        put?: never;
+        /**
+         * Add Club Pattern
+         * @description Добавляет паттерн детектора клуба (include или стоп-лист).
+         */
+        post: operations["add_club_pattern_api_admin_club_patterns_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/club-patterns/{pattern_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Club Pattern
+         * @description Удаляет паттерн детектора клуба.
+         */
+        delete: operations["delete_club_pattern_api_admin_club_patterns__pattern_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/club-patterns/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Club Report
+         * @description Отчёт: названия клубов, на которые сработал детектор, и почти попавшие (есть «сб»/«sb»).
+         */
+        get: operations["club_report_api_admin_club_patterns_report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/club-patterns/rerun": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rerun Status
+         * @description Состояние последнего перезапуска детектора.
+         */
+        get: operations["rerun_status_api_admin_club_patterns_rerun_get"];
+        put?: never;
+        /**
+         * Rerun Detector
+         * @description Ставит в очередь перезапуск детектора по всем необезличенным строкам.
+         */
+        post: operations["rerun_detector_api_admin_club_patterns_rerun_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/link-moderation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Link Proposals
+         * @description Очередь спорных привязок: строка протокола и кандидаты с разбивкой оценки (SPEC §8.3).
+         */
+        get: operations["list_link_proposals_api_admin_link_moderation_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/link-moderation/pending-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pending Links Count
+         * @description Число спорных привязок в очереди в пределах видов спорта пользователя.
+         */
+        get: operations["pending_links_count_api_admin_link_moderation_pending_count_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/link-moderation/{proposal_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide Link
+         * @description Подтвердить, выбрать другого спортсмена, создать нового или отклонить привязку (SPEC §8.3).
+         */
+        post: operations["decide_link_api_admin_link_moderation__proposal_id__decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/link-moderation/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide Links
+         * @description Групповое действие: подтвердить лучшего кандидата, создать новых или отклонить; сбой одной не отменяет остальные.
+         */
+        post: operations["decide_links_api_admin_link_moderation_decisions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/summary": {
         parameters: {
             query?: never;
@@ -1557,7 +1725,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "top_n_verify" | "match_threshold" | "raw_ttl_days" | "match_window_days" | "rating_period";
+            key: "top_n_verify" | "match_threshold" | "match_review_threshold" | "raw_ttl_days" | "match_window_days" | "rating_period";
             /** Value */
             value: unknown;
         };
@@ -2023,6 +2191,27 @@ export interface components {
             /** Mapping */
             mapping?: string | null;
         };
+        /** CandidateOut */
+        CandidateOut: {
+            /** Athlete Id */
+            athlete_id: number;
+            /** Display Name */
+            display_name: string;
+            /** Birth Year */
+            birth_year?: number | null;
+            /** Gender */
+            gender?: string | null;
+            /** City */
+            city?: string | null;
+            /** Employee Status */
+            employee_status?: string | null;
+            /** Score */
+            score: number;
+            /** Breakdown */
+            breakdown?: {
+                [key: string]: number;
+            };
+        };
         /** CaptainNotEmployeeItem */
         CaptainNotEmployeeItem: {
             /** Audit Id */
@@ -2058,6 +2247,58 @@ export interface components {
             status: string;
             /** Deleted Files */
             deleted_files: string[];
+        };
+        /** ClubPatternCreate */
+        ClubPatternCreate: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "include" | "exclude";
+            /**
+             * Match
+             * @enum {string}
+             */
+            match: "substring" | "word";
+            /** Pattern */
+            pattern: string;
+        };
+        /** ClubPatternOut */
+        ClubPatternOut: {
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "include" | "exclude";
+            /**
+             * Match
+             * @enum {string}
+             */
+            match: "substring" | "word";
+            /** Pattern */
+            pattern: string;
+            /** Created By */
+            created_by?: string | null;
+            /** Created At */
+            created_at?: string | null;
+        };
+        /** ClubReport */
+        ClubReport: {
+            /** Matched */
+            matched: components["schemas"]["ClubStat"][];
+            /** Near Misses */
+            near_misses: components["schemas"]["ClubStat"][];
+        };
+        /** ClubStat */
+        ClubStat: {
+            /** Club */
+            club: string;
+            /** Rows */
+            rows: number;
+            /** Athletes */
+            athletes: number;
         };
         /** CompetitionAthleteResult */
         CompetitionAthleteResult: {
@@ -2346,6 +2587,73 @@ export interface components {
             /** Event Code */
             event_code: string;
         };
+        /** LinkDecision */
+        LinkDecision: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "confirm" | "other" | "new" | "reject";
+            /**
+             * Athlete Id
+             * @description Для other обязателен; для confirm — кандидат вместо лучшего
+             */
+            athlete_id?: number | null;
+            /**
+             * Employee Status
+             * @description Для new: по умолчанию presumed для клуба Сбера и confirmed для остальных
+             */
+            employee_status?: ("presumed" | "confirmed" | "not_employee") | null;
+        };
+        /** LinkDecisionResult */
+        LinkDecisionResult: {
+            /** Id */
+            id: number;
+            /** Status */
+            status: string;
+            /** Athlete Id */
+            athlete_id?: number | null;
+        };
+        /** LinkGroupDecision */
+        LinkGroupDecision: {
+            /** Ids */
+            ids: number[];
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "confirm" | "new" | "reject";
+        };
+        /** LinkGroupDecisionResult */
+        LinkGroupDecisionResult: {
+            /** Applied */
+            applied: components["schemas"]["LinkDecisionResult"][];
+            /** Skipped */
+            skipped: components["schemas"]["LinkSkipped"][];
+        };
+        /** LinkProposalOut */
+        LinkProposalOut: {
+            /** Id */
+            id: number;
+            /** Result Id */
+            result_id: number;
+            /** Sport */
+            sport: string;
+            /** Status */
+            status: string;
+            /** Created At */
+            created_at?: string | null;
+            row: components["schemas"]["ProtocolRowOut"];
+            /** Candidates */
+            candidates: components["schemas"]["CandidateOut"][];
+        };
+        /** LinkSkipped */
+        LinkSkipped: {
+            /** Id */
+            id: number;
+            /** Reason */
+            reason: string;
+        };
         /** LinkingStats */
         LinkingStats: {
             /** Linked */
@@ -2521,6 +2829,11 @@ export interface components {
             /** Pending */
             pending: number;
         };
+        /** PendingLinksCount */
+        PendingLinksCount: {
+            /** Pending */
+            pending: number;
+        };
         /** PersonalBestItem */
         PersonalBestItem: {
             /** Norm Distance */
@@ -2597,6 +2910,37 @@ export interface components {
             finish_time_s: number | null;
             /** External Participant Id */
             external_participant_id: string;
+        };
+        /** ProtocolRowOut */
+        ProtocolRowOut: {
+            /** Full Name Raw */
+            full_name_raw?: string | null;
+            /** Bib */
+            bib?: string | null;
+            /** Gender */
+            gender?: string | null;
+            /** Age */
+            age?: number | null;
+            /** Birth Year */
+            birth_year?: number | null;
+            /** Birth Date */
+            birth_date?: string | null;
+            /** City */
+            city?: string | null;
+            /** Club Raw */
+            club_raw?: string | null;
+            /** Place */
+            place?: number | null;
+            /** Time S */
+            time_s?: number | null;
+            /** Event Title */
+            event_title?: string | null;
+            /** Event Date */
+            event_date?: string | null;
+            /** Race Name */
+            race_name?: string | null;
+            /** Source Url */
+            source_url?: string | null;
         };
         /** ProtocolSample */
         ProtocolSample: {
@@ -2725,6 +3069,8 @@ export interface components {
             participants: number;
             /** Warning */
             warning: string | null;
+            /** Note */
+            note?: string | null;
             /** Preferred Protocol Key */
             preferred_protocol_key: string | null;
             /** Protocols */
@@ -3125,6 +3471,17 @@ export interface components {
             /** Updated At */
             updated_at?: string | null;
         };
+        /** RerunStatus */
+        RerunStatus: {
+            /** Job Status */
+            job_status?: ("todo" | "doing" | "succeeded" | "failed" | "cancelled" | "aborting" | "aborted") | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Summary */
+            summary?: {
+                [key: string]: unknown;
+            } | null;
+        };
         /** ResultRow */
         ResultRow: {
             /** Full Name Raw */
@@ -3180,6 +3537,15 @@ export interface components {
             /** Revoked */
             revoked: number;
         };
+        /** RosterAmbiguous */
+        RosterAmbiguous: {
+            /** Line */
+            line: number;
+            /** Name */
+            name: string;
+            /** Candidate Ids */
+            candidate_ids: number[];
+        };
         /** RosterImportResult */
         RosterImportResult: {
             /** Total */
@@ -3188,6 +3554,11 @@ export interface components {
             created: number;
             /** Updated */
             updated: number;
+            /**
+             * Ambiguous
+             * @default []
+             */
+            ambiguous: components["schemas"]["RosterAmbiguous"][];
             /**
              * Errors
              * @default []
@@ -3495,6 +3866,8 @@ export interface components {
              * @default presumed
              */
             employee_status: string | null;
+            /** Review Reason */
+            review_reason?: "club_pattern_excluded" | null;
             /** Linked User Id */
             linked_user_id?: number | null;
             /** Linked Username */
@@ -5397,6 +5770,341 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminSourceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_club_patterns_api_admin_club_patterns_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                sid?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClubPatternOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_club_pattern_api_admin_club_patterns_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                sid?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClubPatternCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClubPatternOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_club_pattern_api_admin_club_patterns__pattern_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pattern_id: number;
+            };
+            cookie?: {
+                sid?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    club_report_api_admin_club_patterns_report_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                sid?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClubReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rerun_status_api_admin_club_patterns_rerun_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                sid?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RerunStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rerun_detector_api_admin_club_patterns_rerun_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                sid?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RerunStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_link_proposals_api_admin_link_moderation_get: {
+        parameters: {
+            query?: {
+                status?: "pending" | "rejected" | "resolved";
+                sport?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                sid?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Общее число записей по фильтру без учёта limit и offset */
+                    "X-Total-Count"?: number;
+                    /** @description Применённый limit */
+                    "X-Limit"?: number;
+                    /** @description Применённый offset */
+                    "X-Offset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkProposalOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pending_links_count_api_admin_link_moderation_pending_count_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                sid?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingLinksCount"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_link_api_admin_link_moderation__proposal_id__decision_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: number;
+            };
+            cookie?: {
+                sid?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkDecisionResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_links_api_admin_link_moderation_decisions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                sid?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkGroupDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkGroupDecisionResult"];
                 };
             };
             /** @description Validation Error */

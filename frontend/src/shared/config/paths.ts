@@ -16,6 +16,7 @@ export const routes = {
   adminSummary: '/admin/summary',
   adminUsers: '/admin/users',
   adminSources: '/admin/sources',
+  adminClubs: '/admin/clubs',
   adminSettings: '/admin/settings',
   adminAthletes: '/admin/athletes',
 } as const;

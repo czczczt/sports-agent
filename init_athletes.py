@@ -272,5 +272,12 @@ def populate_athletes(db_target: str | None = None) -> dict[str, int]:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Deterministic athlete population for PostgreSQL/SQLite")
     parser.add_argument("--db", default=None, help="Database URL or SQLite path")
+    parser.add_argument("--force", action="store_true", help="Подтверждает запуск на живой БД")
     args = parser.parse_args()
+    if not args.force:
+        raise SystemExit(
+            "Отказ: скрипт кластеризует ВСЕХ участников протоколов в athlete со статусом presumed и "
+            "превратит чужих людей в «предполагаемых сотрудников». На живой БД не запускать: привязки создаёт "
+            "app.modules.matching. Для одноразового сидирования пустой БД добавь --force."
+        )
     populate_athletes(args.db)

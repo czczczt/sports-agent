@@ -3,6 +3,7 @@ import type { AdminSettingItem, AdminSettingKey } from '@/shared/api';
 const KNOWN_KEYS: readonly AdminSettingKey[] = [
   'top_n_verify',
   'match_threshold',
+  'match_review_threshold',
   'raw_ttl_days',
   'match_window_days',
   'rating_period',
