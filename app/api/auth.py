@@ -325,7 +325,7 @@ async def login(
     sid: str | None = Cookie(None),
 ) -> UserOut:
     ip = client_ip(request, _TRUSTED_PROXIES)
-    retry_after = LOGIN_LIMITER.retry_after(ip)
+    retry_after = LOGIN_LIMITER.acquire(ip)
     if retry_after:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -335,7 +335,6 @@ async def login(
 
     user_row = await conn.login_user(credentials.username, credentials.username)
     if not user_row:
-        LOGIN_LIMITER.record_failure(ip)
         raise _unauthorized("Неверный логин или пароль")
 
     now_utc = datetime.now(UTC)
@@ -350,7 +349,6 @@ async def login(
             _HASHER.verify, user_row["password_hash"], credentials.password
         )
     except (VerificationError, InvalidHashError):
-        LOGIN_LIMITER.record_failure(ip)
         updated = await conn.record_failed_login(
             user_row["id"],
             max_attempts=MAX_LOGIN_ATTEMPTS,
@@ -363,6 +361,8 @@ async def login(
                 detail=f"Превышено число попыток входа ({MAX_LOGIN_ATTEMPTS}). Доступ временно заблокирован на {LOCKOUT_MINUTES} минут.",
             )
         raise _unauthorized("Неверный логин или пароль")
+
+    LOGIN_LIMITER.release(ip)
 
     if (user_row["failed_logins"] or 0) > 0 or user_row["locked_until"]:
         await conn.reset_failed_logins(user_row["id"])

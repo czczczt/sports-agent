@@ -58,12 +58,39 @@ def test_rate_limiter_blocks_after_max_failures_and_expires():
     now = [1000.0]
     limiter = FailureRateLimiter(3, 60, clock=lambda: now[0])
     for _ in range(3):
-        assert limiter.retry_after("ip") == 0
-        limiter.record_failure("ip")
-    assert limiter.retry_after("ip") == 61
-    assert limiter.retry_after("other") == 0
+        assert limiter.acquire("ip") == 0
+    assert limiter.acquire("ip") == 61
+    assert limiter.acquire("other") == 0
     now[0] += 61
-    assert limiter.retry_after("ip") == 0
+    assert limiter.acquire("ip") == 0
+
+
+def test_rate_limiter_reserves_slots_before_outcome_is_known():
+    limiter = FailureRateLimiter(2, 60)
+    results = [limiter.acquire("ip") for _ in range(5)]
+    assert results[:2] == [0, 0]
+    assert all(value > 0 for value in results[2:])
+
+
+def test_rate_limiter_release_frees_slot():
+    limiter = FailureRateLimiter(1, 60)
+    assert limiter.acquire("ip") == 0
+    limiter.release("ip")
+    assert limiter.acquire("ip") == 0
+
+
+def test_rate_limiter_state_is_bounded():
+    limiter = FailureRateLimiter(1, 60, max_keys=3)
+    for index in range(10):
+        limiter.acquire(f"ip{index}")
+    assert len(limiter._failures) <= 3
+
+
+def test_client_ip_buckets_ipv6_by_64_prefix():
+    trusted = parse_networks("")
+    first = client_ip(_request("2001:db8:1:2::1"), trusted)
+    second = client_ip(_request("2001:db8:1:2:ffff::9"), trusted)
+    assert first == second == "2001:db8:1:2::/64"
 
 
 def test_login_rejected_for_foreign_origin_and_allowed_without_origin(client, monkeypatch):  # noqa: F811
