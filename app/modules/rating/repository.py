@@ -4,6 +4,7 @@ from sqlalchemy import text
 
 from app.core.repository import ReadRepository
 from app.modules.rating.calculator import RATING_PERIOD_DAYS
+from app.modules.rating.periods import birth_year_bounds, matches_age_group
 
 FORMULA_VERSION = "run-v1"
 
@@ -39,7 +40,7 @@ class RatingRepository(ReadRepository):
         return self._version
 
     async def _published_rows(
-        self, version, gender=None, search=None, athlete_id=None, limit=100
+        self, version, gender=None, search=None, athlete_id=None, limit=100, age_group=None
     ):
         conditions = [
             "v.version_id = ?",
@@ -50,6 +51,13 @@ class RatingRepository(ReadRepository):
         if gender:
             conditions.append("v.gender = ?")
             args.append(gender)
+        if age_group:
+            year_min, year_max = birth_year_bounds(age_group, int(str(version["period_end"])[:4]))
+            if year_min is not None:
+                conditions.append("v.birth_year >= ?")
+                args.append(year_min)
+            conditions.append("v.birth_year <= ?")
+            args.append(year_max)
         ranked = f"""SELECT ROW_NUMBER() OVER (ORDER BY v.points DESC, v.best_points DESC,
                      v.starts_count DESC, v.athlete_id) AS rank, v.athlete_id, v.display_name,
                      v.birth_year, v.gender, v.points, v.best_points, v.starts_count, v.name_key
@@ -81,14 +89,18 @@ class RatingRepository(ReadRepository):
         gender: str | None = None,
         search: str | None = None,
         limit: int = 100,
+        age_group: str | None = None,
+        window: tuple[Any, Any] | None = None,
     ) -> dict[str, Any]:
-        """Возвращает сохранённый рейтинг или динамический срез на дату (SPEC v1.3 §9.6)."""
+        """Возвращает сохранённый рейтинг, срез на дату или архивный период (SPEC v1.3 §9.6)."""
         from datetime import date, timedelta
 
-        # 1. Срез на дату для капитана / админа (расчёт на лету, не меняет снимки)
-        if as_of is not None:
-            end_date = as_of if isinstance(as_of, date) else date.fromisoformat(str(as_of)[:10])
-            start_date = end_date - timedelta(days=RATING_PERIOD_DAYS)
+        if as_of is not None or window is not None:
+            if as_of is not None:
+                end_date = as_of if isinstance(as_of, date) else date.fromisoformat(str(as_of)[:10])
+                start_date = end_date - timedelta(days=RATING_PERIOD_DAYS)
+            else:
+                start_date, end_date = window
             start_str = start_date.isoformat()
             end_str = end_date.isoformat()
 
@@ -155,9 +167,11 @@ class RatingRepository(ReadRepository):
                 reverse=True,
             )
 
-            # Фильтрация по полу и поиску
+            # Фильтрация по полу, возрасту и поиску
             if gender in ("M", "F"):
                 processed = [p for p in processed if p["gender"] == gender]
+            if age_group:
+                processed = [p for p in processed if matches_age_group(p["birth_year"], age_group, end_date.year)]
             if search:
                 s_lower = search.lower().replace("ё", "е")
                 processed = [p for p in processed if s_lower in p["display_name"].lower().replace("ё", "е")]
@@ -201,7 +215,7 @@ class RatingRepository(ReadRepository):
 
             return {
                 "sport": sport,
-                "as_of": end_str,
+                "as_of": end_str if as_of is not None else None,
                 "period_start": start_str,
                 "period_end": end_str,
                 "rows": ranked_rows,
@@ -213,7 +227,9 @@ class RatingRepository(ReadRepository):
         if sport == "run":
             version = await self._published_version()
             if version:
-                rows, total = await self._published_rows(version, gender, search, limit=limit)
+                rows, total = await self._published_rows(
+                    version, gender, search, limit=limit, age_group=age_group
+                )
                 return {**dict(version), "sport": sport, "rows": rows, "total": total}
 
         # Ищем период в rating_entry или fallback на running_athlete_rating
@@ -260,6 +276,13 @@ class RatingRepository(ReadRepository):
             if gender in ("M", "F"):
                 conditions_re.append("a.gender = ?")
                 params_re.append(gender)
+            if age_group:
+                year_min, year_max = birth_year_bounds(age_group, int(str(period["period_end"])[:4]))
+                if year_min is not None:
+                    conditions_re.append("a.birth_year >= ?")
+                    params_re.append(year_min)
+                conditions_re.append("a.birth_year <= ?")
+                params_re.append(year_max)
             if search:
                 conditions_re.append("a.name_key LIKE ?")
                 params_re.append(f"%{search.lower().replace('ё', 'е')}%")
@@ -301,6 +324,13 @@ class RatingRepository(ReadRepository):
             if gender in ("M", "F"):
                 conditions_rar.append("a.gender = ?")
                 params_rar.append(gender)
+            if age_group:
+                year_min, year_max = birth_year_bounds(age_group, int(str(period["period_end"])[:4]))
+                if year_min is not None:
+                    conditions_rar.append("a.birth_year >= ?")
+                    params_rar.append(year_min)
+                conditions_rar.append("a.birth_year <= ?")
+                params_rar.append(year_max)
             if search:
                 conditions_rar.append("a.name_key LIKE ?")
                 params_rar.append(f"%{search.lower().replace('ё', 'е')}%")
@@ -377,13 +407,17 @@ class RatingRepository(ReadRepository):
         gender: str | None = None,
         sport: str = "run",
         as_of: Any = None,
+        age_group: str | None = None,
+        window: tuple[Any, Any] | None = None,
     ) -> dict[str, Any] | None:
         """Строка «это вы» для страницы рейтинга.
 
         Если выбран фильтр по полу, место пересчитывается среди спортсменов этого пола
         (с теми же тай-брейками, что и общий рейтинг). Спортсмен другого пола скрывается.
         """
-        page = await self.get_rating_page(sport=sport, as_of=as_of, gender=gender, limit=1000)
+        page = await self.get_rating_page(
+            sport=sport, as_of=as_of, gender=gender, limit=1000, age_group=age_group, window=window
+        )
         for row in page.get("rows", []):
             if row["athlete_id"] == athlete_id:
                 return row

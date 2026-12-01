@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 from app.api.auth import OptionalUserDep, check_captain_sport_scope
 from app.models import RatingFormulaResponse, RatingPageResponse
 from app.modules.rating.dependencies import RatingServiceDep
+from app.modules.rating.periods import AGE_GROUPS, normalize_age_group, resolve_period
 
 router = APIRouter(prefix="/rating", tags=["rating"])
 
@@ -19,14 +20,30 @@ async def get_rating_endpoint(
     as_of: date | None = Query(None, description="Срез на дату (только для капитана и админа)"),
     gender: str | None = Query(None, description="Пол: M или F (иначе — все)"),
     search: str | None = Query(None, description="Поиск по ФИО"),
-    athlete_id: int | None = Query(
-        None, description="Спортсмен, которого нужно подсветить («это вы»)"
+    athlete_id: int | None = Query(None, description="Спортсмен, которого нужно подсветить («это вы»)"),
+    age_group: str | None = Query(
+        None, description=f"Возрастная группа: {', '.join(AGE_GROUPS)} (60+ в URL как 60%2B; иначе — все)"
+    ),
+    period: str = Query(
+        "rolling",
+        description="Период: rolling (365 дней), год YYYY (run/triathlon/trail) или сезон ski_YYYY_YY (ski)",
     ),
     limit: int = Query(100, ge=1, le=500),
 ):
     clean_sport = sport.lower() if sport else "run"
     if clean_sport not in ("run", "ski", "triathlon", "trail"):
         clean_sport = "run"
+
+    try:
+        clean_age_group = normalize_age_group(age_group)
+        window = resolve_period(period, clean_sport)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+    if as_of is not None and window is not None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="as_of нельзя сочетать с архивным периодом",
+        )
 
     if as_of is not None:
         if not current_user or current_user.role not in ("captain", "admin"):
@@ -46,6 +63,8 @@ async def get_rating_endpoint(
         search=clean_search,
         limit=limit,
         athlete_id=athlete_id,
+        age_group=clean_age_group,
+        window=window,
     )
 
 

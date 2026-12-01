@@ -3628,6 +3628,10 @@ export interface operations {
                 search?: string | null;
                 /** @description Спортсмен, которого нужно подсветить («это вы») */
                 athlete_id?: number | null;
+                /** @description Возрастная группа: 18-29, 30-39, 40-49, 50-59, 60+ (60+ в URL как 60%2B; иначе — все) */
+                age_group?: string | null;
+                /** @description Период: rolling (365 дней), год YYYY (run/triathlon/trail) или сезон ski_YYYY_YY (ski) */
+                period?: string;
                 limit?: number;
             };
             header?: {
