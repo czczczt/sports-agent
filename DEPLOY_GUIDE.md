@@ -71,6 +71,9 @@ RUNNING_DB_PATH=running.db
 # PostgreSQL
 DATABASE_URL=postgresql://agent:change-me@127.0.0.1:5432/sports_agent
 
+# Обязательно: без него приложение не стартует (минимум 32 символа)
+AUTH_SECRET_KEY=<СЛУЧАЙНАЯ_СТРОКА_32+_СИМВОЛОВ>
+
 # Default author for agent review decisions
 DEFAULT_AUTHOR=cz
 
@@ -88,6 +91,7 @@ AUTO_APPLY_SAFE_REPAIRS=false
 ```env
 RUNNING_DB_PATH=running.db
 DATABASE_URL=postgresql://agent:change-me@127.0.0.1:5432/sports_agent
+AUTH_SECRET_KEY=<СЛУЧАЙНАЯ_СТРОКА_32+_СИМВОЛОВ>
 DEFAULT_AUTHOR=cz
 GIGACHAT_CREDENTIALS=<ВСТАВЬТЕ_КЛЮЧ_ИЗ_ЛОКАЛЬНОГО_.env>
 GIGACHAT_MODEL=GigaChat-2-Pro

@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     )
 
     database_url: str = Field(min_length=1, repr=False)
-    auth_secret_key: str = Field(default="", repr=False)
+    auth_secret_key: str = Field(min_length=32, repr=False)
     app_host: str = "127.0.0.1"
     app_port: int = Field(default=8000, ge=1, le=65535)
     gigachat_credentials: str = Field(default="", repr=False)
@@ -48,6 +48,13 @@ class Settings(BaseSettings):
     lockout_minutes: int = 15
     frontend_base_url: str = "http://127.0.0.1:8000"
     raw_ttl_days: int = 90
+
+    @field_validator("auth_secret_key")
+    @classmethod
+    def secret_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("AUTH_SECRET_KEY must not be blank")
+        return value
 
     @field_validator("database_url")
     @classmethod

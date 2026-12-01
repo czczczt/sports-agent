@@ -18,6 +18,8 @@ os.environ.setdefault(
     "DATABASE_URL", "postgresql://stage0_disabled@127.0.0.1:1/stage0_disabled"
 )
 
+os.environ.setdefault("AUTH_SECRET_KEY", "test-only-secret-key-0123456789abcdef")
+
 ROOT = Path(__file__).resolve().parents[1]
 
 

@@ -17,11 +17,12 @@ from datetime import datetime
 from pathlib import Path
 
 import psycopg
-from fastapi import APIRouter, FastAPI, HTTPException, Query
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict
 
+from app.api.auth import require_admin
 from app.config import DATABASE_URL, normalize_postgres_url
 
 PARSER_DIR = Path(__file__).resolve().parents[1] / "parser_running"
@@ -30,7 +31,7 @@ if str(PARSER_DIR) not in sys.path:
 
 import agent_queue as aq  # noqa: E402
 
-router = APIRouter(prefix="/api/agent-review", tags=["agent-review"])
+router = APIRouter(prefix="/api/agent-review", tags=["agent-review"], dependencies=[Depends(require_admin)])
 STATUSES = ["proposed", "approved", "rejected", "resolved", "known", "new", "all"]
 
 
@@ -121,11 +122,6 @@ class ApplyResult(IssueStatus):
     pr_url: str | None
 
 
-class DemoResetResult(BaseModel):
-    status: str
-    reset_issues: list[int]
-
-
 class ClearResult(BaseModel):
     status: str
     deleted_files: list[str]
@@ -194,21 +190,6 @@ def api_reset(issue_id: int):
         con.execute("UPDATE issue SET status = 'proposed', assignee = 'human' WHERE id = %s", (issue_id,))
         con.commit()
         return {"issue_id": issue_id, "status": "proposed"}
-    finally:
-        con.close()
-
-
-@router.post("/reset-demo", response_model=DemoResetResult)
-def api_reset_demo():
-    try:
-        con = _con()
-    except (RuntimeError, Exception) as ex:
-        raise HTTPException(503, str(ex)) from ex
-    try:
-        con.execute("DELETE FROM agent_review WHERE issue_id in (20, 28)")
-        con.execute("UPDATE issue SET status = 'proposed', assignee = 'human' WHERE id in (20, 28)")
-        con.commit()
-        return {"status": "success", "reset_issues": [20, 28]}
     finally:
         con.close()
 

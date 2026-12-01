@@ -997,23 +997,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/agent-review/reset-demo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Api Reset Demo */
-        post: operations["api_reset_demo_api_agent_review_reset_demo_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/agent-review/clear-all": {
         parameters: {
             query?: never;
@@ -1972,13 +1955,6 @@ export interface components {
             status: string;
             /** Deleted Files */
             deleted_files: string[];
-        };
-        /** DemoResetResult */
-        DemoResetResult: {
-            /** Status */
-            status: string;
-            /** Reset Issues */
-            reset_issues: number[];
         };
         /** DistributionBin */
         DistributionBin: {
@@ -5184,39 +5160,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IssueStatus"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    api_reset_demo_api_agent_review_reset_demo_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path?: never;
-            cookie?: {
-                auth_token?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DemoResetResult"];
                 };
             };
             /** @description Validation Error */

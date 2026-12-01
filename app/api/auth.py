@@ -35,7 +35,7 @@ from app.modules.auth.dependencies import AuthServiceDep
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
-SECRET_KEY = (AUTH_SECRET_KEY or secrets.token_hex(32)).encode("utf-8")
+SECRET_KEY = AUTH_SECRET_KEY.encode("utf-8")
 TOKEN_TTL_SECONDS = 7 * 24 * 3600
 CSRF_COOKIE_NAME = "csrf_token"
 CSRF_HEADER_NAME = "X-CSRF-Token"

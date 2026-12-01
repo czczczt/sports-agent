@@ -4867,71 +4867,6 @@
         }
       }
     },
-    "/api/agent-review/reset-demo": {
-      "post": {
-        "tags": [
-          "agent-review"
-        ],
-        "summary": "Api Reset Demo",
-        "operationId": "api_reset_demo_api_agent_review_reset_demo_post",
-        "parameters": [
-          {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
-            "in": "cookie",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Auth Token"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DemoResetResult"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/agent-review/clear-all": {
       "delete": {
         "tags": [
@@ -8428,27 +8363,6 @@
           "deleted_files"
         ],
         "title": "DeleteResult"
-      },
-      "DemoResetResult": {
-        "properties": {
-          "status": {
-            "type": "string",
-            "title": "Status"
-          },
-          "reset_issues": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "title": "Reset Issues"
-          }
-        },
-        "type": "object",
-        "required": [
-          "status",
-          "reset_issues"
-        ],
-        "title": "DemoResetResult"
       },
       "DistributionBin": {
         "properties": {

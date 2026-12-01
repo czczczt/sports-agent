@@ -119,7 +119,7 @@ sports-agent/
    pip install -r requirements.txt
    cd frontend && npm ci && npm run build && cd ..
    ```
-2. Создайте `.env` на основе `.env.example` и задайте параметры `DATABASE_URL`, `AUTH_SECRET_KEY` (например, `python -c "import secrets; print(secrets.token_urlsafe(32))"`) и при использовании ИИ-агента — `GIGACHAT_CREDENTIALS` или настройки альтернативного провайдера `RECIPE_AGENT_PROVIDER`.
+2. Создайте `.env` на основе `.env.example` и задайте параметры `DATABASE_URL`, `AUTH_SECRET_KEY` (обязателен, минимум 32 символа, иначе приложение и воркер не стартуют; например, `python -c "import secrets; print(secrets.token_urlsafe(32))"`) и при использовании ИИ-агента — `GIGACHAT_CREDENTIALS` или настройки альтернативного провайдера `RECIPE_AGENT_PROVIDER`.
 3. Примените миграции PostgreSQL (либо предварительно восстановите дамп `sports_agent_dump.dump`) и при необходимости создайте тестовых пользователей (`admin`, `captain`, `user`):
    ```bash
    alembic upgrade head

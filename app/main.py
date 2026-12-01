@@ -96,7 +96,7 @@ for legacy_router in (athletes_router, events_router, races_router):
     app.include_router(
         legacy_router, dependencies=[Depends(get_current_user)], include_in_schema=False
     )
-app.include_router(agent_review_router, dependencies=[Depends(get_current_user)])
+app.include_router(agent_review_router)
 app.include_router(recipe_review_router)
 
 

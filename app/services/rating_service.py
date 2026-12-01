@@ -380,45 +380,42 @@ def recalculate_rating_sync(
             if sp == "run":
                 run_aggregates = processed
 
-            try:
-                cur.execute("""
-                    DELETE FROM rating_entry
-                    WHERE sport = %s AND period_type = 'rolling'
-                      AND period_start = %s AND period_end = %s
-                """, (sp, start_str, end_str))
-                entry_rows = [
-                    (sp, "rolling", start_str, end_str, item[0], f_ver, item[1], item[2], item[3], rank)
-                    for rank, item in enumerate(processed, 1)
-                ]
-                cur.executemany("""
-                    INSERT INTO rating_entry (
-                        sport, period_type, period_start, period_end,
-                        athlete_id, formula_version, points, best_points, starts_count, rank
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                    ON CONFLICT (sport, period_type, period_start, period_end, athlete_id) DO UPDATE SET
-                        points = EXCLUDED.points,
-                        best_points = EXCLUDED.best_points,
-                        starts_count = EXCLUDED.starts_count,
-                        rank = EXCLUDED.rank
-                """, entry_rows)
+            cur.execute("""
+                DELETE FROM rating_entry
+                WHERE sport = %s AND period_type = 'rolling'
+                  AND period_start = %s AND period_end = %s
+            """, (sp, start_str, end_str))
+            entry_rows = [
+                (sp, "rolling", start_str, end_str, item[0], f_ver, item[1], item[2], item[3], rank)
+                for rank, item in enumerate(processed, 1)
+            ]
+            cur.executemany("""
+                INSERT INTO rating_entry (
+                    sport, period_type, period_start, period_end,
+                    athlete_id, formula_version, points, best_points, starts_count, rank
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (sport, period_type, period_start, period_end, athlete_id) DO UPDATE SET
+                    points = EXCLUDED.points,
+                    best_points = EXCLUDED.best_points,
+                    starts_count = EXCLUDED.starts_count,
+                    rank = EXCLUDED.rank
+            """, entry_rows)
 
-                cur.execute("""
-                    DELETE FROM rating_snapshot
-                    WHERE sport = %s AND taken_on = %s
-                """, (sp, end_date))
-                snap_rows = [
-                    (sp, end_date, item[0], rank, item[1])
-                    for rank, item in enumerate(processed, 1)
-                ]
-                cur.executemany("""
-                    INSERT INTO rating_snapshot (sport, taken_on, athlete_id, rank, points)
-                    VALUES (%s, %s, %s, %s, %s)
-                    ON CONFLICT (sport, taken_on, athlete_id) DO UPDATE SET
-                        rank = EXCLUDED.rank,
-                        points = EXCLUDED.points
-                """, snap_rows)
-            except Exception:
-                pass
+            cur.execute("""
+                DELETE FROM rating_snapshot
+                WHERE sport = %s AND taken_on = %s
+            """, (sp, end_date))
+            snap_rows = [
+                (sp, end_date, item[0], rank, item[1])
+                for rank, item in enumerate(processed, 1)
+            ]
+            cur.executemany("""
+                INSERT INTO rating_snapshot (sport, taken_on, athlete_id, rank, points)
+                VALUES (%s, %s, %s, %s, %s)
+                ON CONFLICT (sport, taken_on, athlete_id) DO UPDATE SET
+                    rank = EXCLUDED.rank,
+                    points = EXCLUDED.points
+            """, snap_rows)
 
         if "run" in scoring_groups:
             cur.execute("""

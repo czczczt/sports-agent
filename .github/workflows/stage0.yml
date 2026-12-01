@@ -20,6 +20,7 @@ jobs:
           --health-interval 5s --health-timeout 3s --health-retries 12
     env:
       DATABASE_URL: postgresql://stage0:stage0-ci-only@127.0.0.1:5432/postgres
+      AUTH_SECRET_KEY: stage0-ci-only-secret-key-0123456789abcdef
       TEST_POSTGRES_ADMIN_URL: postgresql://stage0:stage0-ci-only@127.0.0.1:5432/postgres
     steps:
       - uses: actions/checkout@v4
