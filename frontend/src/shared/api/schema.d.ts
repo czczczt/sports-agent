@@ -758,7 +758,11 @@ export interface paths {
          */
         get: operations["list_admin_users_api_admin_users_get"];
         put?: never;
-        post?: never;
+        /**
+         * Create Admin User
+         * @description Создание пользователя администратором (SPEC v1.3 §2). 409 при занятом логине или email.
+         */
+        post: operations["create_admin_user_api_admin_users_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1410,9 +1414,9 @@ export interface components {
             /** Sport */
             sport?: string | null;
             /** Scoring Class */
-            scoring_class?: string | null;
+            scoring_class?: ("60m" | "100m" | "200m" | "400m" | "800m" | "1000m" | "1500m" | "1mile" | "3000m" | "5000m" | "10000m" | "half_marathon" | "marathon" | "100km" | "24h") | ("full" | "half" | "olympic" | "sprint" | "supersprint" | "indoor") | null;
             /** Distance Class Override */
-            distance_class_override?: string | null;
+            distance_class_override?: ("60m" | "100m" | "200m" | "400m" | "800m" | "1000m" | "1500m" | "1mile" | "3000m" | "5000m" | "10000m" | "half_marathon" | "marathon" | "100km" | "24h") | ("full" | "half" | "olympic" | "sprint" | "supersprint" | "indoor") | null;
             /** Distance M */
             distance_m?: number | null;
             /** Distance Km Raw */
@@ -1438,9 +1442,9 @@ export interface components {
         /** AdminRaceUpdate */
         AdminRaceUpdate: {
             /** Scoring Class */
-            scoring_class?: string | null;
+            scoring_class?: ("60m" | "100m" | "200m" | "400m" | "800m" | "1000m" | "1500m" | "1mile" | "3000m" | "5000m" | "10000m" | "half_marathon" | "marathon" | "100km" | "24h") | ("full" | "half" | "olympic" | "sprint" | "supersprint" | "indoor") | null;
             /** Distance Class Override */
-            distance_class_override?: string | null;
+            distance_class_override?: ("60m" | "100m" | "200m" | "400m" | "800m" | "1000m" | "1500m" | "1mile" | "3000m" | "5000m" | "10000m" | "half_marathon" | "marathon" | "100km" | "24h") | ("full" | "half" | "olympic" | "sprint" | "supersprint" | "indoor") | null;
             /** Elevation Gain M */
             elevation_gain_m?: number | null;
             /** Is Rl Series */
@@ -1456,6 +1460,14 @@ export interface components {
             key: string;
             /** Value */
             value: unknown;
+            /** Value Type */
+            value_type?: ("integer" | "number" | "string") | null;
+            /** Minimum */
+            minimum?: number | null;
+            /** Maximum */
+            maximum?: number | null;
+            /** Choices */
+            choices?: string[] | null;
             /** Updated At */
             updated_at?: string | null;
             /** Updated By */
@@ -1463,8 +1475,11 @@ export interface components {
         };
         /** AdminSettingUpdate */
         AdminSettingUpdate: {
-            /** Key */
-            key: string;
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "top_n_verify" | "match_threshold" | "raw_ttl_days" | "match_window_days" | "rating_period";
             /** Value */
             value: unknown;
         };
@@ -1532,6 +1547,35 @@ export interface components {
              */
             failed_adapters_count: number;
         };
+        /** AdminUserCreate */
+        AdminUserCreate: {
+            /** Username */
+            username: string;
+            /** Email */
+            email?: string | null;
+            /** Password */
+            password: string;
+            /**
+             * Role
+             * @default user
+             * @enum {string}
+             */
+            role: "user" | "captain" | "admin";
+            /** Display Name */
+            display_name?: string | null;
+            /** City */
+            city?: string | null;
+            /** Athlete Id */
+            athlete_id?: number | null;
+            /** Captain Sports */
+            captain_sports?: ("run" | "ski" | "biathlon" | "triathlon" | "trail")[];
+            /**
+             * Status
+             * @default active
+             * @enum {string}
+             */
+            status: "active" | "blocked";
+        };
         /** AdminUserOut */
         AdminUserOut: {
             /** Id */
@@ -1548,6 +1592,8 @@ export interface components {
             display_name?: string | null;
             /** Athlete Id */
             athlete_id?: number | null;
+            /** City */
+            city?: string | null;
             /** Captain Sports */
             captain_sports?: string[];
             /** Created At */
@@ -2439,6 +2485,8 @@ export interface components {
              * @default []
              */
             rating_leaders: components["schemas"]["RaceRatingLeader"][];
+            /** Finishers Count */
+            finishers_count?: number | null;
             /** Sber Finishers Count */
             sber_finishers_count?: number | null;
         };
@@ -4632,6 +4680,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminUserOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_admin_user_api_admin_users_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                sid?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminUserCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserOut"];
                 };
             };
             /** @description Validation Error */

@@ -3082,6 +3082,64 @@
             }
           }
         }
+      },
+      "post": {
+        "tags": [
+          "admin-users"
+        ],
+        "summary": "Create Admin User",
+        "description": "Создание пользователя администратором (SPEC v1.3 §2). 409 при занятом логине или email.",
+        "operationId": "create_admin_user_api_admin_users_post",
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminUserCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/admin/users/{user_id}": {
@@ -5577,7 +5635,35 @@
           "scoring_class": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "60m",
+                  "100m",
+                  "200m",
+                  "400m",
+                  "800m",
+                  "1000m",
+                  "1500m",
+                  "1mile",
+                  "3000m",
+                  "5000m",
+                  "10000m",
+                  "half_marathon",
+                  "marathon",
+                  "100km",
+                  "24h"
+                ]
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "full",
+                  "half",
+                  "olympic",
+                  "sprint",
+                  "supersprint",
+                  "indoor"
+                ]
               },
               {
                 "type": "null"
@@ -5588,7 +5674,35 @@
           "distance_class_override": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "60m",
+                  "100m",
+                  "200m",
+                  "400m",
+                  "800m",
+                  "1000m",
+                  "1500m",
+                  "1mile",
+                  "3000m",
+                  "5000m",
+                  "10000m",
+                  "half_marathon",
+                  "marathon",
+                  "100km",
+                  "24h"
+                ]
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "full",
+                  "half",
+                  "olympic",
+                  "sprint",
+                  "supersprint",
+                  "indoor"
+                ]
               },
               {
                 "type": "null"
@@ -5671,7 +5785,35 @@
           "scoring_class": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "60m",
+                  "100m",
+                  "200m",
+                  "400m",
+                  "800m",
+                  "1000m",
+                  "1500m",
+                  "1mile",
+                  "3000m",
+                  "5000m",
+                  "10000m",
+                  "half_marathon",
+                  "marathon",
+                  "100km",
+                  "24h"
+                ]
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "full",
+                  "half",
+                  "olympic",
+                  "sprint",
+                  "supersprint",
+                  "indoor"
+                ]
               },
               {
                 "type": "null"
@@ -5682,7 +5824,35 @@
           "distance_class_override": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "60m",
+                  "100m",
+                  "200m",
+                  "400m",
+                  "800m",
+                  "1000m",
+                  "1500m",
+                  "1mile",
+                  "3000m",
+                  "5000m",
+                  "10000m",
+                  "half_marathon",
+                  "marathon",
+                  "100km",
+                  "24h"
+                ]
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "full",
+                  "half",
+                  "olympic",
+                  "sprint",
+                  "supersprint",
+                  "indoor"
+                ]
               },
               {
                 "type": "null"
@@ -5747,6 +5917,58 @@
           "value": {
             "title": "Value"
           },
+          "value_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "integer",
+                  "number",
+                  "string"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Type"
+          },
+          "minimum": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum"
+          },
+          "maximum": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maximum"
+          },
+          "choices": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choices"
+          },
           "updated_at": {
             "anyOf": [
               {
@@ -5781,6 +6003,13 @@
         "properties": {
           "key": {
             "type": "string",
+            "enum": [
+              "top_n_verify",
+              "match_threshold",
+              "raw_ttl_days",
+              "match_window_days",
+              "rating_period"
+            ],
             "title": "Key"
           },
           "value": {
@@ -5943,6 +6172,111 @@
         "type": "object",
         "title": "AdminSummaryResponse"
       },
+      "AdminUserCreate": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 3,
+            "title": "Username"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255,
+                "minLength": 3,
+                "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 10,
+            "title": "Password"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "captain",
+              "admin"
+            ],
+            "title": "Role",
+            "default": "user"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "athlete_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Athlete Id"
+          },
+          "captain_sports": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "run",
+                "ski",
+                "biathlon",
+                "triathlon",
+                "trail"
+              ]
+            },
+            "type": "array",
+            "title": "Captain Sports"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "blocked"
+            ],
+            "title": "Status",
+            "default": "active"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "AdminUserCreate"
+      },
       "AdminUserOut": {
         "properties": {
           "id": {
@@ -5993,6 +6327,17 @@
               }
             ],
             "title": "Athlete Id"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
           },
           "captain_sports": {
             "items": {
@@ -8974,6 +9319,17 @@
             "type": "array",
             "title": "Rating Leaders",
             "default": []
+          },
+          "finishers_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finishers Count"
           },
           "sber_finishers_count": {
             "anyOf": [

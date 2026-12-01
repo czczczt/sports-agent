@@ -76,7 +76,7 @@ def test_captain_can_update_race_in_own_sport(client, imported_url, captain_run_
 
     # Капитан бега обновляет класс дистанции, D+, RL-статус
     payload = {
-        "scoring_class": "10k",
+        "scoring_class": "10000m",
         "elevation_gain_m": 120.5,
         "is_rl_series": True,
         "special": "regular",
@@ -84,7 +84,7 @@ def test_captain_can_update_race_in_own_sport(client, imported_url, captain_run_
     resp = client.patch("/api/admin/races/1", json=payload, headers=captain_run_headers)
     assert resp.status_code == 200, resp.text
     data = resp.json()
-    assert data["scoring_class"] == "10k"
+    assert data["scoring_class"] == "10000m"
     assert data["elevation_gain_m"] == 120.5
     assert data["is_rl_series"] is True
 
@@ -96,7 +96,7 @@ def test_captain_can_update_race_in_own_sport(client, imported_url, captain_run_
         assert row is not None
         assert row[0] == "update_race"
         diff = row[3] if isinstance(row[3], dict) else json.loads(row[3])
-        assert diff["updates"]["scoring_class"] == "10k"
+        assert diff["updates"]["scoring_class"] == "10000m"
 
 
 def test_captain_forbidden_to_update_race_in_foreign_sport(client, imported_url, captain_run_headers):
@@ -110,7 +110,7 @@ def test_captain_forbidden_to_update_race_in_foreign_sport(client, imported_url,
         )
 
     # Капитан бега пытается изменить лыжную дистанцию -> 403 Forbidden
-    payload = {"scoring_class": "ski_50k", "elevation_gain_m": 300.0}
+    payload = {"elevation_gain_m": 300.0}
     resp = client.patch("/api/admin/races/99", json=payload, headers=captain_run_headers)
     assert resp.status_code == 403, resp.text
     assert "видов спорта капитана" in resp.json()["detail"]

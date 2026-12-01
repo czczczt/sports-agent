@@ -7,15 +7,17 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, status
+from sqlalchemy.exc import IntegrityError
 
-from app.api.auth import AdminDep
+from app.api.auth import _HASHER, AdminDep
 from app.core.postgres import SessionDep
 from app.core.repository import ReadRepository
-from app.models import AdminUserOut, AdminUserUpdate
+from app.models import AdminUserCreate, AdminUserOut, AdminUserUpdate
 from app.modules.auth.service import revoke_user_sessions
 
 router = APIRouter(prefix="/admin/users", tags=["admin-users"])
@@ -37,7 +39,7 @@ class AdminUsersRepository(ReadRepository):
         where_str = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         sql = f"""
             SELECT u.id, u.username, u.email, u.role, u.status, u.display_name,
-                   u.athlete_id, u.created_at
+                   u.athlete_id, u.city, u.created_at
             FROM app_user u
             {where_str}
             ORDER BY u.id ASC
@@ -57,7 +59,7 @@ class AdminUsersRepository(ReadRepository):
         row = await self.row(
             """
             SELECT u.id, u.username, u.email, u.role, u.status, u.display_name,
-                   u.athlete_id, u.created_at
+                   u.athlete_id, u.city, u.created_at
             FROM app_user u
             WHERE u.id = :user_id
             """,
@@ -69,6 +71,36 @@ class AdminUsersRepository(ReadRepository):
         res["captain_sports"] = await self.get_captain_sports(user_id)
         res["created_at"] = str(row["created_at"]) if row["created_at"] else None
         return res
+
+    async def find_conflicts(self, username: str, email: str | None) -> list[str]:
+        rows = await self.rows(
+            "SELECT username, email FROM app_user WHERE lower(username) = lower(:username)"
+            " OR (CAST(:email AS text) IS NOT NULL AND lower(email) = CAST(:email AS text))",
+            {"username": username, "email": email},
+        )
+        conflicts = set()
+        for r in rows:
+            if r["username"].lower() == username.lower():
+                conflicts.add("username")
+            if email and (r["email"] or "").lower() == email:
+                conflicts.add("email")
+        return sorted(conflicts)
+
+    async def athlete_exists(self, athlete_id: int) -> bool:
+        return await self.scalar("SELECT 1 FROM athlete WHERE id = :id", {"id": athlete_id}) is not None
+
+    async def create_user(self, data: dict[str, Any]) -> int:
+        row = await self.row(
+            """
+            INSERT INTO app_user (username, email, password_hash, role, status, display_name, city, athlete_id,
+                                  approved_by, approved_at)
+            VALUES (:username, :email, :password_hash, :role, :status, :display_name, :city, :athlete_id,
+                    :approved_by, NOW())
+            RETURNING id
+            """,
+            data,
+        )
+        return row["id"]
 
     async def get_captain_sports(self, user_id: int) -> list[str]:
         rows = await self.rows(
@@ -134,6 +166,62 @@ async def list_admin_users(
     repo = AdminUsersRepository(session)
     users = await repo.list_users(role=role, status_filter=status_filter, limit=limit, offset=offset)
     return [AdminUserOut(**u) for u in users]
+
+
+@router.post("", response_model=AdminUserOut, status_code=status.HTTP_201_CREATED)
+async def create_admin_user(
+    data: AdminUserCreate,
+    current_user: AdminDep,
+    session: SessionDep,
+):
+    """Создание пользователя администратором (SPEC v1.3 §2). 409 при занятом логине или email."""
+    repo = AdminUsersRepository(session)
+    conflicts = await repo.find_conflicts(data.username, data.email)
+    if conflicts:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Пользователь с таким {' и '.join('логином' if c == 'username' else 'email' for c in conflicts)}"
+            " уже существует",
+        )
+    if data.athlete_id is not None and not await repo.athlete_exists(data.athlete_id):
+        raise HTTPException(status_code=422, detail="Спортсмен не найден")
+
+    password_hash = await asyncio.to_thread(_HASHER.hash, data.password)
+    try:
+        user_id = await repo.create_user(
+            {
+                "username": data.username,
+                "email": data.email,
+                "password_hash": password_hash,
+                "role": data.role,
+                "status": data.status,
+                "display_name": data.display_name,
+                "city": data.city,
+                "athlete_id": data.athlete_id,
+                "approved_by": current_user.id,
+            }
+        )
+    except IntegrityError:
+        await session.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="Пользователь с таким логином или email уже существует"
+        ) from None
+    if data.captain_sports:
+        await repo.set_captain_sports(user_id, data.captain_sports)
+
+    await repo.log_audit(
+        user_id=current_user.id,
+        action="create_user",
+        entity="app_user",
+        entity_id=user_id,
+        diff={
+            "created": data.model_dump(exclude={"password"}),
+            "admin": current_user.username,
+        },
+    )
+    await session.commit()
+    created = await repo.get_user_detail(user_id)
+    return AdminUserOut(**created)
 
 
 @router.get("/{user_id}", response_model=AdminUserOut)

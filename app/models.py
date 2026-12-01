@@ -1,9 +1,14 @@
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from typing_extensions import NotRequired, TypedDict
+
+from app.core.setting_specs import SettingKey, validate_setting_value
+from app.modules.rating.distance_classes import DistanceClass
+
+CaptainSport = Literal["run", "ski", "biathlon", "triathlon", "trail"]
 
 
 class AthleteCandidate(BaseModel):
@@ -353,6 +358,7 @@ class RacePageResponse(BaseModel):
     pinned_athlete_result: RaceProtocolItem | None = None
     competition: CompetitionDistribution | None = None
     rating_leaders: list[RaceRatingLeader] = []
+    finishers_count: int | None = None
     sber_finishers_count: int | None = None
 
 
@@ -538,8 +544,8 @@ class VerifyQueueDecisionResponse(BaseModel):
 
 
 class AdminRaceUpdate(BaseModel):
-    scoring_class: str | None = None
-    distance_class_override: str | None = None
+    scoring_class: DistanceClass | None = None
+    distance_class_override: DistanceClass | None = None
     elevation_gain_m: float | None = None
     is_rl_series: bool | None = None
     sport: str | None = None
@@ -551,8 +557,8 @@ class AdminRaceDetail(BaseModel):
     competition_id: int
     name: str | None = None
     sport: str | None = None
-    scoring_class: str | None = None
-    distance_class_override: str | None = None
+    scoring_class: DistanceClass | None = None
+    distance_class_override: DistanceClass | None = None
     distance_m: int | None = None
     distance_km_raw: float | None = None
     elevation_gain_m: float | None = None
@@ -601,8 +607,38 @@ class AdminUserOut(BaseModel):
     status: str
     display_name: str | None = None
     athlete_id: int | None = None
+    city: str | None = None
     captain_sports: list[str] = Field(default_factory=list)
     created_at: str | None = None
+
+
+class AdminUserCreate(BaseModel):
+    username: str = Field(min_length=3, max_length=100)
+    email: str | None = Field(default=None, min_length=3, max_length=255, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    password: str = Field(min_length=10, max_length=128)
+    role: Literal["user", "captain", "admin"] = "user"
+    display_name: str | None = Field(default=None, max_length=200)
+    city: str | None = Field(default=None, max_length=100)
+    athlete_id: int | None = Field(default=None, ge=1)
+    captain_sports: list[CaptainSport] = Field(default_factory=list)
+    status: Literal["active", "blocked"] = "active"
+
+    @field_validator("username", "display_name", "city")
+    @classmethod
+    def strip_text(cls, v: str | None) -> str | None:
+        v = v.strip() if v else v
+        return v or None
+
+    @field_validator("email")
+    @classmethod
+    def lower_email(cls, v: str | None) -> str | None:
+        return v.strip().lower() if v else None
+
+    @model_validator(mode="after")
+    def check_captain_sports(self) -> "AdminUserCreate":
+        if self.role != "captain" and self.captain_sports:
+            raise ValueError("captain_sports допустимы только для роли captain")
+        return self
 
 
 class AdminUserUpdate(BaseModel):
@@ -616,13 +652,22 @@ class AdminUserUpdate(BaseModel):
 class AdminSettingItem(BaseModel):
     key: str
     value: Any
+    value_type: Literal["integer", "number", "string"] | None = None
+    minimum: float | None = None
+    maximum: float | None = None
+    choices: list[str] | None = None
     updated_at: str | None = None
     updated_by: int | None = None
 
 
 class AdminSettingUpdate(BaseModel):
-    key: str
+    key: SettingKey
     value: Any
+
+    @model_validator(mode="after")
+    def check_value(self) -> "AdminSettingUpdate":
+        self.value = validate_setting_value(self.key, self.value)
+        return self
 
 
 class AdminSourceOut(BaseModel):

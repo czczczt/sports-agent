@@ -26,8 +26,13 @@ from app.models import (
     ManualProtocolUploadRequest,
     ManualProtocolUploadResponse,
 )
+from app.modules.rating.distance_classes import ALL_CLASSES, validate_class_for_sport
 
 router = APIRouter(prefix="/admin/races", tags=["admin-races"])
+
+
+def _known_class(value: str | None) -> str | None:
+    return value if value in ALL_CLASSES else None
 
 
 class AdminRacesRepository(ReadRepository):
@@ -148,6 +153,14 @@ async def update_admin_race(
     updates: dict[str, Any] = {}
     raw_data = data.model_dump(exclude_unset=True)
 
+    target_sport = raw_data.get("sport") or effective_sport
+    for class_field in ("scoring_class", "distance_class_override"):
+        if class_field in raw_data:
+            try:
+                validate_class_for_sport(target_sport, raw_data[class_field])
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from None
+
     if "scoring_class" in raw_data:
         updates["scoring_class"] = raw_data["scoring_class"]
         # Синхронизируем с distance_class_override
@@ -157,6 +170,9 @@ async def update_admin_race(
         updates["distance_class_override"] = raw_data["distance_class_override"]
         if "scoring_class" not in raw_data:
             updates["scoring_class"] = raw_data["distance_class_override"]
+
+    if "distance_class_override" in updates:
+        updates["class_source"] = "manual"
 
     if "elevation_gain_m" in raw_data:
         updates["elevation_gain_m"] = raw_data["elevation_gain_m"]
@@ -199,9 +215,8 @@ async def update_admin_race(
         competition_id=updated["competition_id"],
         name=updated.get("name"),
         sport=updated.get("sport") or updated.get("effective_sport"),
-        scoring_class=updated.get("scoring_class")
-        or updated.get("distance_class_override"),
-        distance_class_override=updated.get("distance_class_override"),
+        scoring_class=_known_class(updated.get("scoring_class") or updated.get("distance_class_override")),
+        distance_class_override=_known_class(updated.get("distance_class_override")),
         distance_m=updated.get("distance_m"),
         distance_km_raw=updated.get("distance_km_raw"),
         elevation_gain_m=updated.get("elevation_gain_m"),
