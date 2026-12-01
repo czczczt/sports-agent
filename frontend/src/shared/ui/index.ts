@@ -5,6 +5,7 @@ export * from './DistancePills';
 export * from './DateInput';
 export * from './EmptyState';
 export * from './ErrorState';
+export * from './FileInput';
 export * from './GapDots';
 export * from './Icon';
 export * from './Loader';

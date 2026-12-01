@@ -1,20 +1,21 @@
-import { useRef } from 'react';
+import { useId, useRef } from 'react';
+import { FileInput } from '@/shared/ui';
 import { useImportRoster } from './useAdminAthletes';
 
 export function RosterImport(): React.JSX.Element {
   const input = useRef<HTMLInputElement>(null);
+  const hintId = useId();
   const mutation = useImportRoster();
   const result = mutation.data;
 
   return (
     <section className="card card--pad stack" aria-label="Импорт ростера">
       <h2 className="h2">Импорт списка сотрудников</h2>
-      <p className="small muted">Файл CSV или XLSX со списком спортсменов.</p>
+      <p id={hintId} className="small muted">
+        Файл CSV или XLSX со списком спортсменов.
+      </p>
       <div className="admin-actions">
-        <label className="field">
-          Файл ростера
-          <input ref={input} type="file" accept=".csv,.xlsx" className="input input--sm" />
-        </label>
+        <FileInput ref={input} label="Файл ростера" accept=".csv,.xlsx" describedBy={hintId} />
         <button
           type="button"
           className="btn btn--sm btn--primary"
