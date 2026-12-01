@@ -203,33 +203,8 @@ select {
   text-decoration: none;
 }
 
-/* Переключатель темы: сегменты на десктопе, иконка на телефоне */
-.theme-switch {
-  display: flex;
-  gap: var(--space-2px);
-  padding: var(--space-3px);
-  border-radius: var(--radius-8px);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-}
-.theme-switch button {
-  font-size: 13px;
-  font-weight: 500;
-  min-height: 32px;
-  padding: 0 var(--space-10px);
-  border: none;
-  border-radius: var(--radius-6px);
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.theme-switch button[aria-pressed='true'] {
-  background: var(--surface);
-  color: var(--text-primary);
-  box-shadow: var(--shadow-card);
-}
 .theme-toggle {
-  display: none;
+  display: flex;
   width: 44px;
   height: 44px;
   border-radius: var(--radius-8px);
@@ -1638,12 +1613,8 @@ a.list-row:hover {
   }
   .top-nav,
   .desktop-account,
-  .theme-switch,
   .header-link {
     display: none;
-  }
-  .theme-toggle {
-    display: flex;
   }
   .mobile-menu {
     display: block;
