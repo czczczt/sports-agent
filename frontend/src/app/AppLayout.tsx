@@ -69,13 +69,6 @@ export function AppLayout(): React.JSX.Element {
         <main id="content" tabIndex={-1} className="page page--narrow auth-gate-page">
           <AuthCard />
         </main>
-
-        <footer className="app-footer">
-          <div className="app-footer__inner">
-            <span>Платформа для расчёта рейтинга спортсменов · внутренний сервис</span>
-            <span>Для доступа к данным требуется авторизация</span>
-          </div>
-        </footer>
       </>
     );
   }
