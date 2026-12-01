@@ -134,7 +134,7 @@ class AdminAthletesRepository(ReadRepository):
                 :birth_date, :birth_year, :gender, :city, :club,
                 :employee_status, :employee_since, :employee_until,
                 :is_hidden, :name_key, NOW(),
-                CASE WHEN CAST(:employee_status AS text) = 'not_employee' THEN now() END
+                CASE WHEN CAST(:employee_status AS varchar) = 'not_employee' THEN now() END
             )
             RETURNING id
             """,

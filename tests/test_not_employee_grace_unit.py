@@ -155,7 +155,7 @@ def test_transition_action(old, new, expected):
 
 def test_since_set_clears_on_other_status_and_keeps_first_mark():
     sql = not_employee_since_set("st")
-    assert "CAST(:st AS text) = 'not_employee'" in sql
+    assert "CAST(:st AS varchar) = 'not_employee'" in sql
     assert "COALESCE(not_employee_since, now())" in sql
     assert sql.endswith("ELSE NULL END")
 

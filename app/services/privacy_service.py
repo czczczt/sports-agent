@@ -19,7 +19,7 @@ OVERDUE_BATCH_SIZE = 200
 def not_employee_since_set(status_param: str) -> str:
     """SET-фрагмент: ставит not_employee_since при входе в not_employee и обнуляет при любом другом статусе."""
     return (
-        f"not_employee_since = CASE WHEN CAST(:{status_param} AS text) = 'not_employee' "
+        f"not_employee_since = CASE WHEN CAST(:{status_param} AS varchar) = 'not_employee' "
         "THEN COALESCE(not_employee_since, now()) ELSE NULL END"
     )
 
