@@ -11,8 +11,8 @@ import json
 from fastapi import APIRouter, HTTPException, Query, status
 
 from app.api.auth import CaptainOrAdminDep
-from app.models import AccessRequestDecision, AccessRequestOut, PendingAccessRequestsCount
 from app.modules.access_requests.dependencies import AccessRequestsServiceDep
+from app.modules.access_requests.schemas import AccessRequestDecision, AccessRequestOut, PendingAccessRequestsCount
 
 router = APIRouter(prefix="/admin/access-requests", tags=["access-requests"])
 

@@ -1,5 +1,6 @@
 import type { DynamicsPoint } from '@/shared/api';
 import { CHART_FONT, useChart } from '@/shared/charts';
+import { fixed1 } from '@/shared/lib';
 import { themeToken } from '@/shared/theme';
 import type { ChartConfiguration, Plugin } from 'chart.js';
 import { useCallback } from 'react';
@@ -123,7 +124,7 @@ export function PaceChart({ data }: PaceChartProps): React.JSX.Element {
               ticks: {
                 color: muted,
                 font: CHART_FONT,
-                callback: (val) => (typeof val === 'number' ? val.toFixed(1).replace('.', ',') : val),
+                callback: (val) => (typeof val === 'number' ? fixed1(val) : val),
               },
               grid: { color: grid },
             },

@@ -1,5 +1,5 @@
 import type { SystemStatus } from '@/shared/api';
-import { sourceName, sportTitle } from '@/shared/lib';
+import { integer, sourceName, sportTitle } from '@/shared/lib';
 import { EmptyState, Icon } from '@/shared/ui';
 import type { ReactNode } from 'react';
 import styles from './StatusView.module.css';
@@ -15,14 +15,14 @@ const fields: { label: string; numeric?: boolean; value: (adapter: Adapter) => R
         .map((s) => sportTitle(s.trim()))
         .join(', ') || 'Все виды',
   },
-  { label: 'Стартов', numeric: true, value: (src) => src.competitions_count.toLocaleString('ru-RU') },
-  { label: 'Результатов', numeric: true, value: (src) => src.results_count.toLocaleString('ru-RU') },
+  { label: 'Стартов', numeric: true, value: (src) => integer(src.competitions_count) },
+  { label: 'Результатов', numeric: true, value: (src) => integer(src.results_count) },
   {
     label: 'Ошибок',
     numeric: true,
     value: (src) => (
       <span className={src.open_issues_count > 0 ? styles.issues : undefined}>
-        {src.open_issues_count.toLocaleString('ru-RU')}
+        {integer(src.open_issues_count)}
       </span>
     ),
   },

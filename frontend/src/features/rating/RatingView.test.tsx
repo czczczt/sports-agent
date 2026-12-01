@@ -133,3 +133,15 @@ it.each([
   expect(!!screen.queryByTitle(/Динамика за месяц/)).toBe(visible);
   expect(document.body.textContent).not.toContain('—\u200b');
 });
+
+it.each([
+  ['run', 'Нормативы по году, дистанции и полу', 'Как считается беговой рейтинг'],
+  ['ski', 'Σ баллы за место + очки RL ÷ 7', 'Как считается лыжный рейтинг'],
+  ['triathlon', 'Относительно лидера возрастной группы', 'Как считается рейтинг триатлона'],
+  ['trail', 'Относительно лидера, км и набор высоты', 'Как считается рейтинг трейла'],
+])('%s: подсказка формулы и ссылка с видом спорта', async (sport, hint, linkText) => {
+  setup('user', `/rating-view?sport=${sport}`);
+  expect(await screen.findByText(hint)).toBeTruthy();
+  const link = await screen.findByRole('link', { name: linkText });
+  expect(link.getAttribute('href')).toBe(`/rating-formula?sport=${sport}`);
+});

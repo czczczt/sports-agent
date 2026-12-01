@@ -1,8 +1,8 @@
 from fastapi import APIRouter, HTTPException, Query
 
 from app.api.auth import CurrentUserDep
-from app.models import CompetitionDistribution, RacePageResponse, RaceProtocolItem
 from app.modules.events.dependencies import EventServiceDep
+from app.modules.events.schemas import CompetitionDistribution, RacePageResponse, RaceProtocolItem
 
 router = APIRouter(prefix="/races", tags=["races"])
 

@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app.core.database import async_postgres_url
-from app.services.privacy_service import purge_expired_bulk_drafts
+from app.modules.privacy.service import purge_expired_bulk_drafts
 
 
 @pytest.mark.asyncio

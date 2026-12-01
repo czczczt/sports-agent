@@ -5,7 +5,7 @@ import psycopg
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from app.services.privacy_service import (
+from app.modules.privacy.service import (
     anonymize_non_employee_results,
     anonymize_overdue_not_employees,
     purge_expired_raw_records,

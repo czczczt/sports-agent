@@ -19,9 +19,8 @@ from fastapi import APIRouter, HTTPException, status
 from app.api.auth import AdminDep, CaptainOrAdminDep, check_captain_sport_scope
 from app.core.postgres import SessionDep
 from app.core.repository import ReadRepository
-from app.models import (
-    AdminRaceDetail,
-    AdminRaceUpdate,
+from app.modules.events.schemas import AdminRaceDetail, AdminRaceUpdate
+from app.modules.manual_import.schemas import (
     DeleteProtocolResponse,
     ManualProtocolUploadRequest,
     ManualProtocolUploadResponse,

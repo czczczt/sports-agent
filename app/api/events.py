@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, Query
 
-from app.models import EventItem
 from app.modules.events.dependencies import EventServiceDep
+from app.modules.events.schemas import EventItem
 
 router = APIRouter(prefix="/events", tags=["events"])
 

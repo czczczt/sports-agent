@@ -70,3 +70,47 @@
 .results {
   min-width: 680px;
 }
+
+.totalsHead {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-8px);
+  margin-bottom: var(--space-12px);
+}
+
+.totalsTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6px);
+}
+
+.totalsTab {
+  cursor: pointer;
+  min-height: 32px;
+}
+
+.totalsMeta {
+  margin-top: var(--space-12px);
+  display: grid;
+  gap: var(--space-4px);
+}
+
+.breakdownParams {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: var(--space-6px) var(--space-12px);
+  margin: 0;
+}
+
+.breakdownParams dt {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.breakdownParams dd {
+  margin: 0;
+}
+
+.mobileBreakdown {
+  padding: 0 var(--space-16px) var(--space-12px);
+}

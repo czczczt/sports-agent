@@ -1,5 +1,5 @@
+from app.modules.athletes.service import normalize_term
 from app.modules.auth.service import revoke_user_sessions
-from app.services.athlete_service import normalize_term
 
 
 class AccessRequestsService:

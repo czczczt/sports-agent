@@ -15,8 +15,9 @@ except ImportError:
 from app.api.auth import get_current_user, get_optional_current_user
 from app.core.postgres import get_session
 from app.main import app
-from app.models import AthleteCandidate, UserOut
 from app.modules.athletes.dependencies import get_athlete_service
+from app.modules.athletes.schemas import AthleteCandidate
+from app.modules.auth.schemas import UserOut
 
 PUBLIC_API_PREFIXES = ("/api/auth/",)
 LEGACY_PREFIXES = ("/athletes", "/events", "/races")

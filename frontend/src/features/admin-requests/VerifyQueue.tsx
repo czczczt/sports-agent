@@ -1,6 +1,6 @@
 import type { VerifyQueueItem } from '@/shared/api';
 import { paths } from '@/shared/config';
-import { dateRu, formatFullName } from '@/shared/lib';
+import { dateRu, fixed1, formatFullName } from '@/shared/lib';
 import { useAuth } from '@/shared/session';
 import { AsyncView, EmptyState } from '@/shared/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -32,7 +32,7 @@ function VerifyCard({
             {formatFullName(item.display_name)}
           </Link>
           <div className="small muted">
-            Вид спорта: {item.sport} · Пол: {item.gender || '—'} · Баллы: {item.points.toFixed(1)} · Стартов:{' '}
+            Вид спорта: {item.sport} · Пол: {item.gender || '—'} · Баллы: {fixed1(item.points)} · Стартов:{' '}
             {item.starts_count}
           </div>
         </div>

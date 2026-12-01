@@ -1,5 +1,5 @@
 import type { RatingPage as RatingPageData } from '@/shared/api';
-import { paths } from '@/shared/config';
+import { paths, SPORT_FORMULA_LINKS, type RatingSport } from '@/shared/config';
 import { fixed1, formatFullName } from '@/shared/lib';
 import { Icon } from '@/shared/ui';
 import { useEffect, useRef } from 'react';
@@ -9,11 +9,12 @@ import layout from './RatingView.module.css';
 
 interface RatingBoardProps {
   data: RatingPageData;
+  sport: RatingSport;
   athleteId: number | null;
   loading: boolean;
 }
 
-export function RatingBoard({ data, athleteId, loading }: RatingBoardProps): React.JSX.Element {
+export function RatingBoard({ data, sport, athleteId, loading }: RatingBoardProps): React.JSX.Element {
   const me = data.me_row;
   const meInRows = !!me && data.rows.some((r) => r.athlete_id === athleteId);
   const scrolledFor = useRef<string | null>(null);
@@ -105,8 +106,8 @@ export function RatingBoard({ data, athleteId, loading }: RatingBoardProps): Rea
           </section>
         )}
         <section className={layout.ratingSideCard}>
-          <Link to={paths.ratingFormula} className={layout.ratingSideCardTitleLink}>
-            Как считается беговой рейтинг
+          <Link to={paths.ratingFormulaFor(sport)} className={layout.ratingSideCardTitleLink}>
+            {SPORT_FORMULA_LINKS[sport]}
           </Link>
         </section>
       </aside>

@@ -1,4 +1,4 @@
-import { paths } from '@/shared/config';
+import { parseRatingSport, paths, RATING_SPORTS, SPORT_FORMULA_HINTS } from '@/shared/config';
 import { dateRu, parseId } from '@/shared/lib';
 import { useAuth } from '@/shared/session';
 import { AsyncView, DateInput, SelectField } from '@/shared/ui';
@@ -15,13 +15,6 @@ const GENDERS: { value: string | null; label: string }[] = [
   { value: 'F', label: 'Женщины' },
 ];
 
-const SPORTS = [
-  { id: 'run', label: 'Бег' },
-  { id: 'ski', label: 'Лыжи' },
-  { id: 'triathlon', label: 'Триатлон' },
-  { id: 'trail', label: 'Трейл' },
-];
-
 const ARCHIVE_AS_OF_HINT = 'Срез на дату недоступен для архивного периода';
 
 export function RatingView(): React.JSX.Element {
@@ -29,8 +22,7 @@ export function RatingView(): React.JSX.Element {
   const { user } = useAuth();
   const isCaptainOrAdmin = user?.role === 'admin' || user?.role === 'captain';
 
-  const sportParam = params.get('sport')?.toLowerCase() || 'run';
-  const sport = ['run', 'ski', 'triathlon', 'trail'].includes(sportParam) ? sportParam : 'run';
+  const sport = parseRatingSport(params.get('sport')) ?? 'run';
   const period = normalizePeriod(sport, params.get('period'));
   const ageGroup = z.enum(AGE_GROUPS).nullable().catch(null).parse(params.get('age_group'));
   const asOf = isCaptainOrAdmin && !period ? params.get('as_of') : null;
@@ -86,9 +78,10 @@ export function RatingView(): React.JSX.Element {
               <>Последние 365 дней · обновлён {data ? dateRu(data.period_end) : '…'}</>
             )}
           </p>
+          <p className={layout.ratingPageSubtitle}>{SPORT_FORMULA_HINTS[sport]}</p>
         </div>
         <nav className={layout.ratingSports} aria-label="Виды спорта">
-          {SPORTS.map((s) => (
+          {RATING_SPORTS.map((s) => (
             <Link
               key={s.id}
               className={[layout.ratingSport, sport === s.id ? layout.ratingSportActive : ''].join(' ')}
@@ -161,7 +154,7 @@ export function RatingView(): React.JSX.Element {
       </div>
 
       <AsyncView query={query}>
-        {(rows) => <RatingBoard data={rows} athleteId={athleteId} loading={query.isFetching} />}
+        {(rows) => <RatingBoard data={rows} sport={sport} athleteId={athleteId} loading={query.isFetching} />}
       </AsyncView>
     </div>
   );

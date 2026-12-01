@@ -16,8 +16,8 @@ import json
 from fastapi import APIRouter, HTTPException, status
 
 from app.api.auth import CaptainOrAdminDep, CurrentUserDep
-from app.models import ReportCreateRequest, ReportDecisionRequest, ReportOut
 from app.modules.reports.dependencies import ReportsServiceDep
+from app.modules.reports.schemas import ReportCreateRequest, ReportDecisionRequest, ReportOut
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 

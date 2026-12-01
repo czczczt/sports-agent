@@ -11,7 +11,6 @@ from app.modules.runs.repository import complete
 from app.pipeline.collection_repository import save_event
 from app.pipeline.errors import PilotRejected
 from app.pipeline.rating_publication import publish_rating
-from app.services.rating_service import recalculate_rating_sync
 
 logger = logging.getLogger(__name__)
 
@@ -175,7 +174,8 @@ def _publish_choices(connection, decisions, drafts, job_id, user_id):
                 "ski" if protocol.sport == "biathlon" else protocol.sport
                 for protocol in [winner, *group.protocols, *group.replaced_versions]
                 if (protocol is winner or protocol.race_id is not None)
-                and not protocol.event.planned and not protocol.relay and protocol.event.date
+                and not protocol.event.planned and (not protocol.relay or protocol.sport == "triathlon")
+                and protocol.event.date
                 and period_start <= protocol.event.date <= today
             )
         for draft in selected:
@@ -186,7 +186,7 @@ def _publish_choices(connection, decisions, drafts, job_id, user_id):
                       "superseded_race_ids": sorted(prior), "draft_ids": [p.event.draft_id for p in selected]})
 
     version_id = None
-    if "run" in affected_sports:
+    if affected_sports:
         run_id = connection.execute(
             """INSERT INTO pilot_run(source_id,event_code,status,phase)
                VALUES (%s,%s,'succeeded','done') RETURNING id""",
@@ -196,8 +196,6 @@ def _publish_choices(connection, decisions, drafts, job_id, user_id):
             connection, run_id, as_of=today, affected_sports=affected_sports, require_running=False,
         )
         complete(connection, run_id, changed, version_id)
-    elif affected_sports:
-        recalculate_rating_sync(connection, as_of=today, commit=False, affected_sports=affected_sports)
     if audit:
         connection.execute(
             """INSERT INTO audit_log(user_id,action,entity,entity_id,diff,created_at)

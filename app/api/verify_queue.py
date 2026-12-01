@@ -19,14 +19,10 @@ from fastapi import APIRouter, HTTPException, Query, status
 from app.api.auth import CaptainOrAdminDep
 from app.core.postgres import SessionDep
 from app.core.repository import ReadRepository
-from app.models import (
-    VerifyQueueDecision,
-    VerifyQueueDecisionResponse,
-    VerifyQueueItem,
-)
 from app.modules.auth.service import revoke_user_sessions
-from app.services.privacy_service import not_employee_since_set, not_employee_transition_action
-from app.services.rating_service import get_unverified_queue
+from app.modules.privacy.service import not_employee_since_set, not_employee_transition_action
+from app.modules.rating.recalculation import get_unverified_queue
+from app.modules.rating.schemas import VerifyQueueDecision, VerifyQueueDecisionResponse, VerifyQueueItem
 
 router = APIRouter(prefix="/admin/verify-queue", tags=["verify-queue"])
 

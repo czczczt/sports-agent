@@ -1,0 +1,179 @@
+{
+ "individual": {
+  "participantId": "ind-1",
+  "position": 1,
+  "number": 8,
+  "individualResult": "03:57:12",
+  "status": 0,
+  "age": 25,
+  "gender": 0,
+  "genderAgeNominationName": "Элита мужчины",
+  "individualGenderAgePosition": 1,
+  "individualGenderPosition": 1,
+  "fullName": "Тестов Иван",
+  "profileId": null,
+  "stageResults": [
+   {
+    "raceStageId": "8390611b-2922-4999-b2f6-fc6f0939ef22",
+    "disciplineCode": "swimming",
+    "individualResult": "24:10",
+    "position": 5
+   },
+   {
+    "raceStageId": "7303c4d5-5d01-4c70-b23c-d2e9e817b9b3",
+    "individualResult": "03:09",
+    "position": 11
+   },
+   {
+    "raceStageId": "76a6df3c-7b5e-436a-bdf4-c85f7b9bfbd5",
+    "disciplineCode": "cycling",
+    "individualResult": "02:08:07",
+    "position": 1
+   },
+   {
+    "raceStageId": "90755ba9-3fa8-49c2-8040-22ec54644ca1",
+    "individualResult": "01:51",
+    "position": 51
+   },
+   {
+    "raceStageId": "b615f862-aa12-40ea-9bbc-98bebcb36196",
+    "disciplineCode": "running",
+    "individualResult": "01:19:55",
+    "position": 5
+   }
+  ]
+ },
+ "relay": {
+  "teamId": "team-1",
+  "teamName": "Команда 1",
+  "status": 0,
+  "position": 1,
+  "individualResult": "03:52:54",
+  "genderAgeNominationName": "Relay.Male",
+  "genderAgeNominationPosition": 1,
+  "participants": [
+   {
+    "participantId": "m1",
+    "fullName": "Пример Анна",
+    "gender": 0,
+    "age": 39,
+    "number": "876",
+    "groupNumber": "1"
+   },
+   {
+    "participantId": "m2",
+    "fullName": "Образцов Пётр",
+    "gender": 0,
+    "age": 41,
+    "number": "876",
+    "groupNumber": "2"
+   },
+   {
+    "participantId": "m3",
+    "fullName": "Макетов Олег",
+    "gender": 0,
+    "age": 27,
+    "number": "876",
+    "groupNumber": "3"
+   }
+  ],
+  "stagesResults": [
+   {
+    "stageId": "a8f502bc-1aab-47a5-9261-c36dfc3c49e2",
+    "participantId": "m1",
+    "individualResult": "25:02",
+    "position": 2
+   },
+   {
+    "stageId": "3df16b59-b19c-4bd1-bca0-abddd1d2c5fc",
+    "participantId": "m1",
+    "individualResult": "02:53",
+    "position": 12
+   },
+   {
+    "stageId": "2987078c-fbb5-4d85-970f-299a9cc2388c",
+    "participantId": "m2",
+    "individualResult": "02:07:43",
+    "position": 2
+   },
+   {
+    "stageId": "31623672-997e-4a70-967d-2666aa12f77a",
+    "participantId": "m2",
+    "individualResult": "01:23",
+    "position": 14
+   },
+   {
+    "stageId": "43021ab7-a9f3-4b55-9ebc-953ea6dbc980",
+    "participantId": "m3",
+    "individualResult": "01:15:54",
+    "position": 1
+   }
+  ]
+ },
+ "individual_options": {
+  "isFinalProtocol": true,
+  "stagesInfo": [
+   {
+    "id": "8390611b-2922-4999-b2f6-fc6f0939ef22",
+    "disciplineCode": "swimming",
+    "name": "Плавание",
+    "distance": null
+   },
+   {
+    "id": "7303c4d5-5d01-4c70-b23c-d2e9e817b9b3",
+    "name": "T1",
+    "distance": null
+   },
+   {
+    "id": "76a6df3c-7b5e-436a-bdf4-c85f7b9bfbd5",
+    "disciplineCode": "cycling",
+    "name": "Велогонка",
+    "distance": null
+   },
+   {
+    "id": "90755ba9-3fa8-49c2-8040-22ec54644ca1",
+    "name": "T2",
+    "distance": null
+   },
+   {
+    "id": "b615f862-aa12-40ea-9bbc-98bebcb36196",
+    "disciplineCode": "running",
+    "name": "Бег",
+    "distance": null
+   }
+  ]
+ },
+ "relay_options": {
+  "isFinalProtocol": true,
+  "stagesInfo": [
+   {
+    "id": "a8f502bc-1aab-47a5-9261-c36dfc3c49e2",
+    "disciplineCode": "swimming",
+    "name": "Плавание",
+    "distance": null
+   },
+   {
+    "id": "3df16b59-b19c-4bd1-bca0-abddd1d2c5fc",
+    "name": "T1",
+    "distance": null
+   },
+   {
+    "id": "2987078c-fbb5-4d85-970f-299a9cc2388c",
+    "disciplineCode": "cycling",
+    "name": "Велогонка",
+    "distance": null
+   },
+   {
+    "id": "31623672-997e-4a70-967d-2666aa12f77a",
+    "name": "T2",
+    "distance": null
+   },
+   {
+    "id": "43021ab7-a9f3-4b55-9ebc-953ea6dbc980",
+    "disciplineCode": "running",
+    "name": "Бег",
+    "distance": null
+   }
+  ]
+ }
+}

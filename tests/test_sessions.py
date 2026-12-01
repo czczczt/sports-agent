@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 import psycopg
 import pytest
 
-from app.services.privacy_service import purge_stale_auth_sessions
+from app.modules.privacy.service import purge_stale_auth_sessions
 
 
 def active_sessions(url, username):

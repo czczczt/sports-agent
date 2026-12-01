@@ -7,7 +7,7 @@ import psycopg
 from requests import HTTPError
 
 from app.config import DATABASE_URL, normalize_postgres_url
-from app.modules.rating.calculator import RATING_PERIOD_DAYS
+from app.modules.rating.calculator import RATING_PERIOD_DAYS, RATING_SPORTS
 from app.modules.runs.repository import RunRepository, complete
 from app.modules.runs.service import connection
 from app.pipeline.errors import PilotRejected
@@ -25,18 +25,21 @@ def _save_and_publish(run_id: int, source_id: int, event: dict) -> tuple[int, in
         period_start = as_of - timedelta(days=RATING_PERIOD_DAYS)
         competition = event['competition']
         event_date = date.fromisoformat(competition['date_begin'][:10])
-        includes_running = any(
-            item['race']['sport'] == 'run' and item['race']['race_type'] == 'individual'
+        affected_sports = {
+            'ski' if item['race']['sport'] == 'biathlon' else item['race']['sport']
+            for item in event['races']
+            if (item['race']['race_type'] == 'individual'
+                or (item['race']['race_type'] == 'relay' and item['race']['sport'] == 'triathlon'))
             and any(
-                row['status'] == 'FIN' and row.get('gender') in {'M', 'F'}
+                row['status'] == 'FIN'
+                and (row.get('gender') in {'M', 'F'} or item['race']['race_type'] == 'relay')
                 and (item['race']['place_by'] != 'official'
                      or row.get('chip_time_s') is not None or row.get('gun_time_s') is not None)
                 for row in item['rows']
             )
-            for item in event['races']
-        )
+        } & set(RATING_SPORTS)
         in_period = period_start <= event_date <= as_of
-        if includes_running and not in_period:
+        if affected_sports and not in_period:
             # A date correction can remove an already counted start from the current rating.
             in_period = conn.execute(
                 """SELECT 1 FROM competition WHERE source_id=%s AND external_id=%s
@@ -44,7 +47,10 @@ def _save_and_publish(run_id: int, source_id: int, event: dict) -> tuple[int, in
                 (source_id, str(competition['external_id']), period_start, as_of),
             ).fetchone() is not None
         count = save_event(conn, source_id, event)
-        version_id = publish_rating(conn, run_id, as_of=as_of) if includes_running and in_period else None
+        version_id = (
+            publish_rating(conn, run_id, as_of=as_of, affected_sports=affected_sports)
+            if affected_sports and in_period else None
+        )
         complete(conn, run_id, count, version_id)
         return count, version_id
 

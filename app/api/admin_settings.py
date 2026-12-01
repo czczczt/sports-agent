@@ -13,10 +13,10 @@ from typing import Any
 from fastapi import APIRouter
 
 from app.api.auth import AdminDep
+from app.api.schemas_admin import AdminSettingItem, AdminSettingUpdate
 from app.core.postgres import SessionDep
 from app.core.repository import ReadRepository
 from app.core.setting_specs import SETTING_SPECS
-from app.models import AdminSettingItem, AdminSettingUpdate
 
 router = APIRouter(prefix="/admin/settings", tags=["admin-settings"])
 

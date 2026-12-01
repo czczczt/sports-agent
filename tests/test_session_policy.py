@@ -13,7 +13,7 @@ from app.modules.auth.session_policy import (
     new_session_token,
     truncate_user_agent,
 )
-from app.services.privacy_service import purge_stale_auth_sessions
+from app.modules.privacy.service import purge_stale_auth_sessions
 
 NOW = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
 

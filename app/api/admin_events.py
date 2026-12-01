@@ -12,7 +12,7 @@ from fastapi import APIRouter, HTTPException, Query
 from app.api.auth import CaptainOrAdminDep, check_captain_sport_scope
 from app.core.postgres import SessionDep
 from app.core.repository import ReadRepository
-from app.models import (
+from app.modules.events.schemas import (
     EventDuplicateCandidate,
     EventItem,
     EventMergeRequest,

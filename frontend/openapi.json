@@ -6032,7 +6032,12 @@
           "special": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "regular",
+                  "worlds",
+                  "kona"
+                ]
               },
               {
                 "type": "null"
@@ -6177,7 +6182,12 @@
           "special": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "regular",
+                  "worlds",
+                  "kona"
+                ]
               },
               {
                 "type": "null"
@@ -7604,14 +7614,48 @@
           "rating_breakdown": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/RatingBreakdown"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sport": {
+            "anyOf": [
+              {
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Rating Breakdown"
+            "title": "Sport"
+          },
+          "splits": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SplitItem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Splits"
+          },
+          "team_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Name"
           }
         },
         "type": "object",
@@ -7653,6 +7697,13 @@
           },
           "rating": {
             "$ref": "#/components/schemas/RatingPlaceholder"
+          },
+          "sport_ratings": {
+            "items": {
+              "$ref": "#/components/schemas/SportRatingTotal"
+            },
+            "type": "array",
+            "title": "Sport Ratings"
           },
           "has_cached_assessment": {
             "type": "boolean",
@@ -10006,6 +10057,22 @@
               }
             ],
             "title": "Distance M"
+          },
+          "special": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "regular",
+                  "worlds",
+                  "kona"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Special"
           }
         },
         "type": "object",
@@ -10390,6 +10457,34 @@
               }
             ],
             "title": "Points"
+          },
+          "splits": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SplitItem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Splits"
+          },
+          "members": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RelayMemberItem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Members"
           }
         },
         "type": "object",
@@ -10424,6 +10519,333 @@
           "protocol_key"
         ],
         "title": "RaceResolution"
+      },
+      "RatingBreakdown": {
+        "properties": {
+          "sport": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sport"
+          },
+          "formula": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formula"
+          },
+          "formula_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formula Version"
+          },
+          "points": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Points"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "gender": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group"
+          },
+          "group_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Size"
+          },
+          "time_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Kind"
+          },
+          "time_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time S"
+          },
+          "class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Class"
+          },
+          "norm_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Norm Value"
+          },
+          "norm_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Norm Unit"
+          },
+          "norm_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Norm Year"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          },
+          "finishers_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finishers Count"
+          },
+          "r_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "R Max"
+          },
+          "k": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "K"
+          },
+          "b_med": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "B Med"
+          },
+          "bgr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bgr"
+          },
+          "kdist": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kdist"
+          },
+          "leader_time_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leader Time S"
+          },
+          "median_time_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Time S"
+          },
+          "distance_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Km"
+          },
+          "elevation_gain_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elevation Gain M"
+          },
+          "relay": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relay"
+          },
+          "team_points": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Points"
+          },
+          "legs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Legs"
+          },
+          "team_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Type"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "title": "RatingBreakdown",
+        "description": "Разбивка баллов за результат; набор полей зависит от вида спорта."
       },
       "RatingFormulaResponse": {
         "properties": {
@@ -10944,6 +11366,71 @@
           "user_id"
         ],
         "title": "RegistrationResponse"
+      },
+      "RelayMemberItem": {
+        "properties": {
+          "full_name_raw": {
+            "type": "string",
+            "title": "Full Name Raw"
+          },
+          "legs": {
+            "type": "integer",
+            "title": "Legs"
+          },
+          "gender": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender"
+          },
+          "birth_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth Year"
+          },
+          "athlete_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Athlete Id"
+          },
+          "splits": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SplitItem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Splits"
+          }
+        },
+        "type": "object",
+        "required": [
+          "full_name_raw",
+          "legs"
+        ],
+        "title": "RelayMemberItem"
       },
       "RepairAttempt": {
         "properties": {
@@ -11901,6 +12388,113 @@
           "enabled"
         ],
         "title": "SourceSummary"
+      },
+      "SplitItem": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "swim",
+              "t1",
+              "bike",
+              "t2",
+              "run"
+            ],
+            "title": "Code"
+          },
+          "time_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time S"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "SplitItem"
+      },
+      "SportRatingTotal": {
+        "properties": {
+          "sport": {
+            "type": "string",
+            "title": "Sport"
+          },
+          "points": {
+            "type": "number",
+            "title": "Points"
+          },
+          "rank": {
+            "type": "integer",
+            "title": "Rank"
+          },
+          "starts_count": {
+            "type": "integer",
+            "title": "Starts Count"
+          },
+          "best_points": {
+            "type": "number",
+            "title": "Best Points"
+          },
+          "period_start": {
+            "type": "string",
+            "title": "Period Start"
+          },
+          "period_end": {
+            "type": "string",
+            "title": "Period End"
+          },
+          "rl_points": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rl Points"
+          },
+          "rl_divisor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rl Divisor"
+          },
+          "rl_contribution": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rl Contribution"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sport",
+          "points",
+          "rank",
+          "starts_count",
+          "best_points",
+          "period_start",
+          "period_end"
+        ],
+        "title": "SportRatingTotal"
       },
       "StartRepair": {
         "properties": {

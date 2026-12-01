@@ -29,17 +29,28 @@ it('капитан своего вида спорта правит параме�
       return HttpResponse.json(raceDetail);
     }),
   );
-  renderAs('captain', <AdminRaceTools raceId={5} sport="trail" />, { sports: ['trail'] });
+  renderAs('captain', <AdminRaceTools raceId={5} sport="triathlon" />, { sports: ['triathlon'] });
   await openTools();
   expect(screen.queryByRole('button', { name: 'Удалить протокол' })).toBeNull();
 
   const params = screen.getByRole('form', { name: 'Параметры дистанции' });
   await userEvent.type(within(params).getByLabelText('Набор высоты, м'), '350');
-  await choose(within(params).getByRole('combobox', { name: 'Особый старт' }), 'Чемпионат мира');
+  await choose(within(params).getByRole('combobox', { name: 'Статус старта' }), 'Чемпионат мира');
   await userEvent.click(within(params).getByRole('button', { name: 'Сохранить параметры' }));
   await waitFor(() => expect(patch).not.toBeNull());
   expect(patch).toEqual({ elevation_gain_m: 350, special: 'worlds' });
   expect(await screen.findByText(/Сохранено:/)).toBeTruthy();
+});
+
+it('текущий статус старта виден в форме', async () => {
+  renderAs('admin', <AdminRaceTools raceId={5} sport="triathlon" special="kona" />);
+  await openTools();
+  expect(screen.getByText('Сейчас: Kona')).toBeTruthy();
+});
+
+it('статус старта виден только у триатлона', async () => {
+  const form = await paramsForm('trail');
+  expect(within(form).queryByRole('combobox', { name: 'Статус старта' })).toBeNull();
 });
 
 it('капитан не видит инструменты чужого вида спорта', async () => {

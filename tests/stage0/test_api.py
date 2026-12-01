@@ -128,7 +128,7 @@ def test_competition_with_unknown_athlete_status(client, migrated_url, auth_head
 
 
 def test_assessment_uses_cache_without_real_llm(client, monkeypatch):
-    agent = importlib.import_module("app.services.agent_service")
+    agent = importlib.import_module("app.modules.analytics.assessment")
     monkeypatch.setattr(agent, "GIGACHAT_CREDENTIALS", "test-credentials")
     calls = []
 

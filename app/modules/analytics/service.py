@@ -1,8 +1,7 @@
 import math
 from typing import Any
 
-from app.modules.athletes.web_repository import AthletesWebRepository
-from app.services.athlete_service import (
+from app.modules.athletes.service import (
     DISTANCE_TITLES,
     format_pace,
     format_time,
@@ -10,6 +9,7 @@ from app.services.athlete_service import (
     get_athlete_results,
     get_pace_seconds,
 )
+from app.modules.athletes.web_repository import AthletesWebRepository
 
 
 async def compute_athlete_metrics(
@@ -27,7 +27,7 @@ async def compute_athlete_metrics(
     if not athlete:
         return {}
 
-    all_results = await get_athlete_results(conn, athlete_id)
+    all_results = [r for r in await get_athlete_results(conn, athlete_id) if not r.team_name]
     results = [r for r in all_results if r.status == "FIN"]
     if not results:
         return {

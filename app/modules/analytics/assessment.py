@@ -12,9 +12,9 @@ from app.config import (
     GIGACHAT_SCOPE,
     GIGACHAT_VERIFY_SSL,
 )
-from app.models import AssessmentResponse
+from app.modules.analytics.schemas import AssessmentResponse
+from app.modules.analytics.service import compute_athlete_metrics
 from app.modules.athletes.web_repository import AthletesWebRepository
-from app.services.analytics_service import compute_athlete_metrics
 
 logger = logging.getLogger(__name__)
 

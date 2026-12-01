@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.services.rating_service import recalculate_rating_sync
+from app.modules.rating.recalculation import recalculate_rating_sync
 
 
 class FakeCursor:

@@ -13,7 +13,9 @@ export function RacePage(): React.JSX.Element {
     <RaceView
       raceId={raceId}
       header={(data) => <RaceToolsHint sport={data.event?.sport} />}
-      footer={(data) => <AdminRaceTools raceId={raceId} sport={data.event?.sport} />}
+      footer={(data) => (
+        <AdminRaceTools raceId={raceId} sport={data.event?.sport} special={data.race.special} />
+      )}
     />
   );
 }

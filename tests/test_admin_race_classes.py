@@ -7,7 +7,7 @@ from app.api import admin_races
 from app.api.auth import get_current_user, require_captain_or_admin
 from app.core.postgres import get_session
 from app.main import app
-from app.models import UserOut
+from app.modules.auth.schemas import UserOut
 from app.modules.rating.calculators.triathlon import TRIATHLON_RMAX
 from app.modules.rating.distance_classes import (
     CLASSES_BY_SPORT,
@@ -115,3 +115,25 @@ def test_patch_class_wrong_for_sport_422(http):
 def test_patch_sport_change_validates_against_new_sport(http):
     assert http.patch("/api/admin/races/1", json={"sport": "triathlon", "scoring_class": "sprint"}).status_code == 200
     assert http.patch("/api/admin/races/1", json={"sport": "triathlon", "scoring_class": "5000m"}).status_code == 422
+
+
+@pytest.mark.parametrize("value", ["regular", "worlds", "kona"])
+def test_patch_special_accepts_known_statuses(http, value):
+    resp = http.patch("/api/admin/races/1", json={"special": value})
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["special"] == value
+    assert http.state["updates"][0]["special"] == value
+
+
+@pytest.mark.parametrize("value", ["WORLDS", "world", "", "championship", 1])
+def test_patch_special_unknown_422(http, value):
+    assert http.patch("/api/admin/races/1", json={"special": value}).status_code == 422
+    assert http.state["updates"] == []
+
+
+def test_openapi_exposes_special_enum():
+    schemas = app.openapi()["components"]["schemas"]
+    for model in ("AdminRaceUpdate", "AdminRaceDetail"):
+        prop = schemas[model]["properties"]["special"]
+        enums = [v["enum"] for v in prop["anyOf"] if "enum" in v]
+        assert {c for e in enums for c in e} == {"regular", "worlds", "kona"}, model

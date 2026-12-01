@@ -20,7 +20,7 @@ TRIATHLON_RMAX: dict[str, float] = {
     "indoor": 625.0,
 }
 
-# K coefficients are fixed by formula version; modifying them requires a new formula_version.
+# почему: значения K зафиксированы версией формулы, изменение требует нового formula_version
 TRIATHLON_K_MAP: dict[str, float] = {
     "regular": 1.0,
     "worlds": 1.10,
@@ -40,13 +40,12 @@ def calculate_triathlon_score(
     leader_time_s: float | None = None,
     median_time_s: float | None = None,
     special: str | None = "regular",
+    group: str | None = None,
+    group_size: int | None = None,
+    relay: bool = False,
     formula_version: str = FORMULA_VERSION,
 ) -> ScoreBreakdown:
-    """Pure calculator: result parameters -> ScoreBreakdown.
-
-    Formula: (Rmax × (1 − (Ta − Tl) / Tl) + Bmed) × K.
-    Bmed = 2 × max(0, (Tmed − Ta) / 60).
-    """
+    """Чистый калькулятор: (Rmax × (1 − (Ta − Tl) / Tl) + Bmed) × K, Bmed = 2 × max(0, (Tmed − Ta) / 60)."""
     breakdown: dict[str, Any] = {
         "sport": "triathlon",
         "class": distance_class,
@@ -69,7 +68,7 @@ def calculate_triathlon_score(
         return excluded("duplicate")
     if status != "FIN":
         return excluded("not_finisher")
-    if gender not in ("M", "F"):
+    if not relay and gender not in ("M", "F"):
         return excluded("unknown_gender")
     if not event_date:
         return excluded("missing_date")
@@ -109,6 +108,11 @@ def calculate_triathlon_score(
     breakdown["median_time_s"] = t_med
     breakdown["r_max"] = r_max
     breakdown["k"] = k
+    breakdown["bgr"] = 1.0
+    breakdown["kdist"] = 1.0
+    breakdown["group"] = group
+    breakdown["group_size"] = group_size
+    breakdown["relay"] = relay
     breakdown["b_med"] = b_med
     breakdown["points"] = pts
     breakdown["formula"] = (

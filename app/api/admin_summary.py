@@ -14,9 +14,9 @@ import json
 from fastapi import APIRouter
 
 from app.api.auth import AdminDep
+from app.api.schemas_admin import AdminSummaryResponse, CaptainNotEmployeeItem
 from app.core.postgres import SessionDep
 from app.core.repository import ReadRepository
-from app.models import AdminSummaryResponse, CaptainNotEmployeeItem
 
 router = APIRouter(prefix="/admin/summary", tags=["admin-summary"])
 

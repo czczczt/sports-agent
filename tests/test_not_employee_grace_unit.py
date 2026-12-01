@@ -4,8 +4,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.services import privacy_service
-from app.services.privacy_service import (
+from app.modules.privacy import service as privacy_service
+from app.modules.privacy.service import (
     anonymize_overdue_not_employees,
     not_employee_since_set,
     not_employee_transition_action,

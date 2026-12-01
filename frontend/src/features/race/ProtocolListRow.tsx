@@ -1,8 +1,9 @@
 import type { RaceProtocolItem } from '@/shared/api';
 import { fixed1, genderLabel } from '@/shared/lib';
-import { StatusChip } from '@/shared/ui';
+import { Disclosure, SplitsList, StatusChip } from '@/shared/ui';
 import { ageText } from './ageText';
 import { AthleteName } from './AthleteName';
+import { RelayTeam } from './RelayTeam';
 import styles from './ProtocolListRow.module.css';
 
 interface ProtocolListRowProps {
@@ -20,11 +21,20 @@ export function ProtocolListRow({ r, isMe }: ProtocolListRowProps): React.JSX.El
           <AthleteName r={r} className="list-row__title" />
         </div>
         <div className="list-row__meta num">
-          {r.pace_formatted}
-          {r.gender && ` · ${genderLabel(r.gender)}`}
-          {age && ` ${age}`}
-          {r.club_raw && ` · ${r.club_raw}`}
+          {[
+            r.pace_formatted !== '-' ? r.pace_formatted : null,
+            r.gender ? `${genderLabel(r.gender)}${age ? ` ${age}` : ''}` : age,
+            r.club_raw,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </div>
+        {!!r.splits?.length && (
+          <Disclosure summary="Сплиты">
+            <SplitsList splits={r.splits} />
+          </Disclosure>
+        )}
+        <RelayTeam r={r} />
       </div>
       <div className="list-row__end">
         <div className="num strong">{r.time_formatted}</div>

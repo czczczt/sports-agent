@@ -4,8 +4,9 @@ from typing import Any
 from sqlalchemy import text
 
 from app.core.repository import ReadRepository
-from app.modules.rating.calculator import RATING_PERIOD_DAYS
+from app.modules.rating.calculator import RATING_PERIOD_DAYS, SPORT_SQL
 from app.modules.rating.periods import birth_year_bounds, matches_age_group, ski_season_label
+from app.modules.relays.repository import member_scores_union_sql
 
 logger = logging.getLogger(__name__)
 
@@ -44,14 +45,17 @@ class RatingRepository(ReadRepository):
     async def fetchval(self, query, *args):
         return (await self._query(query, args)).scalar()
 
-    async def _published_version(self):
-        if not hasattr(self, "_version"):
-            self._version = await self.fetchrow(
+    async def _published_version(self, sport: str = "run"):
+        if not hasattr(self, "_versions"):
+            self._versions = {}
+        if sport not in self._versions:
+            self._versions[sport] = await self.fetchrow(
                 """SELECT v.id AS version_id, v.period_start, v.period_end, v.published_at
                    FROM rating_publication p JOIN rating_version v ON v.id = p.version_id
-                   WHERE p.singleton"""
+                   WHERE p.sport = ?""",
+                sport,
             )
-        return self._version
+        return self._versions[sport]
 
     async def _published_rows(
         self, version, gender=None, search=None, athlete_id=None, limit=100, age_group=None
@@ -118,14 +122,9 @@ class RatingRepository(ReadRepository):
             start_str = start_date.isoformat()
             end_str = end_date.isoformat()
 
-            sport_clause = (
-                "(ra.sport = 'run' OR ra.sport IS NULL)"
-                if sport == "run"
-                else ("ra.sport IN ('ski', 'biathlon')" if sport == "ski" else "ra.sport = ?")
-            )
-            query_args: list[Any] = [start_date, end_date]
-            if sport not in ("run", "ski"):
-                query_args.append(sport)
+            sport_values = ("ski", "biathlon") if sport == "ski" else (sport,)
+            sport_clause = f"{SPORT_SQL} IN ({', '.join('?' * len(sport_values))})"
+            query_args: list[Any] = [start_date, end_date, *sport_values]
 
             cut_rows = await self.fetch(
                 f"""
@@ -133,8 +132,9 @@ class RatingRepository(ReadRepository):
                        SUM(s.points) AS points, MAX(s.points) AS best_points,
                        COUNT(*) AS starts_count
                 FROM athlete a
-                JOIN result_athlete link ON link.athlete_id = a.id
-                JOIN rating_score s ON s.result_id = link.result_id
+                JOIN (
+                    {member_scores_union_sql()}
+                ) s ON s.athlete_id = a.id
                 JOIN result r ON r.id = s.result_id
                 JOIN race ra ON ra.id = r.race_id
                 JOIN competition c ON c.id = ra.competition_id
@@ -227,14 +227,12 @@ class RatingRepository(ReadRepository):
             }
 
         # 2. Обычный режим (rolling 365 дней)
-        # Проверяем published_version (только для бега)
-        if sport == "run":
-            version = await self._published_version()
-            if version:
-                rows, total = await self._published_rows(
-                    version, gender, search, limit=limit, age_group=age_group
-                )
-                return {**dict(version), "sport": sport, "rows": rows, "total": total}
+        version = await self._published_version(sport)
+        if version:
+            rows, total = await self._published_rows(
+                version, gender, search, limit=limit, age_group=age_group
+            )
+            return {**dict(version), "sport": sport, "rows": rows, "total": total}
 
         period = await self.fetchrow(
             """
@@ -392,281 +390,3 @@ class RatingRepository(ReadRepository):
             "period_start": period["period_start"] if period else None,
             "period_end": period["period_end"] if period else None,
         }
-
-    async def recalculate_rating(
-        self,
-        *,
-        as_of: Any = None,
-        formula_version: str = FORMULA_VERSION,
-    ) -> dict[str, Any]:
-        """Пересчитывает баллы результатов и агрегированный 365-дневный рейтинг бега в PostgreSQL."""
-        import json
-        import statistics
-        from datetime import date, timedelta
-
-        from app.modules.rating.calculator import (
-            RATING_PERIOD_DAYS,
-            _calculate_score,
-        )
-
-        end_date = as_of or date.today()
-        start_date = end_date - timedelta(days=RATING_PERIOD_DAYS)
-        start_str = start_date.isoformat()
-        end_str = end_date.isoformat()
-
-        await self.session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended('collection:publication', 0))"))
-        await self.session.execute(text("""
-            DELETE FROM rating_score s USING result r, race ra, competition c
-            WHERE s.result_id=r.id AND r.race_id=ra.id AND ra.competition_id=c.id
-              AND s.formula_version = :formula_version
-              AND (r.collection_review OR COALESCE(ra.sport_type, c.sport_type, 'run') <> 'run'
-                   OR ra.race_type = 'relay')
-        """), {"formula_version": formula_version})
-
-        norm_rows = await self.fetch("SELECT distance_class, gender, value, unit, year FROM rating_norm")
-        norms = {
-            (row["distance_class"], row["gender"]): row
-            for row in norm_rows
-        }
-
-        result_rows = await self.fetch(
-            """
-            SELECT r.id, r.race_id, r.status, r.duplicate_of, r.gender, r.chip_time_s,
-                   r.gun_time_s, r.distance_km, r.position, r.position_gender,
-                   ra.distance_type, ra.discipline, ra.sport, ra.scoring_class,
-                   ra.elevation_gain_m, ra.is_rl_series, ra.special,
-                   c.date_begin, a.id AS athlete_id
-            FROM result r
-            JOIN race ra ON ra.id = r.race_id
-            JOIN competition c ON c.id = ra.competition_id
-            LEFT JOIN result_athlete link ON link.result_id = r.id
-            LEFT JOIN athlete a ON a.id = link.athlete_id
-            WHERE COALESCE(ra.sport_type, c.sport_type, 'run') = 'run'
-              AND NOT r.collection_review AND ra.race_type IS DISTINCT FROM 'relay'
-              AND ra.superseded_by_race_id IS NULL
-            """
-        )
-
-        # Precompute race statistics per (race_id, gender) for multi-sport calculations
-        race_stats: dict[tuple[Any, Any], dict[str, Any]] = {}
-        for row in result_rows:
-            rid_key = (row.get("race_id"), row.get("gender"))
-            if rid_key not in race_stats:
-                race_stats[rid_key] = {"times": [], "count": 0}
-            if row.get("status") == "FIN":
-                race_stats[rid_key]["count"] += 1
-                t_val = row.get("chip_time_s") if row.get("chip_time_s") is not None else row.get("gun_time_s")
-                if isinstance(t_val, (int, float)) and t_val > 0:
-                    race_stats[rid_key]["times"].append(float(t_val))
-
-        for stats in race_stats.values():
-            times = stats["times"]
-            stats["leader_time_s"] = min(times) if times else None
-            stats["median_time_s"] = statistics.median(times) if times else None
-            stats["finishers_count"] = stats["count"]
-
-        scored_count = 0
-        for row in result_rows:
-            rid_key = (row.get("race_id"), row.get("gender"))
-            stats = race_stats.get(rid_key, {})
-            sport = row.get("sport") or "run"
-            dist_class = (
-                row.get("scoring_class")
-                or row.get("distance_type")
-                or (f"{int(row['distance_km'])}km" if row.get("distance_km") else None)
-            )
-            norm = norms.get((dist_class, row.get("gender")))
-
-            place = row.get("position_gender") or row.get("position")
-            finishers_count = stats.get("finishers_count")
-            leader_time_s = stats.get("leader_time_s")
-            median_time_s = stats.get("median_time_s")
-
-            points, reason, breakdown = _calculate_score(
-                status=row.get("status"),
-                duplicate_of=row.get("duplicate_of"),
-                gender=row.get("gender"),
-                distance_class=dist_class,
-                event_date=str(row["date_begin"]) if row.get("date_begin") else None,
-                chip_time_s=row.get("chip_time_s"),
-                gun_time_s=row.get("gun_time_s"),
-                distance_km=row.get("distance_km"),
-                norm_value=norm["value"] if norm else None,
-                norm_unit=norm["unit"] if norm else None,
-                norm_year=norm["year"] if norm else None,
-                sport=sport,
-                finishers_count=finishers_count,
-                place=place,
-                leader_time_s=leader_time_s,
-                median_time_s=median_time_s,
-                elevation_gain_m=row.get("elevation_gain_m"),
-                special=row.get("special") or "regular",
-                is_rl_series=bool(row.get("is_rl_series", False)),
-                discipline=row.get("discipline"),
-                formula_version=formula_version if sport == "run" else None,
-            )
-            f_ver = breakdown.get("formula_version") or formula_version
-            breakdown_json = json.dumps(breakdown, ensure_ascii=False, allow_nan=False)
-            await self.session.execute(
-                text(
-                    """
-                    INSERT INTO rating_score (result_id, formula_version, points, reason, breakdown_json)
-                    VALUES (:res_id, :ver, :pts, :rsn, :bd)
-                    ON CONFLICT (result_id, formula_version) DO UPDATE SET
-                        points = EXCLUDED.points,
-                        reason = EXCLUDED.reason,
-                        breakdown_json = EXCLUDED.breakdown_json
-                    """
-                ),
-                {
-                    "res_id": row["id"],
-                    "ver": f_ver,
-                    "pts": points,
-                    "rsn": reason,
-                    "bd": breakdown_json,
-                },
-            )
-            if points is not None:
-                scored_count += 1
-
-        # Multi-sport aggregation for rating_entry and rating_snapshot (SPEC v1.3 §5, §9)
-        sport_definitions = [
-            ("run", "run-v1", "(ra.sport = 'run' OR ra.sport IS NULL)"),
-            ("ski", "ski-v1", "ra.sport IN ('ski', 'biathlon')"),
-            ("triathlon", "triathlon-v1", "ra.sport = 'triathlon'"),
-            ("trail", "trail-v1", "ra.sport = 'trail'"),
-        ]
-
-        rl_map = await self._rl_points_map(end_date)
-
-        run_aggregates: list[dict[str, Any]] = []
-
-        for sp, f_ver, sp_where in sport_definitions:
-            aggs = await self.fetch(
-                f"""
-                SELECT a.id AS athlete_id, SUM(s.points) AS points,
-                       MAX(s.points) AS best_points, COUNT(*) AS starts_count
-                FROM athlete a
-                JOIN result_athlete link ON link.athlete_id = a.id
-                JOIN rating_score s ON s.result_id = link.result_id
-                JOIN result r ON r.id = s.result_id
-                JOIN race ra ON ra.id = r.race_id
-                JOIN competition c ON c.id = ra.competition_id
-                WHERE s.points IS NOT NULL
-                  AND ra.superseded_by_race_id IS NULL
-                  AND c.date_begin BETWEEN ? AND ?
-                  AND {sp_where}
-                GROUP BY a.id
-                ORDER BY points DESC, best_points DESC, starts_count DESC, a.id ASC
-                """,
-                start_date,
-                end_date,
-            )
-
-            processed_aggs = []
-            for agg in aggs:
-                aid = agg["athlete_id"]
-                pts = float(agg["points"])
-                best_pts = float(agg["best_points"])
-                starts = int(agg["starts_count"])
-                if sp == "ski" and aid in rl_map:
-                    pts += rl_map[aid] / 7.0
-                processed_aggs.append({
-                    "athlete_id": aid,
-                    "points": pts,
-                    "best_points": best_pts,
-                    "starts_count": starts,
-                })
-
-            processed_aggs.sort(
-                key=lambda x: (x["points"], x["best_points"], x["starts_count"], -x["athlete_id"]),
-                reverse=True,
-            )
-
-            if sp == "run":
-                run_aggregates = processed_aggs
-
-            # Clean and insert rating_entry and rating_snapshot
-            await self.session.execute(
-                text(
-                    """
-                    DELETE FROM rating_entry
-                    WHERE sport = :sp AND period_type = 'rolling'
-                      AND period_start = :p_start AND period_end = :p_end
-                    """
-                ),
-                {"sp": sp, "p_start": start_str, "p_end": end_str},
-            )
-            for rank, item in enumerate(processed_aggs, 1):
-                await self.session.execute(
-                    text(
-                        """
-                        INSERT INTO rating_entry (
-                            sport, period_type, period_start, period_end,
-                            athlete_id, formula_version, points, best_points, starts_count, rank
-                        ) VALUES (
-                            :sport, 'rolling', :period_start, :period_end,
-                            :athlete_id, :formula_version, :points, :best_points, :starts_count, :rank
-                        )
-                        ON CONFLICT (sport, period_type, period_start, period_end, athlete_id) DO UPDATE SET
-                            points = EXCLUDED.points,
-                            best_points = EXCLUDED.best_points,
-                            starts_count = EXCLUDED.starts_count,
-                            rank = EXCLUDED.rank
-                        """
-                    ),
-                    {
-                        "sport": sp,
-                        "period_start": start_str,
-                        "period_end": end_str,
-                        "athlete_id": item["athlete_id"],
-                        "formula_version": f_ver,
-                        "points": item["points"],
-                        "best_points": item["best_points"],
-                        "starts_count": item["starts_count"],
-                        "rank": rank,
-                    },
-                )
-
-            # Snapshot for ▲▼ dynamics
-            await self.session.execute(
-                text(
-                    """
-                    DELETE FROM rating_snapshot
-                    WHERE sport = :sp AND taken_on = :t_on
-                    """
-                ),
-                {"sp": sp, "t_on": end_date},
-            )
-            for rank, item in enumerate(processed_aggs, 1):
-                await self.session.execute(
-                    text(
-                        """
-                        INSERT INTO rating_snapshot (
-                            sport, taken_on, athlete_id, rank, points
-                        ) VALUES (
-                            :sport, :taken_on, :athlete_id, :rank, :points
-                        )
-                        ON CONFLICT (sport, taken_on, athlete_id) DO UPDATE SET
-                            rank = EXCLUDED.rank,
-                            points = EXCLUDED.points
-                        """
-                    ),
-                    {
-                        "sport": sp,
-                        "taken_on": end_date,
-                        "athlete_id": item["athlete_id"],
-                        "rank": rank,
-                        "points": item["points"],
-                    },
-                )
-
-        await self.session.commit()
-        return {
-            "formula_version": formula_version,
-            "period_start": start_str,
-            "period_end": end_str,
-            "results_scored": scored_count,
-            "athletes_rated": len(run_aggregates),
-        }
-

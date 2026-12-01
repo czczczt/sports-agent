@@ -1,6 +1,8 @@
 from sqlalchemy import text
 
 from app.core.repository import ReadRepository
+from app.modules.rating.calculator import SPORT_FORMULA_VERSIONS, formula_version_sql
+from app.modules.relays.repository import athlete_relay_results
 
 
 class AthletesWebRepository(ReadRepository):
@@ -89,7 +91,7 @@ class AthletesWebRepository(ReadRepository):
 
     async def results(self, athlete_id):
         return await self.rows(
-            """
+            f"""
             WITH race_stats AS (
                 SELECT race_id, max(place_abs) AS max_fin_place,
                        count(*) AS race_participants_count
@@ -104,6 +106,7 @@ class AthletesWebRepository(ReadRepository):
                 e.id AS event_id,
                 e.title AS event_title,
                 e.date_begin AS event_date,
+                e.sport AS sport,
                 s.name AS source_name,
                 ra.id AS race_id,
                 ra.name_raw AS distance_name,
@@ -119,6 +122,7 @@ class AthletesWebRepository(ReadRepository):
                 rs.breakdown_json AS rating_breakdown_json,
                 r.status,
                 r.bib,
+                r.splits,
                 stats.max_fin_place,
                 stats.race_participants_count
             FROM web_result r
@@ -127,7 +131,7 @@ class AthletesWebRepository(ReadRepository):
             JOIN source s ON s.id = e.source_id
             LEFT JOIN race_stats stats ON stats.race_id = r.race_id
             LEFT JOIN web_rating_score rs
-              ON rs.result_id = r.id AND rs.formula_version = 'run-v1'
+              ON rs.result_id = r.id AND rs.formula_version = {formula_version_sql("e.sport")}
             WHERE r.athlete_id = :athlete_id
               AND r.status = 'FIN'
               AND r.duplicate_of IS NULL
@@ -136,16 +140,78 @@ class AthletesWebRepository(ReadRepository):
             {"athlete_id": athlete_id},
         )
 
+    async def relay_results(self, athlete_id):
+        return await athlete_relay_results(self, athlete_id)
+
     async def published_rating(self, athlete_id):
         return await self.row(
             """
             SELECT points, rank, starts_count, period_start, period_end
             FROM web_athlete_rating
-            WHERE athlete_id = :athlete_id AND formula_version = 'run-v1'
+            WHERE athlete_id = :athlete_id AND formula_version = :formula_version
             ORDER BY period_end DESC
             LIMIT 1
         """,
+            {"athlete_id": athlete_id, "formula_version": SPORT_FORMULA_VERSIONS["run"]},
+        )
+
+    async def sport_ratings(self, athlete_id):
+        return await self.rows(
+            """
+            WITH latest AS (
+                SELECT DISTINCT ON (sport) sport, period_start, period_end
+                FROM rating_entry
+                WHERE period_type = 'rolling'
+                  AND sport NOT IN (
+                      SELECT sport FROM rating_publication WHERE version_id IS NOT NULL
+                  )
+                ORDER BY sport, period_end DESC
+            ),
+            source AS (
+                SELECT ver.sport, vr.athlete_id, vr.points, vr.best_points, vr.starts_count,
+                       ver.period_start, ver.period_end
+                FROM rating_publication p
+                JOIN rating_version ver ON ver.id = p.version_id
+                JOIN rating_version_row vr ON vr.version_id = ver.id
+                UNION ALL
+                SELECT re.sport, re.athlete_id, re.points, re.best_points, re.starts_count,
+                       re.period_start, re.period_end
+                FROM rating_entry re
+                JOIN latest l ON l.sport = re.sport
+                             AND l.period_start = re.period_start
+                             AND l.period_end = re.period_end
+                WHERE re.period_type = 'rolling'
+            ),
+            ranked AS (
+                SELECT src.sport, src.athlete_id, src.points, src.best_points, src.starts_count,
+                       src.period_start, src.period_end,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY src.sport
+                           ORDER BY src.points DESC, src.best_points DESC,
+                                    src.starts_count DESC, src.athlete_id
+                       ) AS visible_rank
+                FROM source src
+                JOIN athlete a ON a.id = src.athlete_id
+                WHERE a.is_hidden = FALSE
+                  AND a.employee_status IS DISTINCT FROM 'not_employee'
+            )
+            SELECT sport, points, best_points, starts_count, period_start, period_end,
+                   visible_rank AS rank
+            FROM ranked
+            WHERE athlete_id = :athlete_id
+        """,
             {"athlete_id": athlete_id},
+        )
+
+    async def rl_points(self, athlete_id, season):
+        return await self.row(
+            """
+            SELECT points FROM rl_points
+            WHERE athlete_id = :athlete_id AND season = :season
+            ORDER BY computed_at DESC
+            LIMIT 1
+        """,
+            {"athlete_id": athlete_id, "season": season},
         )
 
     async def cached_assessment_exists(self, athlete_id):

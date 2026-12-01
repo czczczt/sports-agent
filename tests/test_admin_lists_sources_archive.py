@@ -8,7 +8,7 @@ from app.api import admin_athletes, admin_sources, admin_users
 from app.api.auth import get_current_user, require_admin, require_captain_or_admin
 from app.core.postgres import get_session
 from app.main import app
-from app.models import UserOut
+from app.modules.auth.schemas import UserOut
 from app.modules.rating.periods import ski_season_label
 from app.modules.rating.repository import RatingRepository
 

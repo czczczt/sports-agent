@@ -51,6 +51,5 @@ async def read_run(run_id: int) -> dict | None:
         row = await RunRepository(conn).get(run_id)
         if row:
             row['run_id'] = row['id']
-            row['kind'] = 'collect'
             row['progress'] = {'phase': row['phase'], 'processed_distances': row['processed_distances']}
         return row

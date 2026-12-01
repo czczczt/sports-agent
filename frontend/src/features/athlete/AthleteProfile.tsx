@@ -1,13 +1,13 @@
 import type { AthleteResultItem, AthleteSummary } from '@/shared/api';
 import { paths } from '@/shared/config';
-import { athleteMeta, dateRu, fixed1, formatFullName, initials, plural } from '@/shared/lib';
+import { athleteMeta, dateRu, formatFullName, initials, plural } from '@/shared/lib';
 import { useAuth } from '@/shared/session';
 import { BackLink, Icon } from '@/shared/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
 import { athletesApi } from './api';
 import styles from './AthleteProfile.module.css';
 import { AthleteResults } from './AthleteResults';
+import { AthleteTotals } from './AthleteTotals';
 import { PaceChart } from './PaceChart';
 
 interface AthleteProfileProps {
@@ -114,8 +114,8 @@ export function AthleteProfile({ summary, results }: AthleteProfileProps): React
           <div className="grid-2">
             <div className="card card--accent stat">
               <span className="stat__label stat__label--run">
-                <Icon name="run" className="icon-sm" />
-                Бег
+                <Icon name="flag" className="icon-sm" />
+                Старты
               </span>
               <span className="display-num num">{summary.total_starts}</span>
               <span className="small muted">
@@ -134,46 +134,7 @@ export function AthleteProfile({ summary, results }: AthleteProfileProps): React
             </div>
           </div>
 
-          <section className={`card card--pad${summary.rating.status === 'no_data' ? ' card--pending' : ''}`}>
-            {summary.rating.rank ? (
-              <div className={['grid-2', styles.stats].join(' ')}>
-                <div>
-                  <Link
-                    to={paths.ratingFor(a.id)}
-                    className="rating-profile-link"
-                    title="Открыть в общем рейтинге"
-                  >
-                    <h2 className={['h2 rating-hover-target', styles.statTitle].join(' ')}>Место</h2>
-                    <div className="display-num num rating-hover-target rating-big-num">
-                      {summary.rating.rank}
-                    </div>
-                  </Link>
-                </div>
-                <div>
-                  <Link
-                    to={paths.ratingFormula}
-                    className="points-profile-link"
-                    title="Как рассчитываются баллы"
-                  >
-                    <h2 className={['h2 rating-hover-target-points', styles.statTitle].join(' ')}>Баллы</h2>
-                    <div className="display-num num rating-hover-target-points rating-big-num">
-                      {summary.rating.points != null ? fixed1(summary.rating.points) : '—'}
-                    </div>
-                  </Link>
-                </div>
-              </div>
-            ) : (
-              <>
-                <div className="row row--between">
-                  <h2 className="h2">Место</h2>
-                  <span className="chip chip--sm chip--pending">нет данных</span>
-                </div>
-                <p className={['small', styles.period].join(' ')}>
-                  Недостаточно данных для рейтинга за последние 365 дней.
-                </p>
-              </>
-            )}
-          </section>
+          <AthleteTotals athleteId={a.id} summary={summary} />
 
           <section className="card card--clip">
             <div className="card__head">

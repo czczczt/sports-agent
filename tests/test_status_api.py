@@ -2,7 +2,7 @@ from fastapi.testclient import TestClient
 
 from app.api.auth import get_current_user
 from app.main import app
-from app.models import UserOut
+from app.modules.auth.schemas import UserOut
 
 
 def test_status_endpoint_unauthorized_returns_401():

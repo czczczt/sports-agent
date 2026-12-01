@@ -14,9 +14,9 @@ from fastapi import APIRouter, HTTPException, status
 from sqlalchemy.exc import IntegrityError
 
 from app.api.auth import AdminDep
+from app.api.schemas_admin import AdminSourceOut, AdminSourceUpdate
 from app.core.postgres import SessionDep
 from app.core.repository import ReadRepository
-from app.models import AdminSourceOut, AdminSourceUpdate
 
 router = APIRouter(prefix="/admin/sources", tags=["admin-sources"])
 

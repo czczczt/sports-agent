@@ -82,10 +82,16 @@ def test_triathlon_calculator():
         leader_time_s=7200.0,
         median_time_s=8400.0,
         special="regular",
+        group="M/30-34",
+        group_size=12,
     )
     assert pts == 2540.0
     assert reason is None
     assert breakdown["b_med"] == 40.0
+    assert breakdown["bgr"] == 1.0
+    assert breakdown["kdist"] == 1.0
+    assert breakdown["group"] == "M/30-34"
+    assert breakdown["group_size"] == 12
 
     # Half (Rmax=5000), worlds status (K=1.10), Ta=18000s, Tl=15000s, Tmed=17000s (Bmed=0) -> 4400.0
     pts_half, _, breakdown_half = _calculate_score(
@@ -117,11 +123,16 @@ def test_trail_calculator():
         sport="trail",
         leader_time_s=18000.0,
         median_time_s=23400.0,
+        group="M",
+        group_size=5,
     )
     assert pts == 660.0
     assert reason is None
     assert breakdown["r_max"] == 750.0
     assert breakdown["b_med"] == 60.0
+    assert breakdown["k"] == 1.0
+    assert breakdown["group"] == "M"
+    assert breakdown["group_size"] == 5
 
     # Without D+ -> missing_elevation_gain
     pts_no_d, reason_no_d, _ = _calculate_score(

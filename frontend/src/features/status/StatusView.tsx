@@ -1,4 +1,4 @@
-import { plural } from '@/shared/lib';
+import { integer, plural } from '@/shared/lib';
 import { useAuth } from '@/shared/session';
 import { ErrorState, Icon, Loader } from '@/shared/ui';
 import { AdapterTable } from './AdapterTable';
@@ -65,9 +65,7 @@ function StatusPanel(): React.JSX.Element {
                 </span>
               </div>
               <strong className={styles.value}>{data.database.engine}</strong>
-              <p className="muted small">
-                Задержка ответа · {data.database.latency_ms.toLocaleString('ru-RU')} мс
-              </p>
+              <p className="muted small">Задержка ответа · {integer(data.database.latency_ms)} мс</p>
             </section>
 
             <section className={`card ${styles.metric}`}>
@@ -79,13 +77,11 @@ function StatusPanel(): React.JSX.Element {
                   {data.queue.status === 'available' ? 'Доступна' : 'Недоступна'}
                 </span>
               </div>
-              <strong className={styles.value}>
-                {data.queue.jobs_pending.toLocaleString('ru-RU')} в очереди
-              </strong>
+              <strong className={styles.value}>{integer(data.queue.jobs_pending)} в очереди</strong>
               <p className={styles.meta}>
                 <span>В работе · {data.queue.jobs_doing ?? 0}</span>
                 <span>Ошибок · {data.queue.jobs_failed}</span>
-                <span>Успешно · {data.queue.jobs_done.toLocaleString('ru-RU')}</span>
+                <span>Успешно · {integer(data.queue.jobs_done)}</span>
               </p>
             </section>
 
@@ -94,12 +90,11 @@ function StatusPanel(): React.JSX.Element {
                 <h2>Данные в системе</h2>
               </div>
               <strong className={styles.value}>
-                {athletes.toLocaleString('ru-RU')}{' '}
-                {plural(athletes, 'спортсмен', 'спортсмена', 'спортсменов')}
+                {integer(athletes)} {plural(athletes, 'спортсмен', 'спортсмена', 'спортсменов')}
               </strong>
               <p className={styles.meta}>
-                <span>Стартов · {(data.overview.competitions ?? 0).toLocaleString('ru-RU')}</span>
-                <span>Результатов · {(data.overview.results ?? 0).toLocaleString('ru-RU')}</span>
+                <span>Стартов · {integer(data.overview.competitions ?? 0)}</span>
+                <span>Результатов · {integer(data.overview.results ?? 0)}</span>
               </p>
             </section>
           </div>

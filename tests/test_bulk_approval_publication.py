@@ -198,9 +198,11 @@ def test_trail_approval_scores_only_the_affected_sport(migrated_url):
         preview = approval.preview_job(connection, batch)
 
         result = approval.approve_job(connection, batch, [draft_id], [], preview["preview_revision"])
-        assert result["rating_version_id"] is None
         assert result["approved_draft_ids"] == [draft_id]
         assert connection.execute(
             "SELECT sport, formula_version, points FROM rating_entry",
         ).fetchall() == [("trail", "trail-v1", 90.0)]
-        assert connection.execute("SELECT count(*) FROM pilot_run").fetchone() == (0,)
+        assert connection.execute(
+            "SELECT sport, formula_version, id FROM rating_version",
+        ).fetchall() == [("trail", "trail-v1", result["rating_version_id"])]
+        assert connection.execute("SELECT count(*) FROM pilot_run").fetchone() == (1,)

@@ -1,6 +1,6 @@
 """Pilot SQL; callers own connection lifetime and transaction boundaries."""
 
-RUN_COLUMNS = "r.id,r.source_id,r.event_code,r.status,r.phase,r.processed_distances,r.error,r.rating_version_id,r.created_at,r.updated_at"
+RUN_COLUMNS = "r.id,r.kind,r.source_id,r.event_code,r.status,r.phase,r.processed_distances,r.error,r.rating_version_id,r.created_at,r.updated_at"
 
 
 class RunRepository:
@@ -23,7 +23,7 @@ class RunRepository:
         return await self.one("SELECT id,enabled FROM source WHERE name=%s", (code,))
 
     async def active(self, source_id):
-        return await self.one("SELECT id FROM pilot_run WHERE source_id=%s AND status IN ('queued','running')", (source_id,))
+        return await self.one("SELECT id FROM pilot_run WHERE kind='collect' AND source_id=%s AND status IN ('queued','running')", (source_id,))
 
     async def create(self, source_id, event_code):
         row = await self.one(
@@ -34,7 +34,7 @@ class RunRepository:
 
     async def get(self, run_id):
         return await self.one(
-            f"SELECT {RUN_COLUMNS},s.name AS source FROM pilot_run r JOIN source s ON s.id=r.source_id WHERE r.id=%s",
+            f"SELECT {RUN_COLUMNS},s.name AS source FROM pilot_run r JOIN source s ON s.id=r.source_id WHERE r.kind='collect' AND r.id=%s",
             (run_id,),
         )
 

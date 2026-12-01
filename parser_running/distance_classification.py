@@ -127,3 +127,33 @@ def classify(race: dict, synonyms: list[dict] | None = None) -> dict:
             cls = closest
     return {'distance_class': cls, 'discipline': discipline, 'class_source': 'metres',
             'reason': None if cls else 'unclassified_distance'}
+
+
+TRIATHLON_NAME_RULES = {
+    'supersprint': r'суперспринт|super[\s-]?sprint|(?<![\d/])1/16(?![\d/])',
+    'indoor': r'indoor|индор|бассейн\w*[\s-]+триатлон|триатлон\s+в\s+бассейн',
+    'full': (r'ironman(?![\s-]*70[.,]3)|полн\w*\s+желез|желез\w*\s+дистанц|(?<![\d.,/])226(?:[.,]\d+)?(?![\d.,/])'
+             r'|(?<![\d/])1/1(?![\d/])'),
+    'half': (r'70[.,]3|(?<![\d.,/])113(?:[.,]\d+)?(?![\d.,/])|половинк|половинн\w*\s+дистанц'
+             r'|(?<!\w)half[\s-]*(?:distance|iron\w*)|(?<![\d/])1/2(?![\d/])'),
+    'olympic': (r'олимпийк|олимпийск\w*\s+(?:дистанц|триатлон|формат)|olympic(?![\s-]*(?:park|stadium))'
+                r'|(?<![\d.,/])51[.,]5(?![\d.,/])|(?<![\d/])1/4(?![\d/])'),
+    'sprint': r'(?<!супер)спринт|(?<!super)(?<!super-)(?<!super )sprint|(?<![\d.,/])25[.,](?:5|75)(?![\d.,/])|(?<![\d/])1/8(?![\d/])',
+}
+TRIATHLON_KM_RANGES = {
+    'full': (215, 235), 'half': (105, 120), 'olympic': (48, 58), 'sprint': (24, 30), 'supersprint': (10, 15),
+}
+
+
+def classify_triathlon(name: str | None, distance_km: float | None = None) -> str | None:
+    """Класс дистанции триатлона по названию и сумме этапов в км; расхождение или неоднозначность -> None."""
+    text = str(name or '').lower().replace('ё', 'е')
+    named = {cls for cls, pattern in TRIATHLON_NAME_RULES.items() if re.search(pattern, text)}
+    by_km = None
+    if isinstance(distance_km, (int, float)) and math.isfinite(distance_km):
+        fits = [cls for cls, (low, high) in TRIATHLON_KM_RANGES.items() if low <= distance_km <= high]
+        by_km = fits[0] if len(fits) == 1 else None
+    if len(named) == 1:
+        (cls,) = named
+        return cls if by_km in (None, cls) else None
+    return by_km

@@ -6,11 +6,12 @@ from fastapi.testclient import TestClient
 from app.api.auth import get_current_user, get_optional_current_user
 from app.core.postgres import get_session
 from app.main import app
-from app.models import AthleteCandidate, AthleteSummaryResponse, RatingPlaceholder, UserOut
 from app.modules.athletes.dependencies import get_athlete_service
+from app.modules.athletes.schemas import AthleteCandidate, AthleteSummaryResponse, RatingPlaceholder
+from app.modules.auth.schemas import UserOut
 from app.modules.events.dependencies import get_event_service
 from app.modules.events.service import EventService
-from app.services.privacy_service import anonymize_athlete_results, anonymize_non_employee_results
+from app.modules.privacy.service import anonymize_athlete_results, anonymize_non_employee_results
 
 EMPLOYEE_ROW = {
     "result_id": 1,
@@ -62,6 +63,9 @@ class FakeEventsRepo:
 
     async def race_distance(self, race_id):
         return {"distance_m": 10000}
+
+    async def relay_members(self, race_id):
+        return []
 
     async def event(self, event_id):
         return {

@@ -1,20 +1,21 @@
 """Persist validated source protocols inside the caller transaction."""
 
+from psycopg.types.json import Jsonb
 
 from app.core.names import norm_name
+from app.modules.relays.repository import save_members
 from app.pipeline.duplicates import reconcile_duplicates
 from app.pipeline.errors import PilotRejected
 from app.pipeline.operator_issues import check_elevation, record_issue
 from parser_running import store
+from parser_running.distance_classification import classify_triathlon
 from parser_running.normalize import format_display_name, is_sber_club
 
 
-def _link_athlete(con, result_id, row, event_year):
-    if con.execute("SELECT 1 FROM result_athlete WHERE result_id=%s", (result_id,)).fetchone():
-        return
+def _find_athlete(con, row, event_year):
     name = row.get("full_name_raw")
     if not name or row.get("gender") not in {"M", "F"}:
-        return
+        return None
     year = row.get("birth_year")
     if year is None and row.get("age") is not None:
         year = event_year - row["age"]
@@ -24,23 +25,36 @@ def _link_athlete(con, result_id, row, event_year):
     matches = con.execute("""SELECT id FROM athlete WHERE name_key=%s AND gender=%s
                              AND birth_year=%s""", (key, row.get("gender"), year)).fetchall() if year else []
     if len(matches) > 1:
-        return
+        return None
     if matches:
-        athlete_id = matches[0][0]
-    elif is_sber_club(row.get("club_raw")):
+        return matches[0][0]
+    if is_sber_club(row.get("club_raw")):
         display_name = format_display_name(name) or name
-        athlete_id = con.execute("""INSERT INTO athlete(display_name,name_key,gender,birth_year,city,region,club,employee_status)
+        return con.execute("""INSERT INTO athlete(display_name,name_key,gender,birth_year,city,region,club,employee_status)
             VALUES (%s,%s,%s,%s,%s,%s,%s,'presumed') RETURNING id""",
             (display_name, key, row.get("gender"), year, row.get("city"), row.get("region"), row.get("club_raw"))).fetchone()[0]
-    else:
+    return None
+
+
+def _link_athlete(con, result_id, row, event_year):
+    if con.execute("SELECT 1 FROM result_athlete WHERE result_id=%s", (result_id,)).fetchone():
         return
-    con.execute("INSERT INTO result_athlete(result_id,athlete_id) VALUES (%s,%s) ON CONFLICT DO NOTHING",
-                (result_id, athlete_id))
+    athlete_id = _find_athlete(con, row, event_year)
+    if athlete_id is not None:
+        con.execute("INSERT INTO result_athlete(result_id,athlete_id) VALUES (%s,%s) ON CONFLICT DO NOTHING",
+                    (result_id, athlete_id))
+
+
+def _save_members(con, result_id, members, event_year, anonymized):
+    save_members(con, result_id, members, anonymized, lambda member: _find_athlete(con, member, event_year))
 
 
 def save_race_rows(con, source_id: int, competition_id: int, comp: dict, race: dict, rows: list[dict]) -> int:
     """Upsert one race and its rows; returns race_id. Caller owns the transaction."""
     race_id = store.save_race(con, competition_id, race)
+    source_class = race.get("distance_class")
+    if source_class is None and race["sport"] == "triathlon":
+        source_class = classify_triathlon(race.get("name_raw"), race.get("distance_km"))
     effective_elevation = con.execute(
         """UPDATE race SET sport_type=%s, sport=%s, source_url=%s,
                   elevation_gain_m=COALESCE(%s, elevation_gain_m), season=%s, series=%s,
@@ -48,7 +62,7 @@ def save_race_rows(con, source_id: int, competition_id: int, comp: dict, race: d
            WHERE id=%s RETURNING elevation_gain_m""",
         (race["sport"], race["sport"], race.get("url"), race.get("elevation_gain_m"),
          race.get("season"), race.get("series"), race.get("source_discipline"),
-         race.get("is_final"), race.get("distance_class"), race_id),
+         race.get("is_final"), source_class, race_id),
     ).fetchone()[0]
     check_elevation(con, source_id, competition_id, race, effective_elevation)
     clubs = store.club_ids(con, {r["club_raw"] for r in rows if r.get("club_raw")})
@@ -74,9 +88,10 @@ def save_race_rows(con, source_id: int, competition_id: int, comp: dict, race: d
         values[0] = pid
         values[1] = str(values[1]) if values[1] is not None else None
         columns = ("club_id", *store.RESULT_COLUMNS, "source_profile_id", "position_age_group",
-                   "official_time_s", "toplist_points")
+                   "official_time_s", "toplist_points", "splits")
         params = [clubs.get(row.get("club_raw")), *values, row.get("source_profile_id"),
-                  row.get("place_age_group"), row.get("official_time_s"), row.get("toplist_points")]
+                  row.get("place_age_group"), row.get("official_time_s"), row.get("toplist_points"),
+                  Jsonb(row["splits"]) if row.get("splits") is not None else None]
         if matches:
             prior = matches[0]
             if prior[5]:
@@ -86,11 +101,14 @@ def save_race_rows(con, source_id: int, competition_id: int, comp: dict, race: d
                 params = [redacted.get(column, value) for column, value in zip(columns, params)]
             result_id = prior[0]
             matched_existing.add(result_id)
-            con.execute(f"UPDATE result SET {','.join(c+'=%s' for c in columns)} WHERE id=%s", (*params, result_id))
+            assignments = ",".join("splits=COALESCE(%s, result.splits)" if c == "splits" else c + "=%s" for c in columns)
+            con.execute(f"UPDATE result SET {assignments} WHERE id=%s", (*params, result_id))
         else:
             result_id = con.execute(f"INSERT INTO result(race_id,{','.join(columns)}) VALUES ({','.join(['%s']*(len(columns)+1))}) RETURNING id", (race_id, *params)).fetchone()[0]
         if race["race_type"] == "individual" and (not matches or not matches[0][5]):
             _link_athlete(con, result_id, row, int(comp["date_begin"][:4]))
+        if row.get("members"):
+            _save_members(con, result_id, row["members"], int(comp["date_begin"][:4]), bool(matches and matches[0][5]))
     if {row[0] for row in existing} - matched_existing:
         raise PilotRejected("Source protocol cannot reconcile previously stored legacy participants")
     return race_id

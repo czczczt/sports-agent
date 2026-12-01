@@ -6,7 +6,7 @@ from app.api.auth import get_current_user, require_admin
 from app.core.postgres import get_session
 from app.core.setting_specs import SETTING_SPECS
 from app.main import app
-from app.models import UserOut
+from app.modules.auth.schemas import UserOut
 
 ADMIN = UserOut(username="root", role="admin", display_name="Root")
 
