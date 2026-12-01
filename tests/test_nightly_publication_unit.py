@@ -82,3 +82,24 @@ def test_comparable_count_ignores_period():
     assert RatingPublicationRepository(Connection()).comparable_count(7, "trail-v1") == 42
     sql, params = executed[0]
     assert "period" not in sql and params == (7, "trail-v1")
+
+
+def test_repeat_publish_returns_version_of_requested_sport(monkeypatch):
+    class Repo:
+        def __init__(self, connection):
+            pass
+
+        def previous_version(self, sport):
+            return None
+
+        def existing_versions(self, run_id):
+            return {"triathlon": 1, "trail": 2}
+
+    def no_recalc(*args, **kwargs):
+        raise AssertionError("repeat publication must not recalculate")
+
+    monkeypatch.setattr(publication, "RatingPublicationRepository", Repo)
+    monkeypatch.setattr(publication, "recalculate_rating_sync", no_recalc)
+
+    assert publication.publish_rating(Conn(), 77, affected_sports={"trail"}, require_running=False) == 2
+    assert publication.publish_rating(Conn(), 77, affected_sports={"triathlon"}, require_running=False) == 1

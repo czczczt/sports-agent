@@ -19,7 +19,7 @@ def publish_rating(
     repository = RatingPublicationRepository(connection)
     sports = [sport for sport in RATING_SPORTS if affected_sports is None or sport in affected_sports]
     previous = {sport: repository.previous_version(sport) for sport in sports}
-    existing = repository.existing_versions(run_id)
+    existing = {sport: version for sport, version in repository.existing_versions(run_id).items() if sport in sports}
     sports = [sport for sport in sports if sport not in existing]
     if existing and not sports:
         return existing.get("run") or next(iter(existing.values()))
