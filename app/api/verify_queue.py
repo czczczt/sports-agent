@@ -55,11 +55,11 @@ class VerifyQueueRepository(ReadRepository):
         rows = await self.rows(
             f"""
             SELECT DISTINCT {SPORT_SQL} AS sport
-            FROM result_athlete l
-            JOIN result r ON r.id = l.result_id
+            FROM result r
             JOIN race ra ON ra.id = r.race_id
             JOIN competition c ON c.id = ra.competition_id
-            WHERE l.athlete_id = :athlete_id
+            WHERE r.athlete_id = :athlete_id
+               OR r.id IN (SELECT result_id FROM result_athlete WHERE athlete_id = :athlete_id)
             """,
             {"athlete_id": athlete_id},
         )

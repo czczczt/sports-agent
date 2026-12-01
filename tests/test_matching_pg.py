@@ -68,7 +68,7 @@ def test_migration_roundtrip_keeps_existing_links_auto(postgres_url):
         assert connection.execute("SELECT status, score FROM result_athlete").fetchone() == ("auto", None)
         assert connection.execute("SELECT to_regclass('athlete_alias'), to_regclass('link_proposal')").fetchone() == (
             "athlete_alias", "link_proposal")
-    alembic(postgres_url, "20261201_26")
+    alembic(postgres_url, "20261201_26", "downgrade")
     with psycopg.connect(postgres_url) as connection:
         assert connection.execute("SELECT to_regclass('link_proposal')").fetchone()[0] is None
         assert connection.execute(
