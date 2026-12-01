@@ -5,24 +5,9 @@ import re
 from datetime import date
 
 from app.pipeline.errors import PilotRejected
+from app.pipeline.finality import final_by_age
 from parser_running.normalize import GENDER_RR, STATUS_RR, to_seconds
 from parser_running.rr_platform import PAGE, RRClient
-
-
-def _today():
-    return date.today()
-
-
-def _final_note(flagged, event):
-    if flagged:
-        return True, None
-    finished = date.fromisoformat((event.get("endDate") or event["beginDate"])[:10])
-    age = (_today() - finished).days
-    if age < FINAL_AFTER_DAYS:
-        return False, None
-    return True, (
-        f"Финальность по сроку: протокол не помечен финальным, старт завершён {age} дн. назад"
-    )
 
 
 def _position(value):
@@ -50,7 +35,6 @@ def _distance(raw_race, options):
     return None
 
 
-FINAL_AFTER_DAYS = 14
 LEG_CODES = {"swimming": "swim", "cycling": "bike", "running": "run"}
 SPLIT_ORDER = ("swim", "t1", "bike", "t2", "run")
 
@@ -112,6 +96,13 @@ def _relay_results(client, event_id, race_id):
     raise PilotRejected("Oversized IRONSTAR relay protocol")
 
 
+def _members_valid(members, finishing):
+    return ((not finishing or sum(member["legs"] for member in members) == 3)
+            and len({member["external_participant_id"] for member in members}) == len(members)
+            and all(isinstance(member["full_name_raw"], str) and member["full_name_raw"].strip()
+                    and isinstance(member["external_participant_id"], str) for member in members))
+
+
 def _row(raw, relay, place_by, codes, event_year):
     status = STATUS_RR.get(raw.get("status"))
     finishing = status == "FIN"
@@ -130,11 +121,8 @@ def _row(raw, relay, place_by, codes, event_year):
         raise PilotRejected("Invalid IRONSTAR result")
     club = (raw.get("raceClub") or "").strip() or None
     members = _members(raw, codes, event_year) if relay else None
-    if members and ((finishing and sum(member["legs"] for member in members) != 3)
-            or len({member["external_participant_id"] for member in members}) != len(members)
-            or not all(isinstance(member["full_name_raw"], str) and member["full_name_raw"].strip()
-                       and isinstance(member["external_participant_id"], str) for member in members)):
-        raise PilotRejected("Invalid IRONSTAR relay members")
+    if members and not _members_valid(members, finishing):
+        members = None
     return {
         "external_participant_id": participant, "source_profile_id": None if relay else raw.get("profileId"),
         "full_name_raw": name, "gender": gender,
@@ -182,7 +170,7 @@ def fetch_event(event_code: str) -> dict:
                 raise PilotRejected("Invalid or duplicate IRONSTAR race")
             seen.add(race_id)
             options = client.race_options(race_id)
-            final, final_note = _final_note(options.get("isFinalProtocol") is True, event)
+            final, final_note = final_by_age(options.get("isFinalProtocol") is True, event)
             if not final:
                 continue
             place_by = "gun" if raw_race.get("resultsCalculationMethod") == 1 else "chip"
@@ -191,12 +179,14 @@ def fetch_event(event_code: str) -> dict:
             codes = _stage_codes(options)
             event_year = int(event["beginDate"][:4])
             rows = [_row(row, relay, place_by, codes, event_year) for row in raw_rows]
+            unrecognized = sum(1 for row in rows if relay and "members" not in row)
+            notes = [final_note, f"Состав эстафеты не распознан у {unrecognized} команд" if unrecognized else None]
             if not rows or count != len(rows) or len({row["external_participant_id"] for row in rows}) != count:
                 raise PilotRejected("Incomplete or duplicate IRONSTAR results")
             race = {"external_id": race_id, "name_raw": raw_race.get("name"), "sport": "triathlon",
                     "race_type": "relay" if relay else "individual", "place_by": place_by,
                     "distance_km": _distance(raw_race, options), "timing_type": raw_race.get("timingType"),
-                    "is_final": True, "final_note": final_note, "total_count": count, "source_discipline": discipline,
+                    "is_final": True, "final_note": "; ".join(filter(None, notes)) or None, "total_count": count, "source_discipline": discipline,
                     "url": f"{comp['url']}/{raw_race['code']}" if raw_race.get("code") else comp["url"]}
             races.append({"race": race, "rows": rows})
         if not races:

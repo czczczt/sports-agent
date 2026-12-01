@@ -59,6 +59,10 @@ def discover_starts(args, today: date) -> dict[SourceCode, list[str]]:
         starts[SourceCode.ironstar] = pick_codes(
             catalog_events("russiarunning"), "triathlon", args.tri_days, args.tri_max, today, IRONSTAR_TITLE,
         )
+    if args.running_max and not args.no_russiarunning:
+        starts[SourceCode.russiarunning] = pick_codes(
+            catalog_events("russiarunning"), "run", args.running_days, args.running_max, today,
+        )
     if args.timerman_max:
         starts[SourceCode.timerman] = pick_codes(
             catalog_events("timerman"), "run", args.timerman_days, args.timerman_max, today,
@@ -156,6 +160,8 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tri-days", type=int, default=365, help="окно финиша IRONSTAR-событий, дней")
     parser.add_argument("--tri-max", type=int, default=20, help="максимум IRONSTAR-событий, 0 отключает")
+    parser.add_argument("--running-days", type=int, default=90, help="окно финиша забегов russiarunning, дней")
+    parser.add_argument("--running-max", type=int, default=20, help="максимум забегов russiarunning, 0 отключает")
     parser.add_argument("--timerman-days", type=int, default=90, help="окно финиша забегов timerman, дней")
     parser.add_argument("--timerman-max", type=int, default=20, help="максимум событий timerman, 0 отключает")
     parser.add_argument("--no-russiarunning", action="store_true", help="не включать автообнаружение russiarunning")

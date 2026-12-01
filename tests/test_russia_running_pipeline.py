@@ -43,15 +43,15 @@ class _FakeRRConnector:
         return [{"external_participant_id": race["external_id"]}], 1
 
 
-def _fetch_fixture(monkeypatch, races, final_by_race=None, discipline="run"):
+def _fetch_fixture(monkeypatch, races, final_by_race=None, discipline="run", source="russiarunning", begin=None):
     import app.pipeline.russia_running as pipeline
 
-    event = {"id": "event", "title": "Fixture", "beginDate": date.today().isoformat(),
+    event = {"id": "event", "title": "Fixture", "beginDate": begin or date.today().isoformat(),
              "disciplineCode": discipline, "races": races}
     connector = _FakeRRConnector(event, final_by_race or {})
     monkeypatch.setattr(pipeline, "RRConnector", lambda source: connector)
     monkeypatch.setattr(pipeline, "validate_event", lambda fetched: None)
-    return pipeline.fetch_event("fixture")
+    return pipeline.fetch_event("fixture", source=source)
 
 
 @pytest.mark.parametrize("races", [
@@ -62,6 +62,44 @@ def _fetch_fixture(monkeypatch, races, final_by_race=None, discipline="run"):
 def test_fetch_event_reports_no_supported_individual_distances(monkeypatch, races):
     with pytest.raises(PilotRejected, match="^RussiaRunning has no supported individual distances$"):
         _fetch_fixture(monkeypatch, races)
+
+
+PLATFORMS = [("russiarunning", "run"), ("timerman", "run"), ("legkovrace", "ski"), ("pionercup", "ski")]
+
+
+def _platform_race(sport):
+    return {"external_id": "r1", "race_type": "individual", "sport": sport, "distance_km": 5}
+
+
+@pytest.mark.parametrize(("source", "sport"), PLATFORMS)
+def test_flagged_final_protocol_is_accepted_without_note(monkeypatch, source, sport):
+    event = _fetch_fixture(monkeypatch, [_platform_race(sport)], {"r1": True}, sport, source,
+                           begin=date.today().isoformat())
+    race = event["races"][0]["race"]
+    assert race["is_final"] is True and race["final_note"] is None
+
+
+@pytest.mark.parametrize(("source", "sport"), PLATFORMS)
+def test_unflagged_old_event_is_final_by_age_with_note(monkeypatch, source, sport):
+    begin = (date.today() - timedelta(days=20)).isoformat()
+    event = _fetch_fixture(monkeypatch, [_platform_race(sport)], {"r1": False}, sport, source, begin=begin)
+    race = event["races"][0]["race"]
+    assert race["is_final"] is True
+    assert race["final_note"] == "Финальность по сроку: протокол не помечен финальным, старт завершён 20 дн. назад"
+
+
+@pytest.mark.parametrize(("source", "sport"), PLATFORMS)
+def test_unflagged_recent_event_is_rejected(monkeypatch, source, sport):
+    begin = (date.today() - timedelta(days=13)).isoformat()
+    from app.pipeline.validation import validate_event
+
+    try:
+        event = _fetch_fixture(monkeypatch, [_platform_race(sport)], {"r1": False}, sport, source, begin=begin)
+    except PilotRejected:
+        return
+    assert event["races"] == []
+    with pytest.raises(PilotRejected, match="No final"):
+        validate_event(event)
 
 
 def test_fetch_event_preserves_final_protocol_missing_distance_diagnostic(monkeypatch):

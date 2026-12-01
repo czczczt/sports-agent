@@ -1,6 +1,7 @@
 import re
 
 from app.pipeline.errors import PilotRejected
+from app.pipeline.finality import final_by_age
 from app.pipeline.validation import validate_event
 from parser_running.rr_platform import RRConnector
 
@@ -52,7 +53,8 @@ def fetch_event(event_code: str, *, source: str = "russiarunning", patterns=None
                 continue
             has_supported_race = True
             options = connector.cli.race_options(race["external_id"])
-            if options.get("isFinalProtocol") is not True:
+            final, final_note = final_by_age(options.get("isFinalProtocol") is True, raw)
+            if not final:
                 continue
             rows, total = connector.results(competition, race, options=options)
             if source == "russiarunning":
@@ -62,7 +64,7 @@ def fetch_event(event_code: str, *, source: str = "russiarunning", patterns=None
                     raise PilotRejected("Invalid RussiaRunning participant gender")
             if race_sport in {"ski", "triathlon"} and race.get("distance_km") == 0:
                 race["distance_km"] = None
-            race.update(total_count=total, source_discipline=race.get("sport"), sport=race_sport)
+            race.update(is_final=True, final_note=final_note, total_count=total, source_discipline=race.get("sport"), sport=race_sport)
             races.append({"race": race, "rows": rows})
         if source == "russiarunning" and not races:
             if not has_supported_race:

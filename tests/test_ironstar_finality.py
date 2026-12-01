@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.modules.bulk_collection.preview import Event, Protocol, RaceGroup
-from app.pipeline import ironstar
+from app.pipeline import finality, ironstar
 from app.pipeline.errors import PilotRejected
 from app.pipeline.validation import validate_event
 
@@ -29,7 +29,7 @@ def install_client(monkeypatch, flag, event_extra=None):
 
 def test_flagged_final_protocol_has_no_note(monkeypatch):
     install_client(monkeypatch, True)
-    monkeypatch.setattr(ironstar, "_today", lambda: date(2026, 10, 3))
+    monkeypatch.setattr(finality, "_today", lambda: date(2026, 10, 3))
 
     race = ironstar.fetch_event("IronStarTest")["races"][0]["race"]
 
@@ -38,7 +38,7 @@ def test_flagged_final_protocol_has_no_note(monkeypatch):
 
 def test_unflagged_old_event_is_final_by_age_with_note(monkeypatch):
     install_client(monkeypatch, False, {"endDate": "2026-10-03T00:00:00"})
-    monkeypatch.setattr(ironstar, "_today", lambda: date(2026, 10, 17))
+    monkeypatch.setattr(finality, "_today", lambda: date(2026, 10, 17))
 
     result = ironstar.fetch_event("IronStarTest")
     validate_event(result)
@@ -52,7 +52,7 @@ def test_unflagged_old_event_is_final_by_age_with_note(monkeypatch):
 
 def test_unflagged_recent_event_is_rejected(monkeypatch):
     install_client(monkeypatch, False, {"endDate": "2026-10-03T00:00:00"})
-    monkeypatch.setattr(ironstar, "_today", lambda: date(2026, 10, 16))
+    monkeypatch.setattr(finality, "_today", lambda: date(2026, 10, 16))
 
     with pytest.raises(PilotRejected, match="No final"):
         ironstar.fetch_event("IronStarTest")
@@ -60,7 +60,7 @@ def test_unflagged_recent_event_is_rejected(monkeypatch):
 
 def test_age_final_still_fails_incomplete_protocol(monkeypatch):
     install_client(monkeypatch, False)
-    monkeypatch.setattr(ironstar, "_today", lambda: date(2026, 12, 1))
+    monkeypatch.setattr(finality, "_today", lambda: date(2026, 12, 1))
     install = ironstar.RRClient("x")
     install.individual_results = lambda *_: ([ROW], 2)
     monkeypatch.setattr(ironstar, "RRClient", lambda *_a, **_k: install)
