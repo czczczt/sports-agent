@@ -27,9 +27,7 @@ services:
     logging: *logging
 
   migrate:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: sports-agent:${APP_TAG:-local}
     command: ["alembic", "upgrade", "head"]
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-agent}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-sports_agent}
@@ -45,6 +43,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    image: sports-agent:${APP_TAG:-local}
     restart: always
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-agent}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-sports_agent}
@@ -138,9 +137,7 @@ services:
     logging: *logging
 
   worker:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: sports-agent:${APP_TAG:-local}
     command: ["python", "-m", "app.worker"]
     restart: always
     environment:
