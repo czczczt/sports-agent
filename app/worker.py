@@ -22,8 +22,10 @@ from app.recipe_agent.collection import collect_source
 from app.recipe_agent.repository import RecipeRepository
 from app.recipe_agent.service import run_repair
 from app.services.privacy_service import (
+    anonymize_new_rows_of_not_employees,
     anonymize_overdue_not_employees,
     purge_expired_bulk_drafts,
+    purge_expired_manual_import_drafts,
     purge_expired_raw_records,
     purge_stale_auth_sessions,
 )
@@ -144,12 +146,17 @@ async def daily_cleanup_raw_task() -> dict[str, Any]:
             async with session.begin():
                 purged_drafts = await purge_expired_bulk_drafts(session)
             async with session.begin():
+                purged_manual = await purge_expired_manual_import_drafts(session)
+            async with session.begin():
                 purged_sessions = await purge_stale_auth_sessions(session)
         logger.info(
-            "Daily cleanup finished. Purged %d raw records, %d draft payloads, %d auth sessions.",
-            purged, purged_drafts, purged_sessions,
+            "Daily cleanup finished. Purged %d raw records, %d draft payloads, %d manual drafts, %d auth sessions.",
+            purged, purged_drafts, purged_manual, purged_sessions,
         )
-        return {"purged": purged, "purged_drafts": purged_drafts, "purged_sessions": purged_sessions}
+        return {
+            "purged": purged, "purged_drafts": purged_drafts, "purged_manual_drafts": purged_manual,
+            "purged_sessions": purged_sessions,
+        }
     finally:
         await engine.dispose()
 
@@ -164,6 +171,21 @@ async def anonymize_not_employees_task() -> dict[str, Any]:
         logger.info("Not-employee anonymization finished: %s", stats)
         if stats["failed"]:
             raise RuntimeError(f"Not-employee anonymization failed for {stats['failed']} athletes")
+        return stats
+    finally:
+        await engine.dispose()
+
+
+@procrastinate_app.periodic(cron="0 4 * * *")
+@procrastinate_app.task(name="app.worker.anonymize_new_not_employee_rows_task", queue="maintenance")
+async def anonymize_new_not_employee_rows_task() -> dict[str, Any]:
+    """Сразу обезличивает строки, привязанные к not_employee после вердикта, в окне match_window_days."""
+    engine = create_async_engine(async_postgres_url(DATABASE_URL))
+    try:
+        stats = await anonymize_new_rows_of_not_employees(lambda: AsyncSession(engine))
+        logger.info("New-rows anonymization finished: %s", stats)
+        if stats["failed"]:
+            raise RuntimeError(f"New-rows anonymization failed for {stats['failed']} athletes")
         return stats
     finally:
         await engine.dispose()

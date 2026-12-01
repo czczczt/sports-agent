@@ -9,6 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import NOT_EMPLOYEE_ANONYMIZE_GRACE_DAYS, RAW_TTL_DAYS
+from app.core.setting_specs import SETTING_SPECS
 from app.modules.auth.session_policy import CLEANUP_RETENTION
 
 logger = logging.getLogger(__name__)
@@ -147,6 +148,11 @@ async def purge_expired_bulk_drafts(session: AsyncSession, days: int = RAW_TTL_D
     return res.rowcount or 0
 
 
+async def purge_expired_manual_import_drafts(session: AsyncSession) -> int:
+    res = await session.execute(text("DELETE FROM manual_import_draft WHERE expires_at < now()"))
+    return res.rowcount or 0
+
+
 def not_employee_transition_action(old_status: str | None, new_status: str | None) -> str | None:
     """Имя audit-действия при входе в not_employee или откате из него; None, если граница статуса не пересечена."""
     if new_status == "not_employee" and old_status != "not_employee":
@@ -209,6 +215,106 @@ async def anonymize_overdue_not_employees(
                         rows = await _anonymize_if_still_overdue(session, athlete_id, cutoff)
             except Exception:
                 logger.exception("Not-employee anonymization failed for athlete %s", athlete_id)
+                stats["failed"] += 1
+                continue
+            stats["athletes"] += 1
+            stats["rows"] += rows
+        after_id = ids[-1]
+
+
+def _window_days_from_setting(value: Any) -> int:
+    default = SETTING_SPECS["match_window_days"].default
+    if isinstance(value, dict):
+        value = value.get("value")
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        return default
+    return value
+
+
+async def get_match_window_days(session: AsyncSession) -> int:
+    """Читает настройку match_window_days; при отсутствии или мусоре возвращает значение по умолчанию."""
+    value = (await session.execute(text("SELECT value FROM setting WHERE key = 'match_window_days'"))).scalar()
+    return _window_days_from_setting(value)
+
+
+async def _not_employee_ids_with_clock(session: AsyncSession, after_id: int, limit: int) -> list[int]:
+    res = await session.execute(
+        text(
+            """
+            SELECT id FROM athlete
+            WHERE employee_status = 'not_employee' AND not_employee_since IS NOT NULL AND id > :after_id
+            ORDER BY id
+            LIMIT :limit
+            """
+        ),
+        {"after_id": after_id, "limit": limit},
+    )
+    return list(res.scalars().all())
+
+
+async def _anonymize_new_rows(session: AsyncSession, athlete_id: int, window_start: datetime) -> int:
+    locked = await session.execute(
+        text(
+            """
+            SELECT not_employee_since FROM athlete
+            WHERE id = :athlete_id AND employee_status = 'not_employee' AND not_employee_since IS NOT NULL
+            FOR UPDATE
+            """
+        ),
+        {"athlete_id": athlete_id},
+    )
+    since = locked.scalar_one_or_none()
+    if since is None:
+        return 0
+    res = await session.execute(
+        text(
+            f"""
+            UPDATE result r
+            SET {_ANONYMIZE_SET}
+            FROM result_athlete ra
+            WHERE ra.result_id = r.id AND ra.athlete_id = :athlete_id AND r.is_anonymized IS NOT TRUE
+              AND r.created_at >= :window_start AND r.created_at > :since
+            """
+        ),
+        {"athlete_id": athlete_id, "window_start": window_start, "since": since},
+    )
+    rows = res.rowcount or 0
+    if rows:
+        await session.execute(
+            text(
+                """
+                INSERT INTO audit_log (user_id, action, entity, entity_id, diff, created_at)
+                VALUES (NULL, 'anonymize_new_results', 'athlete', :athlete_id, CAST(:diff AS jsonb), NOW())
+                """
+            ),
+            {"athlete_id": athlete_id, "diff": json.dumps({"rows": rows})},
+        )
+    return rows
+
+
+async def anonymize_new_rows_of_not_employees(
+    session_factory: Callable[[], Any],
+    now: datetime | None = None,
+    batch_size: int = OVERDUE_BATCH_SIZE,
+) -> dict[str, int]:
+    """Сразу обезличивает строки, появившиеся в окне match_window_days после вердикта not_employee; сбой одного не останавливает остальных."""
+    stats = {"athletes": 0, "rows": 0, "failed": 0}
+    async with session_factory() as session:
+        window_days = await get_match_window_days(session)
+    window_start = (now or datetime.now(UTC)) - timedelta(days=window_days)
+    after_id = 0
+    while True:
+        async with session_factory() as session:
+            ids = await _not_employee_ids_with_clock(session, after_id, batch_size)
+        if not ids:
+            return stats
+        for athlete_id in ids:
+            try:
+                async with session_factory() as session:
+                    async with session.begin():
+                        rows = await _anonymize_new_rows(session, athlete_id, window_start)
+            except Exception:
+                logger.exception("New-rows anonymization failed for athlete %s", athlete_id)
                 stats["failed"] += 1
                 continue
             stats["athletes"] += 1
