@@ -1,0 +1,33 @@
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-16px);
+  margin-bottom: var(--space-24px);
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6px);
+  padding: var(--space-16px) var(--space-20px);
+  color: inherit;
+  text-decoration: none;
+}
+
+.tile:hover {
+  border-color: var(--brand);
+}
+
+.value {
+  font-family: var(--font-display, inherit);
+  font-size: 32px;
+  font-weight: 700;
+}
+
+.attention .value {
+  color: var(--status-error);
+}
+
+.section {
+  margin-top: var(--space-24px);
+}

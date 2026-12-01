@@ -1,3 +1,4 @@
+import { AdminRaceTools } from '@/features/admin-races';
 import { RaceView } from '@/features/race';
 import { paths } from '@/shared/config';
 import { parseId } from '@/shared/lib';
@@ -8,5 +9,10 @@ export function RacePage(): React.JSX.Element {
   const raceId = parseId(useParams().raceId);
   if (raceId === null)
     return <NotFound title="Дистанция не найдена" backTo={paths.events} backLabel="Старты" />;
-  return <RaceView raceId={raceId} />;
+  return (
+    <RaceView
+      raceId={raceId}
+      footer={(data) => <AdminRaceTools raceId={raceId} sport={data.event?.sport} />}
+    />
+  );
 }

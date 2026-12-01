@@ -1,0 +1,18 @@
+import type { AdminUserUpdate } from '@/shared/api';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { adminUsersApi, type UserFilters } from './api';
+
+export function useAdminUsers(filters: UserFilters) {
+  return useQuery({
+    queryKey: ['admin', 'users', filters],
+    queryFn: ({ signal }) => adminUsersApi.list(filters, signal),
+  });
+}
+
+export function useUpdateUser() {
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number; body: AdminUserUpdate }) => adminUsersApi.update(id, body),
+    onSuccess: () => cache.invalidateQueries({ queryKey: ['admin', 'users'] }),
+  });
+}

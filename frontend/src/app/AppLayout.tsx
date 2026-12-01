@@ -27,9 +27,9 @@ export function AppLayout(): React.JSX.Element {
   const visibleNavItems = NAV_ITEMS.filter((item) => {
     if (item.section === 'status' || item.section === 'collection') return isAdmin;
     if (item.section === 'agent') return isAdmin;
-    if (item.section === 'admin') return isAdmin || user?.role === 'captain';
+    if (item.section === 'admin' || item.section === 'manage') return isAdmin || user?.role === 'captain';
     return true;
-  });
+  }).map((item) => (item.captainTo && !isAdmin ? { ...item, to: item.captainTo } : item));
 
   if (isLoading) {
     return (

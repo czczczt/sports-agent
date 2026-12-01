@@ -1,10 +1,11 @@
 import { paths } from '@/shared/config';
 import { dateRu, parseId } from '@/shared/lib';
 import { useAuth } from '@/shared/session';
-import { AsyncView, DateInput } from '@/shared/ui';
+import { AsyncView, DateInput, SelectField } from '@/shared/ui';
 import { Link, useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
 import { RatingBoard } from './RatingBoard';
+import { AGE_GROUPS, normalizePeriod, periodOptions } from './periods';
 import layout from './RatingView.module.css';
 import { useRating } from './useRating';
 
@@ -28,11 +29,13 @@ export function RatingView(): React.JSX.Element {
 
   const sportParam = params.get('sport')?.toLowerCase() || 'run';
   const sport = ['run', 'ski', 'triathlon', 'trail'].includes(sportParam) ? sportParam : 'run';
-  const asOf = isCaptainOrAdmin ? params.get('as_of') : null;
+  const period = normalizePeriod(sport, params.get('period'));
+  const ageGroup = z.enum(AGE_GROUPS).nullable().catch(null).parse(params.get('age_group'));
+  const asOf = isCaptainOrAdmin && !period ? params.get('as_of') : null;
   const gender = z.enum(['M', 'F']).nullable().catch(null).parse(params.get('gender'));
   const athleteId = parseId(params.get('athlete_id'));
 
-  const query = useRating(sport, asOf, gender, athleteId);
+  const query = useRating(sport, asOf, gender, athleteId, ageGroup, period);
   const data = query.data;
 
   const updateParam = (key: string, value: string | null) => {
@@ -48,6 +51,7 @@ export function RatingView(): React.JSX.Element {
   const sportLink = (sp: string) => {
     const q = new URLSearchParams(params);
     q.set('sport', sp);
+    if (!normalizePeriod(sp, q.get('period'))) q.delete('period');
     const s = q.toString();
     return `${paths.rating}${s ? `?${s}` : ''}`;
   };
@@ -69,9 +73,12 @@ export function RatingView(): React.JSX.Element {
         <div>
           <h1 className={layout.ratingPageTitle}>Рейтинг</h1>
           <p className={layout.ratingPageSubtitle}>
-            {asOf ? (
+            {period ? (
+              <>Период {data ? `${dateRu(data.period_start)} — ${dateRu(data.period_end)}` : '…'}</>
+            ) : asOf ? (
               <>
-                Срез на дату {dateRu(asOf)} · период {data ? `${dateRu(data.period_start)} — ${dateRu(data.period_end)}` : '…'}
+                Срез на дату {dateRu(asOf)} · период{' '}
+                {data ? `${dateRu(data.period_start)} — ${dateRu(data.period_end)}` : '…'}
               </>
             ) : (
               <>Последние 365 дней · обновлён {data ? dateRu(data.period_end) : '…'}</>
@@ -110,7 +117,23 @@ export function RatingView(): React.JSX.Element {
           </div>
         </div>
 
-        {isCaptainOrAdmin && (
+        <SelectField
+          label="Период"
+          name="period"
+          value={period ?? ''}
+          options={periodOptions(sport)}
+          onChange={(value) => updateParam('period', value)}
+        />
+
+        <SelectField
+          label="Возрастная группа"
+          name="age_group"
+          value={ageGroup ?? ''}
+          options={[{ value: '', label: 'Все возрасты' }, ...AGE_GROUPS.map((g) => ({ value: g, label: g }))]}
+          onChange={(value) => updateParam('age_group', value)}
+        />
+
+        {isCaptainOrAdmin && !period && (
           <div className={layout.asOfFilter}>
             <label htmlFor="as-of-input">Срез на дату</label>
             <DateInput

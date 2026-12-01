@@ -1,0 +1,95 @@
+import type { AdminSource } from '@/shared/api';
+import { useState, type FormEvent } from 'react';
+import { useUpdateSource } from './useAdminSources';
+
+interface SourceCardProps {
+  source: AdminSource;
+}
+
+export function SourceCard({ source }: SourceCardProps): React.JSX.Element {
+  const [enabled, setEnabled] = useState(source.enabled);
+  const [priority, setPriority] = useState(String(source.priority));
+  const [baseUrl, setBaseUrl] = useState(source.base_url ?? '');
+  const [sportTypes, setSportTypes] = useState(source.sport_types ?? '');
+  const [saved, setSaved] = useState(false);
+  const mutation = useUpdateSource();
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    setSaved(false);
+    mutation.mutate(
+      {
+        id: source.id,
+        body: {
+          enabled,
+          priority: Number(priority),
+          base_url: baseUrl.trim() || null,
+          sport_types: sportTypes.trim() || null,
+        },
+      },
+      { onSuccess: () => setSaved(true) },
+    );
+  };
+
+  return (
+    <form className="card card--pad stack" onSubmit={submit} aria-label={`Источник ${source.name}`}>
+      <div className="row row--between">
+        <div>
+          <h2 className="h2">{source.name}</h2>
+          <div className="small muted">Платформа: {source.platform || '—'}</div>
+        </div>
+        <span className={enabled ? 'chip chip--sm chip--brand' : 'chip chip--sm chip--muted'}>
+          {enabled ? 'Включён' : 'Выключен'}
+        </span>
+      </div>
+      <div className="admin-form-grid">
+        <label className="field">
+          Базовый URL
+          <input
+            className="input input--sm"
+            type="url"
+            value={baseUrl}
+            onChange={(e) => setBaseUrl(e.target.value)}
+          />
+        </label>
+        <label className="field">
+          Приоритет
+          <input
+            className="input input--sm"
+            type="number"
+            required
+            value={priority}
+            onChange={(e) => setPriority(e.target.value)}
+          />
+        </label>
+        <label className="field">
+          Виды спорта (через запятую)
+          <input
+            className="input input--sm"
+            value={sportTypes}
+            onChange={(e) => setSportTypes(e.target.value)}
+          />
+        </label>
+      </div>
+      <label className="admin-check">
+        <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+        Источник включён
+      </label>
+      {mutation.error && (
+        <div className="admin-notice" data-error role="alert">
+          {mutation.error.message}
+        </div>
+      )}
+      {saved && !mutation.error && (
+        <div className="admin-notice" role="status">
+          Изменения сохранены
+        </div>
+      )}
+      <div className="admin-actions">
+        <button type="submit" className="btn btn--sm btn--primary" disabled={mutation.isPending}>
+          Сохранить
+        </button>
+      </div>
+    </form>
+  );
+}

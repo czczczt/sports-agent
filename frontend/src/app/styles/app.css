@@ -466,3 +466,33 @@ a.chip--run:hover {
 .confirm-dialog::backdrop {
   background: rgba(0, 0, 0, 0.65);
 }
+
+.admin-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-12px);
+  align-items: end;
+}
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8px);
+  align-items: center;
+}
+.admin-notice {
+  padding: var(--space-8px) var(--space-12px);
+  border-radius: var(--radius-6px);
+  font-size: 13px;
+  background: var(--brand-soft);
+  color: var(--status-counted);
+}
+.admin-notice[data-error] {
+  background: var(--status-error-soft);
+  color: var(--status-error);
+}
+.admin-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8px);
+  font-size: 14px;
+}
