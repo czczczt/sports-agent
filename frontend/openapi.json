@@ -163,6 +163,58 @@
         }
       }
     },
+    "/api/auth/change-password": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Change Password",
+        "operationId": "change_password_api_auth_change_password_post",
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/me": {
       "get": {
         "tags": [
@@ -2919,8 +2971,9 @@
           "admin-races"
         ],
         "summary": "Manual Upload Protocol",
-        "description": "Ручная загрузка результатов протокола (SPEC v1.3 §2, §3.2, §3.5).\n\nКапитан может загружать результаты только для своего вида спорта (иначе 403).",
+        "description": "Устарело: используй manual-import/preview и manual-import/confirm. Ручная загрузка JSON без общих проверок (SPEC v1.3 §2, §3.2, §3.5).\n\nКапитан может загружать результаты только для своего вида спорта (иначе 403).",
         "operationId": "manual_upload_protocol_api_admin_races__race_id__manual_upload_post",
+        "deprecated": true,
         "parameters": [
           {
             "name": "race_id",
@@ -3024,6 +3077,144 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DeleteProtocolResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/races/{race_id}/manual-import/preview": {
+      "post": {
+        "tags": [
+          "admin-races"
+        ],
+        "summary": "Preview Manual Import",
+        "description": "Разбирает CSV/XLSX, показывает предпросмотр и проверки; данные сайта не меняются, строки уходят в черновик на 24 часа.",
+        "operationId": "preview_manual_import_api_admin_races__race_id__manual_import_preview_post",
+        "parameters": [
+          {
+            "name": "race_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Race Id"
+            }
+          },
+          {
+            "name": "sid",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_preview_manual_import_api_admin_races__race_id__manual_import_preview_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManualImportPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/races/{race_id}/manual-import/confirm": {
+      "post": {
+        "tags": [
+          "admin-races"
+        ],
+        "summary": "Confirm Manual Import",
+        "description": "Идемпотентно записывает черновик через общий конвейер и пересчитывает рейтинг; повтор того же токена возвращает прежний итог.",
+        "operationId": "confirm_manual_import_api_admin_races__race_id__manual_import_confirm_post",
+        "parameters": [
+          {
+            "name": "race_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Race Id"
+            }
+          },
+          {
+            "name": "sid",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManualImportConfirm"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManualImportResult"
                 }
               }
             }
@@ -6284,6 +6475,9 @@
           }
         },
         "type": "object",
+        "required": [
+          "captain_not_employee_changes"
+        ],
         "title": "AdminSummaryResponse"
       },
       "AdminUserCreate": {
@@ -6477,7 +6671,8 @@
           "id",
           "username",
           "role",
-          "status"
+          "status",
+          "captain_sports"
         ],
         "title": "AdminUserOut"
       },
@@ -7618,6 +7813,31 @@
         ],
         "title": "Body_import_athletes_roster_api_admin_athletes_import_post"
       },
+      "Body_preview_manual_import_api_admin_races__race_id__manual_import_preview_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          },
+          "mapping": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mapping"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_preview_manual_import_api_admin_races__race_id__manual_import_preview_post"
+      },
       "CaptainNotEmployeeItem": {
         "properties": {
           "audit_id": {
@@ -7683,6 +7903,28 @@
           "created_at"
         ],
         "title": "CaptainNotEmployeeItem"
+      },
+      "ChangePasswordRequest": {
+        "properties": {
+          "current_password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Current Password"
+          },
+          "new_password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 10,
+            "title": "New Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "ChangePasswordRequest"
       },
       "ClearResult": {
         "properties": {
@@ -8498,6 +8740,24 @@
         ],
         "title": "EventSeriesAttachRequest"
       },
+      "ExistingRows": {
+        "properties": {
+          "manual_rows": {
+            "type": "integer",
+            "title": "Manual Rows"
+          },
+          "foreign_rows": {
+            "type": "integer",
+            "title": "Foreign Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "manual_rows",
+          "foreign_rows"
+        ],
+        "title": "ExistingRows"
+      },
       "GoldenInput": {
         "properties": {
           "raw_id": {
@@ -8594,6 +8854,34 @@
         ],
         "title": "KnownStart"
       },
+      "LinkingStats": {
+        "properties": {
+          "linked": {
+            "type": "integer",
+            "title": "Linked"
+          },
+          "ambiguous": {
+            "type": "integer",
+            "title": "Ambiguous"
+          },
+          "new_athletes": {
+            "type": "integer",
+            "title": "New Athletes"
+          },
+          "unlinked": {
+            "type": "integer",
+            "title": "Unlinked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "linked",
+          "ambiguous",
+          "new_athletes",
+          "unlinked"
+        ],
+        "title": "LinkingStats"
+      },
       "LoginRequest": {
         "properties": {
           "username": {
@@ -8611,6 +8899,252 @@
           "password"
         ],
         "title": "LoginRequest"
+      },
+      "ManualImportConfirm": {
+        "properties": {
+          "draft_token": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Draft Token"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "draft_token"
+        ],
+        "title": "ManualImportConfirm"
+      },
+      "ManualImportPreview": {
+        "properties": {
+          "file_name": {
+            "type": "string",
+            "title": "File Name"
+          },
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Columns"
+          },
+          "mapping": {
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "place",
+                "place_gender",
+                "bib",
+                "full_name",
+                "last_name",
+                "first_name",
+                "birth_year",
+                "gender",
+                "club",
+                "city",
+                "finish_time",
+                "status",
+                "external_participant_id"
+              ]
+            },
+            "type": "object",
+            "title": "Mapping"
+          },
+          "mapping_source": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "manual"
+            ],
+            "title": "Mapping Source"
+          },
+          "missing_required": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "place",
+                "place_gender",
+                "bib",
+                "full_name",
+                "last_name",
+                "first_name",
+                "birth_year",
+                "gender",
+                "club",
+                "city",
+                "finish_time",
+                "status",
+                "external_participant_id"
+              ]
+            },
+            "type": "array",
+            "title": "Missing Required"
+          },
+          "rows_total": {
+            "type": "integer",
+            "title": "Rows Total"
+          },
+          "rows_valid": {
+            "type": "integer",
+            "title": "Rows Valid"
+          },
+          "preview_rows": {
+            "items": {
+              "$ref": "#/components/schemas/PreviewRow"
+            },
+            "type": "array",
+            "title": "Preview Rows"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/RowIssue"
+            },
+            "type": "array",
+            "title": "Errors"
+          },
+          "errors_total": {
+            "type": "integer",
+            "title": "Errors Total"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/RowIssue"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "warnings_total": {
+            "type": "integer",
+            "title": "Warnings Total"
+          },
+          "validation_ok": {
+            "type": "boolean",
+            "title": "Validation Ok"
+          },
+          "validation_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validation Error"
+          },
+          "linking": {
+            "$ref": "#/components/schemas/LinkingStats"
+          },
+          "existing": {
+            "$ref": "#/components/schemas/ExistingRows"
+          },
+          "can_confirm": {
+            "type": "boolean",
+            "title": "Can Confirm"
+          },
+          "draft_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft Token"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file_name",
+          "columns",
+          "mapping",
+          "mapping_source",
+          "missing_required",
+          "rows_total",
+          "rows_valid",
+          "preview_rows",
+          "errors",
+          "errors_total",
+          "warnings",
+          "warnings_total",
+          "validation_ok",
+          "validation_error",
+          "linking",
+          "existing",
+          "can_confirm",
+          "draft_token",
+          "expires_at"
+        ],
+        "title": "ManualImportPreview"
+      },
+      "ManualImportResult": {
+        "properties": {
+          "race_id": {
+            "type": "integer",
+            "title": "Race Id"
+          },
+          "imported_rows": {
+            "type": "integer",
+            "title": "Imported Rows"
+          },
+          "removed_rows": {
+            "type": "integer",
+            "title": "Removed Rows"
+          },
+          "total_count": {
+            "type": "integer",
+            "title": "Total Count"
+          },
+          "linked_rows": {
+            "type": "integer",
+            "title": "Linked Rows"
+          },
+          "rating_recalculated": {
+            "type": "boolean",
+            "title": "Rating Recalculated"
+          },
+          "rating_version_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating Version Id"
+          },
+          "replayed": {
+            "type": "boolean",
+            "title": "Replayed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "race_id",
+          "imported_rows",
+          "removed_rows",
+          "total_count",
+          "linked_rows",
+          "rating_recalculated",
+          "rating_version_id",
+          "replayed"
+        ],
+        "title": "ManualImportResult"
       },
       "ManualProtocolRow": {
         "properties": {
@@ -9072,6 +9606,137 @@
           "planned_date_start"
         ],
         "title": "PlannedEventCreate"
+      },
+      "PreviewRow": {
+        "properties": {
+          "line": {
+            "type": "integer",
+            "title": "Line"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          },
+          "place_gender": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place Gender"
+          },
+          "bib": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bib"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "birth_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth Year"
+          },
+          "gender": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender"
+          },
+          "club": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Club"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "finish_time_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finish Time S"
+          },
+          "external_participant_id": {
+            "type": "string",
+            "title": "External Participant Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "line",
+          "place",
+          "place_gender",
+          "bib",
+          "full_name",
+          "birth_year",
+          "gender",
+          "club",
+          "city",
+          "status",
+          "finish_time_s",
+          "external_participant_id"
+        ],
+        "title": "PreviewRow"
       },
       "ProtocolSample": {
         "properties": {
@@ -10901,6 +11566,36 @@
           "updated"
         ],
         "title": "RosterImportResult"
+      },
+      "RowIssue": {
+        "properties": {
+          "row": {
+            "type": "integer",
+            "title": "Row"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "row",
+          "field",
+          "message"
+        ],
+        "title": "RowIssue"
       },
       "RunDetail": {
         "properties": {

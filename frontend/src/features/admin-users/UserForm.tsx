@@ -25,7 +25,7 @@ export function UserForm({ user, onClose }: UserFormProps): React.JSX.Element {
   const [displayName, setDisplayName] = useState(user.display_name ?? '');
   const [athleteId, setAthleteId] = useState(user.athlete_id == null ? '' : String(user.athlete_id));
   const [sports, setSports] = useState<Sport[]>(() =>
-    userSports.filter((sport) => (user.captain_sports ?? []).includes(sport)),
+    userSports.filter((sport) => user.captain_sports.includes(sport)),
   );
   const [saved, setSaved] = useState(false);
   const mutation = useUpdateUser();

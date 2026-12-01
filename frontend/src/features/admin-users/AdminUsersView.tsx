@@ -90,7 +90,7 @@ function UsersPanel(): React.JSX.Element {
                           <td>{user.display_name || '—'}</td>
                           <td>{labelOf(roleOptions, user.role)}</td>
                           <td>{labelOf(statusOptions, user.status)}</td>
-                          <td>{(user.captain_sports ?? []).map(sportTitle).join(', ') || '—'}</td>
+                          <td>{user.captain_sports.map(sportTitle).join(', ') || '—'}</td>
                           <td>{user.city || '—'}</td>
                           <td className="nowrap">{dateRu(user.created_at)}</td>
                           <td className="right">

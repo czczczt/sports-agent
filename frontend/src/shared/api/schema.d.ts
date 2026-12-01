@@ -55,6 +55,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/change-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change Password */
+        post: operations["change_password_api_auth_change_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/me": {
         parameters: {
             query?: never;
@@ -732,7 +749,8 @@ export interface paths {
         put?: never;
         /**
          * Manual Upload Protocol
-         * @description Ручная загрузка результатов протокола (SPEC v1.3 §2, §3.2, §3.5).
+         * @deprecated
+         * @description Устарело: используй manual-import/preview и manual-import/confirm. Ручная загрузка JSON без общих проверок (SPEC v1.3 §2, §3.2, §3.5).
          *
          *     Капитан может загружать результаты только для своего вида спорта (иначе 403).
          */
@@ -760,6 +778,46 @@ export interface paths {
          *     Капитану удаление протокола ЗАПРЕЩЕНО (403 Forbidden). Доступно только администратору.
          */
         delete: operations["delete_race_protocol_api_admin_races__race_id__protocol_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/races/{race_id}/manual-import/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Manual Import
+         * @description Разбирает CSV/XLSX, показывает предпросмотр и проверки; данные сайта не меняются, строки уходят в черновик на 24 часа.
+         */
+        post: operations["preview_manual_import_api_admin_races__race_id__manual_import_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/races/{race_id}/manual-import/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Manual Import
+         * @description Идемпотентно записывает черновик через общий конвейер и пересчитывает рейтинг; повтор того же токена возвращает прежний итог.
+         */
+        post: operations["confirm_manual_import_api_admin_races__race_id__manual_import_confirm_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1547,7 +1605,7 @@ export interface components {
         /** AdminSummaryResponse */
         AdminSummaryResponse: {
             /** Captain Not Employee Changes */
-            captain_not_employee_changes?: components["schemas"]["CaptainNotEmployeeItem"][];
+            captain_not_employee_changes: components["schemas"]["CaptainNotEmployeeItem"][];
             /**
              * Pending Access Requests Count
              * @default 0
@@ -1622,7 +1680,7 @@ export interface components {
             /** City */
             city?: string | null;
             /** Captain Sports */
-            captain_sports?: string[];
+            captain_sports: string[];
             /** Created At */
             created_at?: string | null;
         };
@@ -1953,6 +2011,13 @@ export interface components {
             /** File */
             file: string;
         };
+        /** Body_preview_manual_import_api_admin_races__race_id__manual_import_preview_post */
+        Body_preview_manual_import_api_admin_races__race_id__manual_import_preview_post: {
+            /** File */
+            file: string;
+            /** Mapping */
+            mapping?: string | null;
+        };
         /** CaptainNotEmployeeItem */
         CaptainNotEmployeeItem: {
             /** Audit Id */
@@ -1974,6 +2039,13 @@ export interface components {
             created_at: string;
             /** Comment */
             comment?: string | null;
+        };
+        /** ChangePasswordRequest */
+        ChangePasswordRequest: {
+            /** Current Password */
+            current_password: string;
+            /** New Password */
+            new_password: string;
         };
         /** ClearResult */
         ClearResult: {
@@ -2230,6 +2302,13 @@ export interface components {
             /** Series Id */
             series_id: number;
         };
+        /** ExistingRows */
+        ExistingRows: {
+            /** Manual Rows */
+            manual_rows: number;
+            /** Foreign Rows */
+            foreign_rows: number;
+        };
         /** GoldenInput */
         GoldenInput: {
             /** Raw Id */
@@ -2262,12 +2341,91 @@ export interface components {
             /** Event Code */
             event_code: string;
         };
+        /** LinkingStats */
+        LinkingStats: {
+            /** Linked */
+            linked: number;
+            /** Ambiguous */
+            ambiguous: number;
+            /** New Athletes */
+            new_athletes: number;
+            /** Unlinked */
+            unlinked: number;
+        };
         /** LoginRequest */
         LoginRequest: {
             /** Username */
             username: string;
             /** Password */
             password: string;
+        };
+        /** ManualImportConfirm */
+        ManualImportConfirm: {
+            /** Draft Token */
+            draft_token: string;
+        };
+        /** ManualImportPreview */
+        ManualImportPreview: {
+            /** File Name */
+            file_name: string;
+            /** Columns */
+            columns: string[];
+            /** Mapping */
+            mapping: {
+                [key: string]: "place" | "place_gender" | "bib" | "full_name" | "last_name" | "first_name" | "birth_year" | "gender" | "club" | "city" | "finish_time" | "status" | "external_participant_id";
+            };
+            /**
+             * Mapping Source
+             * @enum {string}
+             */
+            mapping_source: "auto" | "manual";
+            /** Missing Required */
+            missing_required: ("place" | "place_gender" | "bib" | "full_name" | "last_name" | "first_name" | "birth_year" | "gender" | "club" | "city" | "finish_time" | "status" | "external_participant_id")[];
+            /** Rows Total */
+            rows_total: number;
+            /** Rows Valid */
+            rows_valid: number;
+            /** Preview Rows */
+            preview_rows: components["schemas"]["PreviewRow"][];
+            /** Errors */
+            errors: components["schemas"]["RowIssue"][];
+            /** Errors Total */
+            errors_total: number;
+            /** Warnings */
+            warnings: components["schemas"]["RowIssue"][];
+            /** Warnings Total */
+            warnings_total: number;
+            /** Validation Ok */
+            validation_ok: boolean;
+            /** Validation Error */
+            validation_error: string | null;
+            linking: components["schemas"]["LinkingStats"];
+            existing: components["schemas"]["ExistingRows"];
+            /** Can Confirm */
+            can_confirm: boolean;
+            /** Draft Token */
+            draft_token: string | null;
+            /** Expires At */
+            expires_at: string | null;
+        };
+        /** ManualImportResult */
+        ManualImportResult: {
+            /** Race Id */
+            race_id: number;
+            /** Imported Rows */
+            imported_rows: number;
+            /** Removed Rows */
+            removed_rows: number;
+            /** Total Count */
+            total_count: number;
+            /** Linked Rows */
+            linked_rows: number;
+            /** Rating Recalculated */
+            rating_recalculated: boolean;
+            /** Rating Version Id */
+            rating_version_id: number | null;
+            /** Replayed */
+            replayed: boolean;
         };
         /** ManualProtocolRow */
         ManualProtocolRow: {
@@ -2407,6 +2565,33 @@ export interface components {
             series_id?: number | null;
             /** Races */
             races?: components["schemas"]["PlannedDistanceCreate"][];
+        };
+        /** PreviewRow */
+        PreviewRow: {
+            /** Line */
+            line: number;
+            /** Place */
+            place: number | null;
+            /** Place Gender */
+            place_gender: number | null;
+            /** Bib */
+            bib: string | null;
+            /** Full Name */
+            full_name: string;
+            /** Birth Year */
+            birth_year: number | null;
+            /** Gender */
+            gender: string | null;
+            /** Club */
+            club: string | null;
+            /** City */
+            city: string | null;
+            /** Status */
+            status: string | null;
+            /** Finish Time S */
+            finish_time_s: number | null;
+            /** External Participant Id */
+            external_participant_id: string;
         };
         /** ProtocolSample */
         ProtocolSample: {
@@ -2917,6 +3102,15 @@ export interface components {
              */
             errors: string[];
         };
+        /** RowIssue */
+        RowIssue: {
+            /** Row */
+            row: number;
+            /** Field */
+            field: string | null;
+            /** Message */
+            message: string;
+        };
         /** RunDetail */
         RunDetail: {
             /** Id */
@@ -3277,6 +3471,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RevokedResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_password_api_auth_change_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                sid?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -4688,6 +4915,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeleteProtocolResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_manual_import_api_admin_races__race_id__manual_import_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                race_id: number;
+            };
+            cookie?: {
+                sid?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_preview_manual_import_api_admin_races__race_id__manual_import_preview_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManualImportPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_manual_import_api_admin_races__race_id__manual_import_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                race_id: number;
+            };
+            cookie?: {
+                sid?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualImportConfirm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManualImportResult"];
                 };
             };
             /** @description Validation Error */

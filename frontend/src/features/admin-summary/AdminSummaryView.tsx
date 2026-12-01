@@ -51,7 +51,7 @@ function SummaryPanel(): React.JSX.Element {
               <h2 id="not-employee-log" className="h2">
                 Переводы в «не сотрудник» капитанами
               </h2>
-              {(data.captain_not_employee_changes ?? []).length === 0 ? (
+              {data.captain_not_employee_changes.length === 0 ? (
                 <EmptyState title="Переводов не было" text="Капитаны пока не меняли статус спортсменов." />
               ) : (
                 <div className="card table-wrap">
@@ -66,7 +66,7 @@ function SummaryPanel(): React.JSX.Element {
                       </tr>
                     </thead>
                     <tbody>
-                      {(data.captain_not_employee_changes ?? []).map((item) => (
+                      {data.captain_not_employee_changes.map((item) => (
                         <tr key={item.audit_id}>
                           <td className="nowrap">{dateTimeRu(item.created_at)}</td>
                           <td>

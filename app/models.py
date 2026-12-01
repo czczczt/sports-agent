@@ -419,6 +419,11 @@ class PasswordResetConfirm(BaseModel):
     new_password: str = Field(min_length=10)
 
 
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=10, max_length=128)
+
+
 class AccessRequestOut(BaseModel):
     id: int
     username: str
@@ -605,7 +610,7 @@ class AdminUserOut(BaseModel):
     display_name: str | None = None
     athlete_id: int | None = None
     city: str | None = None
-    captain_sports: list[str] = Field(default_factory=list)
+    captain_sports: list[str]
     created_at: str | None = None
 
 
@@ -720,7 +725,7 @@ class CaptainNotEmployeeItem(BaseModel):
 
 
 class AdminSummaryResponse(BaseModel):
-    captain_not_employee_changes: list[CaptainNotEmployeeItem] = Field(default_factory=list)
+    captain_not_employee_changes: list[CaptainNotEmployeeItem]
     pending_access_requests_count: int = 0
     pending_reports_count: int = 0
     unverified_top_n_count: int = 0
