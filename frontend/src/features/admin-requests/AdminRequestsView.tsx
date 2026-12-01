@@ -56,9 +56,11 @@ export function AdminRequestsView(): React.JSX.Element {
         <p className="small muted">
           Для просмотра и утверждения заявок требуется учётная запись администратора или капитана.
         </p>
-        <button type="button" className="btn btn--primary" onClick={openAuthModal}>
-          Войти
-        </button>
+        {!user && (
+          <button type="button" className="btn btn--primary" onClick={openAuthModal}>
+            Войти
+          </button>
+        )}
       </div>
     );
   }

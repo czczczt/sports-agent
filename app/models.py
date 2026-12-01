@@ -1,8 +1,14 @@
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
+from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from typing_extensions import NotRequired, TypedDict
+
+from app.core.setting_specs import SettingKey, validate_setting_value
+from app.modules.rating.distance_classes import DistanceClass
+
+CaptainSport = Literal["run", "ski", "biathlon", "triathlon", "trail"]
 
 
 class AthleteCandidate(BaseModel):
@@ -262,10 +268,13 @@ class LoginRequest(BaseModel):
     password: str
 
 
-class AuthResponse(BaseModel):
-    access_token: str
-    token_type: str = "bearer"
-    user: UserOut
+class SessionOut(BaseModel):
+    public_id: UUID
+    created_at: datetime
+    last_seen_at: datetime
+    absolute_expires_at: datetime
+    user_agent: str | None = None
+    current: bool
 
 
 class RatingRow(BaseModel):
@@ -277,7 +286,13 @@ class RatingRow(BaseModel):
     points: float
     best_points: float | None = None
     starts_count: int = 0
-    rank_delta: int | None = None
+    rank_delta: int | None = Field(
+        default=None,
+        description=(
+            "Изменение места относительно снимка за ~30 дней (положительное: вверх). "
+            "Для архивных периодов (period=год или ski_YYYY_YY) всегда null."
+        ),
+    )
 
 
 class RatingPageResponse(BaseModel):
@@ -330,25 +345,13 @@ class RaceInfo(BaseModel):
     distance_m: int | None = None
 
 
-class RaceRatingLeader(BaseModel):
-    athlete_id: int
-    result_id: int
-    full_name_raw: str
-    rating_rank: int
-    rating_points: float
-    rating_starts: int
-    place_abs: int | None = None
-    chip_time_s: float | None = None
-    gun_time_s: float | None = None
-
-
 class RacePageResponse(BaseModel):
     race: RaceInfo
     event: EventItem | None = None
     results: list[RaceProtocolItem]
     pinned_athlete_result: RaceProtocolItem | None = None
     competition: CompetitionDistribution | None = None
-    rating_leaders: list[RaceRatingLeader] = []
+    finishers_count: int | None = None
     sber_finishers_count: int | None = None
 
 
@@ -386,7 +389,7 @@ class ReportOut(BaseModel):
 class RegisterRequest(BaseModel):
     username: str = Field(min_length=3, max_length=100)
     email: str = Field(min_length=3, max_length=255)
-    password: str = Field(min_length=6)
+    password: str = Field(min_length=10)
     first_name: str = Field(min_length=1, max_length=100)
     last_name: str = Field(min_length=1, max_length=100)
     middle_name: str | None = None
@@ -413,7 +416,12 @@ class PasswordResetRequest(BaseModel):
 
 class PasswordResetConfirm(BaseModel):
     token: str = Field(min_length=10)
-    new_password: str = Field(min_length=6)
+    new_password: str = Field(min_length=10)
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=10, max_length=128)
 
 
 class AccessRequestOut(BaseModel):
@@ -438,6 +446,10 @@ class AccessRequestDecision(BaseModel):
     athlete_id: int | None = None
     create_athlete: bool | None = None
     comment: str | None = None
+
+
+class PendingAccessRequestsCount(BaseModel):
+    pending: int
 
 
 class AdminAthleteDetail(BaseModel):
@@ -534,8 +546,8 @@ class VerifyQueueDecisionResponse(BaseModel):
 
 
 class AdminRaceUpdate(BaseModel):
-    scoring_class: str | None = None
-    distance_class_override: str | None = None
+    scoring_class: DistanceClass | None = None
+    distance_class_override: DistanceClass | None = None
     elevation_gain_m: float | None = None
     is_rl_series: bool | None = None
     sport: str | None = None
@@ -547,8 +559,8 @@ class AdminRaceDetail(BaseModel):
     competition_id: int
     name: str | None = None
     sport: str | None = None
-    scoring_class: str | None = None
-    distance_class_override: str | None = None
+    scoring_class: DistanceClass | None = None
+    distance_class_override: DistanceClass | None = None
     distance_m: int | None = None
     distance_km_raw: float | None = None
     elevation_gain_m: float | None = None
@@ -597,28 +609,67 @@ class AdminUserOut(BaseModel):
     status: str
     display_name: str | None = None
     athlete_id: int | None = None
-    captain_sports: list[str] = Field(default_factory=list)
+    city: str | None = None
+    captain_sports: list[str]
     created_at: str | None = None
 
 
+class AdminUserCreate(BaseModel):
+    username: str = Field(min_length=3, max_length=100)
+    email: str | None = Field(default=None, min_length=3, max_length=255, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    password: str = Field(min_length=10, max_length=128)
+    role: Literal["user", "captain", "admin"] = "user"
+    display_name: str | None = Field(default=None, max_length=200)
+    city: str | None = Field(default=None, max_length=100)
+    athlete_id: int | None = Field(default=None, ge=1)
+    captain_sports: list[CaptainSport] = Field(default_factory=list)
+    status: Literal["active", "blocked"] = "active"
+
+    @field_validator("username", "display_name", "city")
+    @classmethod
+    def strip_text(cls, v: str | None) -> str | None:
+        v = v.strip() if v else v
+        return v or None
+
+    @field_validator("email")
+    @classmethod
+    def lower_email(cls, v: str | None) -> str | None:
+        return v.strip().lower() if v else None
+
+    @model_validator(mode="after")
+    def check_captain_sports(self) -> "AdminUserCreate":
+        if self.role != "captain" and self.captain_sports:
+            raise ValueError("captain_sports допустимы только для роли captain")
+        return self
+
+
 class AdminUserUpdate(BaseModel):
-    role: str | None = None
-    status: str | None = None
+    role: Literal["user", "captain", "admin"] | None = None
+    status: Literal["active", "blocked"] | None = None
     display_name: str | None = None
     athlete_id: int | None = None
-    captain_sports: list[str] | None = None
+    captain_sports: list[CaptainSport] | None = None
 
 
 class AdminSettingItem(BaseModel):
     key: str
     value: Any
+    value_type: Literal["integer", "number", "string"] | None = None
+    minimum: float | None = None
+    maximum: float | None = None
+    choices: list[str] | None = None
     updated_at: str | None = None
     updated_by: int | None = None
 
 
 class AdminSettingUpdate(BaseModel):
-    key: str
+    key: SettingKey
     value: Any
+
+    @model_validator(mode="after")
+    def check_value(self) -> "AdminSettingUpdate":
+        self.value = validate_setting_value(self.key, self.value)
+        return self
 
 
 class AdminSourceOut(BaseModel):
@@ -632,10 +683,34 @@ class AdminSourceOut(BaseModel):
 
 
 class AdminSourceUpdate(BaseModel):
+    name: str | None = Field(default=None, max_length=100)
+    platform: str | None = Field(default=None, description="Адаптер из app.pipeline.sources.SOURCE_CONFIG")
     enabled: bool | None = None
     priority: int | None = None
     sport_types: str | None = None
     base_url: str | None = None
+
+    @field_validator("name")
+    @classmethod
+    def check_name(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        v = v.strip()
+        if not v:
+            raise ValueError("Название источника не может быть пустым")
+        return v
+
+    @field_validator("platform")
+    @classmethod
+    def check_platform(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        from app.pipeline.sources import SOURCE_CONFIG
+
+        platforms = sorted({config[1] for config in SOURCE_CONFIG.values()})
+        if v not in platforms:
+            raise ValueError(f"Неизвестная платформа: {v}. Допустимы: {', '.join(platforms)}")
+        return v
 
 
 class CaptainNotEmployeeItem(BaseModel):
@@ -650,7 +725,7 @@ class CaptainNotEmployeeItem(BaseModel):
 
 
 class AdminSummaryResponse(BaseModel):
-    captain_not_employee_changes: list[CaptainNotEmployeeItem] = Field(default_factory=list)
+    captain_not_employee_changes: list[CaptainNotEmployeeItem]
     pending_access_requests_count: int = 0
     pending_reports_count: int = 0
     unverified_top_n_count: int = 0

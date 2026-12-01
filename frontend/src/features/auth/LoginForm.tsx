@@ -1,4 +1,4 @@
-import { ApiError } from '@/shared/api';
+import { authErrorMessage } from '@/shared/api';
 import { useAuth } from '@/shared/session';
 import { useState, type FormEvent } from 'react';
 
@@ -22,13 +22,7 @@ export function LoginForm({ switchMode }: AuthFormProps): React.JSX.Element {
     try {
       await login(loginUsername.trim(), loginPassword);
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.detail);
-      } else if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError('Ошибка при входе');
-      }
+      setError(authErrorMessage(err, 'Ошибка при входе'));
     } finally {
       setSubmitting(false);
     }

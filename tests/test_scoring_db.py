@@ -69,7 +69,7 @@ class ScoringDatabaseTests(unittest.TestCase):
         fin = self.add_result()
         recalculate(self.con)
         original = get_score(self.con, fin)
-        self.con.execute("UPDATE norm SET value = 1800 WHERE distance_class = '10000m' AND gender = 'M'")
+        self.con.execute("UPDATE rating_norm SET value = 1800 WHERE distance_class = '10000m' AND gender = 'M'")
         seed_norms(self.con)  # seeded defaults must not overwrite admin-maintained norms
         recalculate(self.con, 'run-v2')
         self.assertEqual(get_score(self.con, fin), original)

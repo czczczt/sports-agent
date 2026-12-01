@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, Depends, FastAPI, Request
@@ -19,22 +20,27 @@ from app.api.auth import router as auth_router
 from app.api.bulk_collection import router as bulk_collection_router
 from app.api.events import router as events_router
 from app.api.health import router as health_router
+from app.api.manual_import import router as manual_import_router
 from app.api.races import router as races_router
 from app.api.rating import router as rating_router
 from app.api.reports import router as reports_router
 from app.api.runs import router as runs_router
 from app.api.status import router as status_router
 from app.api.verify_queue import router as verify_queue_router
-from app.config import APP_HOST, APP_PORT, DATABASE_URL
+from app.config import APP_HOST, APP_PORT, COOKIE_SECURE, DATABASE_URL, FRONTEND_BASE_URL, cookie_config_warnings
 from app.core.database import async_postgres_url
 from app.frontend import mount_frontend
 from app.modules.athletes.exceptions import AthleteNotFound
 from app.recipe_agent.api import router as recipe_review_router
 
+logger = logging.getLogger(__name__)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Жизненный цикл приложения: инициализация пула PostgreSQL при старте."""
+    for warning in cookie_config_warnings(FRONTEND_BASE_URL, COOKIE_SECURE):
+        logger.warning(warning)
     engine = create_async_engine(
         async_postgres_url(DATABASE_URL),
         pool_pre_ping=True,
@@ -80,6 +86,7 @@ for domain_router in (
     admin_athletes_router,
     admin_events_router,
     admin_races_router,
+    manual_import_router,
     admin_users_router,
     admin_settings_router,
     admin_sources_router,
@@ -92,11 +99,7 @@ for domain_router in (
 api.include_router(protected_api)
 app.include_router(api)
 
-for legacy_router in (athletes_router, events_router, races_router):
-    app.include_router(
-        legacy_router, dependencies=[Depends(get_current_user)], include_in_schema=False
-    )
-app.include_router(agent_review_router, dependencies=[Depends(get_current_user)])
+app.include_router(agent_review_router)
 app.include_router(recipe_review_router)
 
 

@@ -126,7 +126,7 @@ async def get_event_by_id(conn: EventsWebRepository, event_id: int) -> EventItem
     )
 
 
-def _row_to_protocol_item(r: dict, dist_m: int | None) -> RaceProtocolItem:
+def _row_to_protocol_item(r: dict, dist_m: int | None, privileged: bool = False) -> RaceProtocolItem:
     official_time_s = r.get("official_time_s")
     time_s = r["chip_time_s"] if r["chip_time_s"] is not None else r["gun_time_s"]
     if official_time_s is not None and (r.get("place_by") == "official" or time_s is None):
@@ -138,15 +138,16 @@ def _row_to_protocol_item(r: dict, dist_m: int | None) -> RaceProtocolItem:
         display_age = raw_age
     is_employee = bool(r.get("athlete_id"))
     pts = r.get("points")
+    full_name = r["full_name_raw"] if privileged else (r.get("athlete_display_name") or r["full_name_raw"])
     return RaceProtocolItem(
         result_id=r["result_id"],
         athlete_id=r["athlete_id"] if is_employee else None,
         bib=r["bib"] if is_employee else None,
-        full_name_raw=r["full_name_raw"] if is_employee else "Участник",
+        full_name_raw=full_name if is_employee else "Участник",
         gender=r["gender"],
         age=display_age,
         birth_year=r["birth_year"],
-        club_raw=clean_club(r["club_raw"]) if is_employee else None,
+        club_raw=clean_club(r["club_raw"]) if is_employee and privileged else None,
         place_abs=r["place_abs"],
         place_gender=r["place_gender"],
         chip_time_s=r["chip_time_s"],
@@ -166,6 +167,7 @@ async def get_race_results(
     limit: int = 300,
     offset: int = 0,
     employees_only: bool = False,
+    privileged: bool = False,
 ) -> list[RaceProtocolItem]:
     race = await conn.race(race_id)
     dist_m = race["distance_m"] if race else None
@@ -174,14 +176,26 @@ async def get_race_results(
         search_query,
         limit,
         offset,
-        employees_only=employees_only,
+        employees_only=employees_only or not privileged,
+        privileged=privileged,
     )
 
-    return [_row_to_protocol_item(r, dist_m) for r in rows]
+    return [_row_to_protocol_item(r, dist_m, privileged) for r in rows]
+
+
+async def resolve_highlight_athlete(
+    conn: EventsWebRepository,
+    athlete_id: int | None,
+    privileged: bool,
+    viewer_athlete_id: int | None,
+) -> int | None:
+    if athlete_id is None or privileged or athlete_id == viewer_athlete_id:
+        return athlete_id
+    return athlete_id if await conn.athlete_visible(athlete_id) else None
 
 
 async def get_athlete_race_result(
-    conn: EventsWebRepository, race_id: int, athlete_id: int
+    conn: EventsWebRepository, race_id: int, athlete_id: int, privileged: bool = False
 ) -> RaceProtocolItem | None:
     race = await conn.race_distance(race_id)
     dist_m = race["distance_m"] if race else None
@@ -190,16 +204,7 @@ async def get_athlete_race_result(
 
     if not row:
         return None
-    return _row_to_protocol_item(row, dist_m)
-
-
-async def get_race_rating_leaders(
-    conn: EventsWebRepository,
-    race_id: int,
-    limit: int = 3,
-) -> list[dict]:
-    rows = await conn.rating_leaders(race_id, limit)
-    return [dict(row) for row in rows]
+    return _row_to_protocol_item(row, dist_m, privileged)
 
 
 async def get_race_competition(
@@ -316,11 +321,14 @@ async def get_race_page(
     athlete_id: int | None = None,
     limit: int = 300,
     employees_only: bool = False,
+    privileged: bool = False,
+    viewer_athlete_id: int | None = None,
 ) -> dict[str, Any] | None:
     race_row = await conn.race(race_id)
     if not race_row:
         return None
 
+    athlete_id = await resolve_highlight_athlete(conn, athlete_id, privileged, viewer_athlete_id)
     event = await get_event_by_id(conn, event_id=race_row["event_id"])
     results = await get_race_results(
         conn,
@@ -329,12 +337,13 @@ async def get_race_page(
         limit=limit,
         offset=0,
         employees_only=employees_only,
+        privileged=privileged,
     )
 
     pinned = None
     if athlete_id and not search_query:
         athlete_item = await get_athlete_race_result(
-            conn, race_id=race_id, athlete_id=athlete_id
+            conn, race_id=race_id, athlete_id=athlete_id, privileged=privileged
         )
         if athlete_item and (
             athlete_item.place_abs is None or athlete_item.place_abs > 100
@@ -342,7 +351,8 @@ async def get_race_page(
             pinned = athlete_item
             results = [r for r in results if r.athlete_id != athlete_id]
 
-    sber_count = await conn.sber_finishers_count(race_id)
+    counts = await conn.race_counts(race_id)
+    finishers_count = counts["finishers"] or race_row.get("total_count") or 0
 
     return {
         "race": {**race_row, "name_raw": race_row["name_raw"] or "Дистанция"},
@@ -352,6 +362,6 @@ async def get_race_page(
         "competition": await get_race_competition(
             conn, race_id=race_id, athlete_id=athlete_id
         ),
-        "rating_leaders": await get_race_rating_leaders(conn, race_id=race_id),
-        "sber_finishers_count": sber_count,
+        "finishers_count": finishers_count,
+        "sber_finishers_count": counts["sber_finishers"],
     }

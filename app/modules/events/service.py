@@ -38,19 +38,22 @@ class EventService:
         limit: int = 300,
         offset: int = 0,
         employees_only: bool = False,
+        privileged: bool = False,
     ):
         return await events_service.get_race_results(
-            self.repository, race_id, search_query, limit, offset, employees_only
+            self.repository, race_id, search_query, limit, offset, employees_only, privileged
+        )
+
+    async def resolve_highlight_athlete(
+        self, athlete_id: int | None, privileged: bool, viewer_athlete_id: int | None
+    ):
+        return await events_service.resolve_highlight_athlete(
+            self.repository, athlete_id, privileged, viewer_athlete_id
         )
 
     async def get_athlete_race_result(self, race_id: int, athlete_id: int):
         return await events_service.get_athlete_race_result(
             self.repository, race_id, athlete_id
-        )
-
-    async def get_race_rating_leaders(self, race_id: int, limit: int = 3):
-        return await events_service.get_race_rating_leaders(
-            self.repository, race_id, limit
         )
 
     async def get_race_competition(self, race_id: int, athlete_id: int | None = None):
@@ -68,7 +71,16 @@ class EventService:
         athlete_id=None,
         limit=300,
         employees_only=False,
+        privileged=False,
+        viewer_athlete_id=None,
     ):
         return await events_service.get_race_page(
-            self.repository, race_id, search_query, athlete_id, limit, employees_only
+            self.repository,
+            race_id,
+            search_query,
+            athlete_id,
+            limit,
+            employees_only,
+            privileged,
+            viewer_athlete_id,
         )

@@ -1,6 +1,7 @@
 import { routes as routePaths } from '@/shared/config';
 import { ErrorState, Loader, NotFound } from '@/shared/ui';
 import { createBrowserRouter, useRouteError, type RouteObject } from 'react-router-dom';
+import { AdminLayout } from './AdminLayout';
 import { AppLayout, type RouteHandle } from './AppLayout';
 
 function RouteError(): React.JSX.Element {
@@ -79,6 +80,22 @@ export const routes: RouteObject[] = [
         path: routePaths.agentReview,
         lazy: () => import('@/pages/agent-review'),
         handle: handle({ section: 'agent' }),
+      },
+      {
+        element: <AdminLayout />,
+        handle: handle({ section: 'manage' }),
+        children: [
+          { path: routePaths.adminSummary, lazy: () => import('@/pages/admin-summary') },
+          { path: routePaths.adminAthletes, lazy: () => import('@/pages/admin-athletes') },
+          { path: routePaths.adminUsers, lazy: () => import('@/pages/admin-users') },
+          { path: routePaths.adminSources, lazy: () => import('@/pages/admin-sources') },
+          { path: routePaths.adminSettings, lazy: () => import('@/pages/admin-settings') },
+        ],
+      },
+      {
+        path: routePaths.accountSessions,
+        lazy: () => import('@/pages/sessions'),
+        handle: handle({ section: 'search', pageClass: 'page--narrow' }),
       },
       { path: '*', element: <NotFound />, handle: handle({ section: 'search' }) },
     ],

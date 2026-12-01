@@ -17,15 +17,18 @@ def test_login_success(client, username, role, display):
     )
     assert response.status_code == 200
     data = response.json()
-    assert data["token_type"] == "bearer"
-    assert data["user"]["username"] == username
-    assert data["user"]["role"] == role
-    assert data["user"]["display_name"] == display
-    assert "HttpOnly" in response.headers["set-cookie"]
-    assert "SameSite=lax" in response.headers["set-cookie"]
-    me = client.get(
-        "/api/auth/me", headers={"Authorization": "Bearer " + data["access_token"]}
-    )
+    assert "access_token" not in data
+    assert data["username"] == username
+    assert data["role"] == role
+    assert data["display_name"] == display
+    set_cookies = response.headers.get_list("set-cookie")
+    sid_cookie = next(c for c in set_cookies if c.startswith("sid="))
+    assert "HttpOnly" in sid_cookie
+    assert "SameSite=lax" in sid_cookie
+    assert "Path=/" in sid_cookie
+    csrf_cookie = next(c for c in set_cookies if c.startswith("csrf_token="))
+    assert "HttpOnly" not in csrf_cookie
+    me = client.get("/api/auth/me")
     assert me.status_code == 200
     assert me.json()["username"] == username
 
@@ -174,7 +177,7 @@ def test_cookie_csrf_protection(client):
     assert login_resp.status_code == 200
     csrf_token = login_resp.cookies.get("csrf_token")
     assert csrf_token
-    assert login_resp.cookies.get("auth_token")
+    assert login_resp.cookies.get("sid")
 
     # Безопасный GET с cookie работает без X-CSRF-Token
     assert client.get("/api/auth/me").status_code == 200

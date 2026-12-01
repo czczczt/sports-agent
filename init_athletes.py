@@ -6,15 +6,13 @@
 from __future__ import annotations
 
 import argparse
-from collections import Counter, defaultdict
 import os
-import re
-import sys
 import time
+from collections import Counter, defaultdict
 from typing import Any
 
 from app.config import DATABASE_URL, normalize_postgres_url
-
+from app.core.names import norm_name
 
 DUMMY_CLUBS_EXACT = {"нет", "лично", "индивидуально", "-", "—", "none", "null", "self", "individual", ""}
 DUMMY_CLUBS_SUBSTR = ("нет клуба", "no club", "без клуба")
@@ -29,14 +27,6 @@ def is_dummy_club(club: str | None) -> bool:
     if any(k in s for k in DUMMY_CLUBS_SUBSTR):
         return True
     return False
-
-
-def norm_name(name: str | None) -> str:
-    if not name:
-        return ""
-    s = name.lower().replace("ё", "е")
-    tokens = sorted(re.findall(r"[a-zа-я0-9]+", s))
-    return " ".join(tokens)
 
 
 def setup_schema(conn: Any, is_postgres: bool = True) -> None:

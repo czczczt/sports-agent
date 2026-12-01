@@ -1,5 +1,6 @@
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -18,13 +19,26 @@ def normalize_postgres_url(value: str) -> str:
     return "postgresql:" + value.split(":", 1)[1]
 
 
+LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
+
+
+def cookie_config_warnings(frontend_base_url: str, cookie_secure: bool) -> list[str]:
+    """Возвращает предупреждения о несовместимых FRONTEND_BASE_URL и COOKIE_SECURE."""
+    parts = urlsplit(frontend_base_url)
+    if parts.scheme == "https" and not cookie_secure:
+        return ["FRONTEND_BASE_URL использует https, а COOKIE_SECURE=false: cookie сессии уйдут без флага Secure"]
+    if parts.scheme == "http" and cookie_secure and (parts.hostname or "") not in LOCAL_HOSTS:
+        return ["COOKIE_SECURE=true при http-адресе FRONTEND_BASE_URL вне localhost: браузер не сохранит cookie сессии"]
+    return []
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=BASE_DIR / ".env", env_file_encoding="utf-8", extra="ignore"
     )
 
     database_url: str = Field(min_length=1, repr=False)
-    auth_secret_key: str = Field(default="", repr=False)
+    auth_secret_key: str = Field(min_length=32, repr=False)
     app_host: str = "127.0.0.1"
     app_port: int = Field(default=8000, ge=1, le=65535)
     gigachat_credentials: str = Field(default="", repr=False)
@@ -48,6 +62,21 @@ class Settings(BaseSettings):
     lockout_minutes: int = 15
     frontend_base_url: str = "http://127.0.0.1:8000"
     raw_ttl_days: int = 90
+    not_employee_anonymize_grace_days: int = Field(default=7, ge=1)
+    session_idle_hours: int = Field(default=12, ge=1)
+    session_absolute_days: int = Field(default=30, ge=1)
+    cookie_secure: bool = True
+    allowed_origins: str = ""
+    trusted_proxies: str = ""
+    login_ip_max_failures: int = Field(default=20, ge=1)
+    login_ip_window_seconds: int = Field(default=900, ge=1)
+
+    @field_validator("auth_secret_key")
+    @classmethod
+    def secret_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("AUTH_SECRET_KEY must not be blank")
+        return value
 
     @field_validator("database_url")
     @classmethod
@@ -74,3 +103,11 @@ MAX_LOGIN_ATTEMPTS = settings.max_login_attempts
 LOCKOUT_MINUTES = settings.lockout_minutes
 FRONTEND_BASE_URL = settings.frontend_base_url
 RAW_TTL_DAYS = settings.raw_ttl_days
+NOT_EMPLOYEE_ANONYMIZE_GRACE_DAYS = settings.not_employee_anonymize_grace_days
+SESSION_IDLE_HOURS = settings.session_idle_hours
+SESSION_ABSOLUTE_DAYS = settings.session_absolute_days
+COOKIE_SECURE = settings.cookie_secure
+ALLOWED_ORIGINS = settings.allowed_origins
+TRUSTED_PROXIES = settings.trusted_proxies
+LOGIN_IP_MAX_FAILURES = settings.login_ip_max_failures
+LOGIN_IP_WINDOW_SECONDS = settings.login_ip_window_seconds

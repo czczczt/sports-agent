@@ -55,7 +55,10 @@ def test_simultaneous_admin_requests_share_one_active_run(pilot_client, migrated
     from threading import Barrier
 
     login = pilot_client.post('/api/auth/login', json={'username': 'admin', 'password': 'admin'})
-    headers = {'Authorization': 'Bearer ' + login.json()['access_token']}
+    assert login.status_code == 200
+    headers = {'Cookie': f"sid={pilot_client.cookies.get('sid')}; csrf_token={pilot_client.cookies.get('csrf_token')}",
+               'X-CSRF-Token': pilot_client.cookies.get('csrf_token')}
+    pilot_client.cookies.clear()
     barrier = Barrier(2)
 
     def start():

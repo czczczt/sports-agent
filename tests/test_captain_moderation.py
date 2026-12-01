@@ -14,25 +14,19 @@ import psycopg
 import pytest
 
 
-def auth_headers(username: str, role: str = "captain", display_name: str = "Капитан") -> dict[str, str]:
-    from app.api.auth import _create_token
-    token = _create_token(username, role, display_name)
-    return {"Authorization": f"Bearer {token}"}
+@pytest.fixture
+def captain_run_headers(session_headers):
+    return session_headers("captain")
 
 
 @pytest.fixture
-def captain_run_headers():
-    return auth_headers("captain", "captain", "Капитан Бега")
+def admin_headers(session_headers):
+    return session_headers("admin")
 
 
 @pytest.fixture
-def admin_headers():
-    return auth_headers("admin", "admin", "Администратор")
-
-
-@pytest.fixture
-def user_headers():
-    return auth_headers("user", "user", "Пользователь")
+def user_headers(session_headers):
+    return session_headers("user")
 
 
 def test_check_captain_sport_scope_unit():
@@ -82,7 +76,7 @@ def test_captain_can_update_race_in_own_sport(client, imported_url, captain_run_
 
     # Капитан бега обновляет класс дистанции, D+, RL-статус
     payload = {
-        "scoring_class": "10k",
+        "scoring_class": "10000m",
         "elevation_gain_m": 120.5,
         "is_rl_series": True,
         "special": "regular",
@@ -90,7 +84,7 @@ def test_captain_can_update_race_in_own_sport(client, imported_url, captain_run_
     resp = client.patch("/api/admin/races/1", json=payload, headers=captain_run_headers)
     assert resp.status_code == 200, resp.text
     data = resp.json()
-    assert data["scoring_class"] == "10k"
+    assert data["scoring_class"] == "10000m"
     assert data["elevation_gain_m"] == 120.5
     assert data["is_rl_series"] is True
 
@@ -102,7 +96,7 @@ def test_captain_can_update_race_in_own_sport(client, imported_url, captain_run_
         assert row is not None
         assert row[0] == "update_race"
         diff = row[3] if isinstance(row[3], dict) else json.loads(row[3])
-        assert diff["updates"]["scoring_class"] == "10k"
+        assert diff["updates"]["scoring_class"] == "10000m"
 
 
 def test_captain_forbidden_to_update_race_in_foreign_sport(client, imported_url, captain_run_headers):
@@ -116,7 +110,7 @@ def test_captain_forbidden_to_update_race_in_foreign_sport(client, imported_url,
         )
 
     # Капитан бега пытается изменить лыжную дистанцию -> 403 Forbidden
-    payload = {"scoring_class": "ski_50k", "elevation_gain_m": 300.0}
+    payload = {"elevation_gain_m": 300.0}
     resp = client.patch("/api/admin/races/99", json=payload, headers=captain_run_headers)
     assert resp.status_code == 403, resp.text
     assert "видов спорта капитана" in resp.json()["detail"]
@@ -259,3 +253,18 @@ def test_captain_forbidden_to_edit_athlete_of_foreign_sport(client, imported_url
     )
     assert resp.status_code == 403, resp.text
     assert "видам спорта капитана" in resp.json()["detail"]
+
+
+def test_pending_count_matches_captain_list(client, imported_url, captain_run_headers, admin_headers, user_headers):
+    with psycopg.connect(imported_url) as conn:
+        conn.execute(
+            "INSERT INTO app_user (username, role, status, password_hash) "
+            "VALUES ('pend_a', 'user', 'pending', 'x'), ('pend_b', 'user', 'pending', 'x') ON CONFLICT DO NOTHING"
+        )
+    listed = client.get("/api/admin/access-requests", headers=captain_run_headers).json()
+    for headers in (captain_run_headers, admin_headers):
+        resp = client.get("/api/admin/access-requests/pending-count", headers=headers)
+        assert resp.status_code == 200, resp.text
+        assert resp.json() == {"pending": len(listed)}
+    assert len(listed) >= 2
+    assert client.get("/api/admin/access-requests/pending-count", headers=user_headers).status_code == 403

@@ -1,3 +1,4 @@
+import { usePendingAccessCount } from '@/features/admin-requests';
 import { AuthCard, AuthModal } from '@/features/auth';
 import { NAV_ITEMS, paths, type Section } from '@/shared/config';
 import { useAuth } from '@/shared/session';
@@ -5,6 +6,7 @@ import { Icon, Loader } from '@/shared/ui';
 import { Link, Outlet, ScrollRestoration, useMatches } from 'react-router-dom';
 import { AuthControls } from './AuthControls';
 import { MobileMenu } from './MobileMenu';
+import { NavBadge } from './NavBadge';
 import { ThemeControls } from './ThemeControls';
 
 export interface RouteHandle {
@@ -23,13 +25,15 @@ function useRouteHandle(): RouteHandle {
 export function AppLayout(): React.JSX.Element {
   const { section = 'search', pageClass, isPublic } = useRouteHandle();
   const { user, isAdmin, isLoading } = useAuth();
+  const pendingCount = usePendingAccessCount(isAdmin || user?.role === 'captain');
+  const badgeFor = (s: Section) => (s === 'manage' ? pendingCount : 0);
   const current = (s: Section) => (s === section ? 'page' : undefined);
   const visibleNavItems = NAV_ITEMS.filter((item) => {
     if (item.section === 'status' || item.section === 'collection') return isAdmin;
     if (item.section === 'agent') return isAdmin;
-    if (item.section === 'admin') return isAdmin || user?.role === 'captain';
+    if (item.section === 'admin' || item.section === 'manage') return isAdmin || user?.role === 'captain';
     return true;
-  });
+  }).map((item) => (item.captainTo && !isAdmin ? { ...item, to: item.captainTo } : item));
 
   if (isLoading) {
     return (
@@ -97,6 +101,7 @@ export function AppLayout(): React.JSX.Element {
               {visibleNavItems.map((item) => (
                 <Link key={item.section} to={item.to} aria-current={current(item.section)}>
                   {item.label}
+                  <NavBadge count={badgeFor(item.section)} />
                 </Link>
               ))}
             </nav>
@@ -108,7 +113,11 @@ export function AppLayout(): React.JSX.Element {
                 <div className="desktop-account">
                   <AuthControls />
                 </div>
-                <MobileMenu items={visibleNavItems.filter((item) => !item.mobile)} section={section} />
+                <MobileMenu
+                  items={visibleNavItems.filter((item) => !item.mobile)}
+                  section={section}
+                  badgeFor={badgeFor}
+                />
               </>
             ) : (
               <AuthControls />

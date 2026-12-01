@@ -183,6 +183,20 @@ select {
   color: var(--text-primary);
   box-shadow: inset 0 -3px 0 var(--brand);
 }
+.nav-badge {
+  display: inline-block;
+  min-width: 18px;
+  margin-left: var(--space-6px);
+  padding: 0 var(--space-6px);
+  border-radius: 9px;
+  background: var(--brand-fill);
+  color: var(--brand-on-fill);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  vertical-align: middle;
+}
 .header-link {
   font-size: 14px;
   font-weight: 500;
@@ -398,8 +412,8 @@ select {
 }
 .rating-segment a.is-active,
 .rating-segment button.is-active,
-.rating-segment a[aria-pressed="true"],
-.rating-segment button[aria-pressed="true"] {
+.rating-segment a[aria-pressed='true'],
+.rating-segment button[aria-pressed='true'] {
   color: var(--brand-on-fill);
   background: var(--brand-fill);
   font-weight: 600;
@@ -1265,7 +1279,9 @@ select {
   align-items: end;
 }
 @media (760px < width <= 74rem) {
-  .form-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .form-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .form-inline {
   display: flex;
@@ -1601,11 +1617,13 @@ a.list-row:hover {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: 'brand tools';
     padding-block: var(--space-6px);
-    padding-inline: max(var(--space-12px), env(safe-area-inset-left)) max(var(--space-12px), env(safe-area-inset-right));
+    padding-inline: max(var(--space-12px), env(safe-area-inset-left))
+      max(var(--space-12px), env(safe-area-inset-right));
     gap: var(--space-6px);
     min-height: 60px;
   }
-  .app-header__right, .brand {
+  .app-header__right,
+  .brand {
     gap: var(--space-6px);
   }
   .brand__mark {
@@ -1635,7 +1653,8 @@ a.list-row:hover {
   .mobile-menu summary::-webkit-details-marker {
     display: none;
   }
-  .mobile-menu summary[data-active], .mobile-menu[open] summary {
+  .mobile-menu summary[data-active],
+  .mobile-menu[open] summary {
     color: var(--brand-text);
     background: var(--brand-soft);
   }
@@ -1904,4 +1923,8 @@ a.list-row:hover {
 }
 .skip-link:focus {
   transform: none;
+}
+
+.field__required {
+  color: var(--error, #d92d20);
 }

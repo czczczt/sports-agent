@@ -30,6 +30,7 @@ from app.recipe_agent.extraction import (
     GoldenCase,
     InvalidProtocol,
     Sample,
+    _css_extract,
     extract,
     protocol_digest,
     table_structure,
@@ -72,10 +73,169 @@ def recipe(selector: str, gun_selector: str = ".gun") -> RecipeProposal:
     )
 
 
-@pytest.fixture(autouse=True)
-def crawler_cache(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.setenv("CRAWL4_AI_BASE_DIRECTORY", str(tmp_path))
+CSS_CASES = [
+    pytest.param(
+        "tr",
+        [
+            {"name": "a", "selector": "td.a", "type": "text"},
+            {"name": "b", "selector": "td.b", "type": "text"},
+        ],
+        "<table><tr><td class=a>Иван <b>Ив</b> <i>анов</i></td><td class=b><span>1</span><span> 2 </span></td></tr></table>",
+        [{"a": "ИванИванов", "b": "12"}],
+        id="nested",
+    ),
+    pytest.param(
+        "tr",
+        [
+            {"name": "a", "selector": "td.a", "type": "text"},
+            {"name": "b", "selector": "td.b", "type": "text"},
+        ],
+        "<table><tr><td class=a>\n  Иван\n   Иванов \n</td><td class=b>&nbsp;12&nbsp;</td></tr></table>",
+        [{"a": "Иван\n   Иванов", "b": "12"}],
+        id="whitespace",
+    ),
+    pytest.param(
+        "tr",
+        [
+            {"name": "a", "selector": "td.a", "type": "text"},
+            {"name": "b", "selector": "td.zz", "type": "text"},
+        ],
+        "<table><tr><td class=a>x</td></tr></table>",
+        [{"a": "x"}],
+        id="missing_field",
+    ),
+    pytest.param(
+        "tr",
+        [
+            {"name": "a", "selector": "td.a", "type": "text"},
+            {"name": "b", "selector": "td.b", "type": "text"},
+        ],
+        "<table><tr><td class=a>  </td><td class=b></td></tr></table>",
+        [{"a": "", "b": ""}],
+        id="empty_text",
+    ),
+    pytest.param(
+        "tr",
+        [
+            {
+                "name": "a",
+                "selector": "td.a",
+                "type": "attribute",
+                "attribute": "data-x",
+            },
+            {
+                "name": "b",
+                "selector": "td.b",
+                "type": "attribute",
+                "attribute": "title",
+            },
+            {
+                "name": "c",
+                "selector": "td.c",
+                "type": "attribute",
+                "attribute": "value",
+            },
+            {"name": "d", "selector": "td.d", "type": "text"},
+        ],
+        "<table><tr><td class=a data-x='7'></td><td class=b>t</td><td class=c value=''></td><td class=d>z</td></tr></table>",
+        [{"a": "7", "c": "", "d": "z"}],
+        id="attr",
+    ),
+    pytest.param(
+        "tr",
+        [{"name": "a", "selector": "td", "type": "text"}],
+        "<table><tr><td>first</td><td>second</td></tr><tr><td>x</td></tr></table>",
+        [{"a": "first"}, {"a": "x"}],
+        id="multi_match",
+    ),
+    pytest.param(
+        "li",
+        [
+            {"name": "a", "selector": "span.a", "type": "text"},
+            {
+                "name": "b",
+                "selector": "span.a",
+                "type": "attribute",
+                "attribute": "title",
+            },
+        ],
+        "<ul><li><span class=a title='a &amp; b &quot;q&quot;'>A &amp; B &lt;c&gt; &#1048;</span></li></ul>",
+        [{"a": "A & B <c> И", "b": 'a & b "q"'}],
+        id="entities",
+    ),
+    pytest.param(
+        "tr",
+        [
+            {"name": "a", "selector": "td.a", "type": "text"},
+            {
+                "name": "b",
+                "selector": "td.b",
+                "type": "attribute",
+                "attribute": "data-x",
+            },
+        ],
+        "<table><tr><td class=zz>1</td></tr><tr><td class=a>ok</td></tr><tr><td class=zz>2</td></tr></table>",
+        [{"a": "ok"}],
+        id="drops_empty_rows",
+    ),
+    pytest.param(
+        "tr",
+        [{"name": "a", "selector": "td.a", "type": "text"}],
+        "<div>nothing</div>",
+        [],
+        id="no_base",
+    ),
+    pytest.param(
+        "div.r",
+        [{"name": "a", "selector": "span", "type": "text"}],
+        "<div class=r><span>o</span><div class=r><span>i</span></div></div>",
+        [{"a": "o"}, {"a": "i"}],
+        id="nested_base",
+    ),
+    pytest.param(
+        "tr",
+        [{"name": "a", "selector": "table td", "type": "text"}],
+        "<table><tr><td>x</td></tr></table>",
+        [{"a": "x"}],
+        id="descendant_scope",
+    ),
+    pytest.param(
+        "tr",
+        [{"name": "a", "selector": "td", "type": "text"}],
+        "<tr><td>bare</td></tr>",
+        [{"a": "bare"}],
+        id="fragment_no_wrapper",
+    ),
+    pytest.param(
+        "p",
+        [{"name": "a", "selector": "b", "type": "text"}],
+        "<p><b>t<!-- c --><script>var x=1</script><style>a{}</style>u</b></p>",
+        [{"a": "tu"}],
+        id="comment_script",
+    ),
+    pytest.param(
+        "p",
+        [{"name": "a", "selector": "b", "type": "text"}],
+        "<p><b>one<br>two<br/> three</b></p>",
+        [{"a": "onetwothree"}],
+        id="br_and_inline",
+    ),
+    pytest.param(
+        "table > tbody > tr",
+        [{"name": "a", "selector": "td", "type": "text"}],
+        "<table><tr><td>auto tbody</td></tr></table>",
+        [],
+        id="tbody_selector",
+    ),
+]
 
+
+@pytest.mark.parametrize(("base", "fields", "markup", "expected"), CSS_CASES)
+def test_css_extract_matches_recorded_crawl4ai_output(
+    base: str, fields: list[dict[str, str]], markup: str, expected: list[dict[str, str]]
+) -> None:
+    # expected values were recorded from crawl4ai JsonCssExtractionStrategy 0.9.6
+    assert _css_extract(markup, base, fields) == expected
 
 def test_css_extracts_correct_timing_and_bib() -> None:
     rows = extract(recipe("#old tr"), html("old"))

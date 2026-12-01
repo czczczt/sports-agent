@@ -1,4 +1,3 @@
-
 export function renderAssessmentMarkdown(md: string): string {
   const escaped = md.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   return escaped

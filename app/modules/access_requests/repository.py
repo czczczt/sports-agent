@@ -15,6 +15,9 @@ class AccessRequestsRepository(ReadRepository):
             {"status": status},
         )
 
+    async def count_by_status(self, status):
+        return await self.scalar("SELECT count(*) FROM app_user WHERE status = :status", {"status": status})
+
     async def list_all(self):
         return await self.rows(
             """
@@ -105,7 +108,7 @@ class AccessRequestsRepository(ReadRepository):
 
     async def mark_presumed(self, athlete_id):
         return await self.execute(
-            "UPDATE athlete SET employee_status = 'presumed' WHERE id = :athlete_id",
+            "UPDATE athlete SET employee_status = 'presumed', not_employee_since = NULL WHERE id = :athlete_id",
             {"athlete_id": athlete_id},
         )
 

@@ -54,6 +54,7 @@ class EventsWebRepository(ReadRepository):
         limit: int = 300,
         offset: int = 0,
         employees_only: bool = False,
+        privileged: bool = False,
     ):
         clauses = ["r.race_id=:id", "r.duplicate_of IS NULL"]
         params = {"id": race_id, "limit": limit, "offset": offset}
@@ -69,9 +70,10 @@ class EventsWebRepository(ReadRepository):
             name_clauses = []
             for index, word in enumerate(re.findall(r"[a-zа-я0-9]+", number)):
                 key = f"word{index}"
-                name_clauses.append(
-                    f"(({visible_emp} AND strpos(a.name_key,:{key})>0) OR ({visible_emp} AND strpos(search_text(r.full_name_raw),:{key})>0))"
+                raw_name_match = (
+                    f" OR ({visible_emp} AND strpos(search_text(r.full_name_raw),:{key})>0)" if privileged else ""
                 )
+                name_clauses.append(f"(({visible_emp} AND strpos(a.name_key,:{key})>0){raw_name_match})")
                 params[key] = word
             name_match = " AND ".join(name_clauses) or "false"
             clauses.append(
@@ -93,6 +95,7 @@ class EventsWebRepository(ReadRepository):
                        WHEN {visible_emp} THEN COALESCE(r.full_name_raw, 'Участник')
                        ELSE 'Участник'
                    END AS full_name_raw,
+                   a.display_name AS athlete_display_name,
                    r.gender, r.age, r.birth_year,
                    CASE
                        WHEN {visible_emp} THEN r.club_raw
@@ -115,19 +118,35 @@ class EventsWebRepository(ReadRepository):
             params,
         )
 
-    async def sber_finishers_count(self, race_id: int) -> int:
+    async def athlete_visible(self, athlete_id: int) -> bool:
+        return bool(
+            await self.scalar(
+                """
+                SELECT EXISTS (
+                    SELECT 1 FROM athlete a
+                    WHERE a.id = :athlete_id AND a.is_hidden IS NOT TRUE
+                      AND (a.employee_status IS NULL OR a.employee_status != 'not_employee')
+                )
+                """,
+                {"athlete_id": athlete_id},
+            )
+        )
+
+    async def race_counts(self, race_id: int) -> dict:
         row = await self.row(
             """
-            SELECT COUNT(DISTINCT r.id) AS cnt
+            SELECT COUNT(*) FILTER (WHERE r.status = 'FIN') AS finishers,
+                   COUNT(*) FILTER (
+                       WHERE r.status = 'FIN' AND a.id IS NOT NULL AND a.is_hidden IS NOT TRUE
+                         AND (a.employee_status IS NULL OR a.employee_status != 'not_employee')
+                   ) AS sber_finishers
             FROM web_result r
-            JOIN athlete a ON a.id = r.athlete_id
-            WHERE r.race_id = :race_id
-              AND r.duplicate_of IS NULL
-              AND (a.employee_status IS NULL OR a.employee_status != 'not_employee')
+            LEFT JOIN athlete a ON a.id = r.athlete_id
+            WHERE r.race_id = :race_id AND r.duplicate_of IS NULL
             """,
             {"race_id": race_id},
         )
-        return row["cnt"] if row else 0
+        return {"finishers": int(row["finishers"] or 0), "sber_finishers": int(row["sber_finishers"] or 0)}
 
     async def event(self, event_id):
         return await self.row(
@@ -272,6 +291,7 @@ class EventsWebRepository(ReadRepository):
                 r.age,
                 r.birth_year,
                 r.club_raw,
+                a.display_name AS athlete_display_name,
                 r.place_abs,
                 r.place_gender,
                 r.chip_time_s,
@@ -281,41 +301,17 @@ class EventsWebRepository(ReadRepository):
                 timing_race.place_by
             FROM web_result r JOIN result timing ON timing.id=r.id
             JOIN race timing_race ON timing_race.id=r.race_id
+            LEFT JOIN athlete a ON a.id=r.athlete_id
             WHERE r.race_id = :race_id AND r.athlete_id = :athlete_id AND r.duplicate_of IS NULL
             LIMIT 1
         """,
             {"race_id": race_id, "athlete_id": athlete_id},
         )
 
-    async def rating_leaders(self, race_id, limit):
-        return await self.rows(
-            """
-            SELECT ar.rank AS rating_rank, ar.points AS rating_points,
-                   ar.starts_count AS rating_starts,
-                   r.athlete_id, r.id AS result_id, COALESCE(r.full_name_raw, 'Участник') AS full_name_raw,
-                   r.place_abs, r.chip_time_s, r.gun_time_s
-            FROM web_result r
-            JOIN web_athlete_rating ar ON ar.athlete_id = r.athlete_id
-            WHERE r.race_id = :race_id
-              AND r.status = 'FIN'
-              AND r.duplicate_of IS NULL
-              AND ar.formula_version = 'run-v1'
-              AND ar.period_end = (
-                  SELECT MAX(period_end)
-                  FROM web_athlete_rating
-                  WHERE formula_version = 'run-v1'
-              )
-            ORDER BY ar.points DESC, ar.best_points DESC, ar.starts_count DESC,
-                     ar.rank ASC
-            LIMIT :limit
-        """,
-            {"race_id": race_id, "limit": limit},
-        )
-
     async def race(self, race_id):
         return await self.row(
             """
-            SELECT id, event_id, name_raw, norm_distance, distance_m
+            SELECT id, event_id, name_raw, norm_distance, distance_m, total_count
             FROM web_race
             WHERE id = :race_id
         """,

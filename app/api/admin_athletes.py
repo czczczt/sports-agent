@@ -17,9 +17,11 @@ import re
 from datetime import UTC, date, datetime
 from typing import Any
 
-from fastapi import APIRouter, File, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, File, HTTPException, Query, Response, UploadFile, status
 
 from app.api.auth import CaptainOrAdminDep
+from app.core.names import norm_name
+from app.core.pagination import PAGE_HEADERS_RESPONSES, set_page_headers
 from app.core.postgres import SessionDep
 from app.core.repository import ReadRepository
 from app.models import (
@@ -28,30 +30,20 @@ from app.models import (
     AdminAthleteUpdate,
     RosterImportResult,
 )
+from app.modules.auth.service import revoke_user_sessions
+from app.services.privacy_service import not_employee_since_set, not_employee_transition_action
 from parser_running.normalize import format_display_name
 
 router = APIRouter(prefix="/admin/athletes", tags=["admin-athletes"])
 
 
-def norm_name(name: str | None) -> str:
-    if not name:
-        return ""
-    s = name.lower().replace("ё", "е")
-    tokens = sorted(re.findall(r"[a-zа-я0-9]+", s))
-    return " ".join(tokens)
-
-
 class AdminAthletesRepository(ReadRepository):
-    async def list_athletes(
-        self,
-        query: str | None = None,
-        employee_status: str | None = None,
-        is_hidden: bool | None = None,
-        limit: int = 50,
-        offset: int = 0,
-    ) -> list[dict[str, Any]]:
+    @staticmethod
+    def _filters(
+        query: str | None, employee_status: str | None, is_hidden: bool | None
+    ) -> tuple[str, dict[str, Any]]:
         clauses = ["1=1"]
-        params: dict[str, Any] = {"limit": limit, "offset": offset}
+        params: dict[str, Any] = {}
 
         if query:
             nk = norm_name(query)
@@ -67,7 +59,31 @@ class AdminAthletesRepository(ReadRepository):
             clauses.append("a.is_hidden = :is_hidden")
             params["is_hidden"] = is_hidden
 
-        where_sql = " AND ".join(clauses)
+        return " AND ".join(clauses), params
+
+    async def count_athletes(
+        self, query: str | None = None, employee_status: str | None = None, is_hidden: bool | None = None
+    ) -> int:
+        where_sql, params = self._filters(query, employee_status, is_hidden)
+        return await self.scalar(
+            f"""
+            SELECT count(*) FROM athlete a
+            LEFT JOIN app_user u ON u.athlete_id = a.id
+            WHERE {where_sql}
+            """,
+            params,
+        ) or 0
+
+    async def list_athletes(
+        self,
+        query: str | None = None,
+        employee_status: str | None = None,
+        is_hidden: bool | None = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> list[dict[str, Any]]:
+        where_sql, params = self._filters(query, employee_status, is_hidden)
+        params.update({"limit": limit, "offset": offset})
         sql = f"""
             SELECT a.id, a.display_name, a.first_name, a.last_name, a.middle_name,
                    a.birth_date::text AS birth_date, a.birth_year, a.gender,
@@ -125,13 +141,14 @@ class AdminAthletesRepository(ReadRepository):
                 display_name, first_name, last_name, middle_name,
                 birth_date, birth_year, gender, city, club,
                 employee_status, employee_since, employee_until,
-                is_hidden, name_key, created_at
+                is_hidden, name_key, created_at, not_employee_since
             )
             VALUES (
                 :display_name, :first_name, :last_name, :middle_name,
                 :birth_date, :birth_year, :gender, :city, :club,
                 :employee_status, :employee_since, :employee_until,
-                :is_hidden, :name_key, NOW()
+                :is_hidden, :name_key, NOW(),
+                CASE WHEN CAST(:employee_status AS varchar) = 'not_employee' THEN now() END
             )
             RETURNING id
             """,
@@ -160,6 +177,8 @@ class AdminAthletesRepository(ReadRepository):
         for k, v in updates.items():
             set_clauses.append(f"{k} = :{k}")
             params[k] = v
+        if "employee_status" in updates:
+            set_clauses.append(not_employee_since_set("employee_status"))
 
         if not set_clauses:
             return
@@ -191,6 +210,7 @@ class AdminAthletesRepository(ReadRepository):
             "UPDATE app_user SET status = 'blocked', updated_at = NOW() WHERE id = :user_id",
             {"user_id": user_id},
         )
+        await revoke_user_sessions(self.session, user_id, "not_employee")
 
     async def log_audit(self, user_id: int, action: str, entity: str, entity_id: int, diff: dict) -> None:
         await self.execute(
@@ -217,10 +237,11 @@ class AdminAthletesRepository(ReadRepository):
         return await self.row(sql, params)
 
 
-@router.get("", response_model=list[AdminAthleteDetail])
+@router.get("", response_model=list[AdminAthleteDetail], responses=PAGE_HEADERS_RESPONSES)
 async def list_admin_athletes(
     current_user: CaptainOrAdminDep,
     session: SessionDep,
+    response: Response,
     query: str | None = Query(None, description="Поиск по ФИО"),
     employee_status: str | None = Query(None, description="Фильтр по статусу сотрудника (presumed, confirmed, not_employee)"),
     is_hidden: bool | None = Query(None, description="Фильтр по флагу скрытия"),
@@ -236,6 +257,7 @@ async def list_admin_athletes(
         limit=limit,
         offset=offset,
     )
+    set_page_headers(response, await repo.count_athletes(query, employee_status, is_hidden), limit, offset)
     return [AdminAthleteDetail(**r) for r in rows]
 
 
@@ -365,6 +387,16 @@ async def update_admin_athlete(
 
     if updates:
         await repo.update_athlete(athlete_id, updates)
+
+    transition = not_employee_transition_action(old_status, new_status)
+    if transition:
+        await repo.log_audit(
+            user_id=current_user.id,
+            action=transition,
+            entity="athlete",
+            entity_id=athlete_id,
+            diff={"old_status": old_status, "new_status": new_status, "moderator": current_user.username},
+        )
 
     # При переводе в not_employee: автоматически блокируем связанную учётку (SPEC §5, §8.7)
     if new_status == "not_employee" and old_status != "not_employee":

@@ -12,16 +12,18 @@
 from __future__ import annotations
 
 import json
+import logging
 import sys
 from datetime import datetime
 from pathlib import Path
 
 import psycopg
-from fastapi import APIRouter, FastAPI, HTTPException, Query
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict
 
+from app.api.auth import require_admin
 from app.config import DATABASE_URL, normalize_postgres_url
 
 PARSER_DIR = Path(__file__).resolve().parents[1] / "parser_running"
@@ -30,7 +32,9 @@ if str(PARSER_DIR) not in sys.path:
 
 import agent_queue as aq  # noqa: E402
 
-router = APIRouter(prefix="/api/agent-review", tags=["agent-review"])
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/api/agent-review", tags=["agent-review"], dependencies=[Depends(require_admin)])
 STATUSES = ["proposed", "approved", "rejected", "resolved", "known", "new", "all"]
 
 
@@ -121,11 +125,6 @@ class ApplyResult(IssueStatus):
     pr_url: str | None
 
 
-class DemoResetResult(BaseModel):
-    status: str
-    reset_issues: list[int]
-
-
 class ClearResult(BaseModel):
     status: str
     deleted_files: list[str]
@@ -198,21 +197,6 @@ def api_reset(issue_id: int):
         con.close()
 
 
-@router.post("/reset-demo", response_model=DemoResetResult)
-def api_reset_demo():
-    try:
-        con = _con()
-    except (RuntimeError, Exception) as ex:
-        raise HTTPException(503, str(ex)) from ex
-    try:
-        con.execute("DELETE FROM agent_review WHERE issue_id in (20, 28)")
-        con.execute("UPDATE issue SET status = 'proposed', assignee = 'human' WHERE id in (20, 28)")
-        con.commit()
-        return {"status": "success", "reset_issues": [20, 28]}
-    finally:
-        con.close()
-
-
 
 def _cleanup_issue_files(con, issue_id: int) -> list[str]:
     """Удаляет с диска сгенерированные скрипты парсера и тесты при удалении задачи."""
@@ -234,8 +218,8 @@ def _cleanup_issue_files(con, issue_id: int) -> list[str]:
                 for edit in patch["edits"]:
                     if "file" in edit:
                         files_to_remove.add(Path(edit["file"]).name)
-        except Exception:
-            pass
+        except (ValueError, TypeError, KeyError) as ex:
+            logger.warning("Не удалось разобрать patch задачи %s: %s", issue_id, ex)
 
     if source_name:
         clean = source_name.split('.')[0].lower()
@@ -253,8 +237,8 @@ def _cleanup_issue_files(con, issue_id: int) -> list[str]:
                 try:
                     target.unlink()
                     deleted.append(str(target.name))
-                except Exception:
-                    pass
+                except OSError:
+                    logger.warning("Не удалось удалить файл %s", target, exc_info=True)
     return deleted
 
 

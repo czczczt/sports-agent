@@ -26,11 +26,7 @@ export function RaceStatistics({ data, athleteId }: RaceStatisticsProps): React.
         <section className={['card card--pad me-row', styles.personalResult].join(' ')}>
           <div className="row row--between">
             <h2 className="h2">
-              {isOwnProfile
-                ? 'Ваш результат'
-                : athleteName
-                  ? formatFullName(athleteName)
-                  : 'Спортсмен'}
+              {isOwnProfile ? 'Ваш результат' : athleteName ? formatFullName(athleteName) : 'Спортсмен'}
             </h2>
             {!!me.top_percent && <span className="chip chip--brand">топ {me.top_percent}%</span>}
           </div>

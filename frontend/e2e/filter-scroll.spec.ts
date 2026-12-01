@@ -1,7 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('auth_token', 'test-session'));
   await page.route('**/api/auth/me', (route) =>
     route.fulfill({ json: { id: 1, username: 'test', display_name: 'Тест', role: 'user' } }),
   );

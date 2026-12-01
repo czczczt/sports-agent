@@ -1,5 +1,5 @@
 # Production Docker Compose stack per SPEC v1.3 (§4.1, §12)
-# Services: caddy (reverse-proxy + TLS), api (FastAPI + React SPA), migrate (Alembic), db (PostgreSQL 16), backup (pg_dump 14-day retention)
+# Services: web (Caddy: статика SPA + прокси на api; TLS на хостовом прокси), api (FastAPI), worker (Procrastinate), migrate (Alembic), db (PostgreSQL 16), backup (pg_dump 14-day retention)
 
 x-logging: &logging
   driver: json-file
@@ -27,9 +27,7 @@ services:
     logging: *logging
 
   migrate:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: sports-agent:${APP_TAG:-local}
     command: ["alembic", "upgrade", "head"]
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-agent}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-sports_agent}
@@ -45,6 +43,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    image: sports-agent:${APP_TAG:-local}
     restart: always
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-agent}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-sports_agent}
@@ -63,6 +62,14 @@ services:
       SMTP_USE_TLS: ${SMTP_USE_TLS:-true}
       FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-https://${APP_DOMAIN:-localhost}}
       RAW_TTL_DAYS: ${RAW_TTL_DAYS:-90}
+      NOT_EMPLOYEE_ANONYMIZE_GRACE_DAYS: ${NOT_EMPLOYEE_ANONYMIZE_GRACE_DAYS:-30}
+      SESSION_IDLE_HOURS: ${SESSION_IDLE_HOURS:-12}
+      SESSION_ABSOLUTE_DAYS: ${SESSION_ABSOLUTE_DAYS:-30}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.16.0.0/12}
+      LOGIN_IP_MAX_FAILURES: ${LOGIN_IP_MAX_FAILURES:-20}
+      LOGIN_IP_WINDOW_SECONDS: ${LOGIN_IP_WINDOW_SECONDS:-900}
       RECIPE_RAW_ROOT: /raw
     volumes:
       - ${RECIPE_RAW_HOST_DIR:-./parser_running/data/raw}:/raw:ro
@@ -81,18 +88,14 @@ services:
       - backend
     logging: *logging
 
-  caddy:
-    image: caddy:2-alpine
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    image: sports-agent-web:${APP_TAG:-local}
     restart: always
     ports:
-      - "80:80"
-      - "443:443"
-    environment:
-      APP_DOMAIN: ${APP_DOMAIN:-localhost}
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
+      - "127.0.0.1:${WEB_PORT:-8080}:80"
     depends_on:
       api:
         condition: service_healthy
@@ -130,15 +133,14 @@ services:
     logging: *logging
 
   worker:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: sports-agent:${APP_TAG:-local}
     command: ["python", "-m", "app.worker"]
     restart: always
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-agent}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-sports_agent}
       AUTH_SECRET_KEY: ${AUTH_SECRET_KEY:?set AUTH_SECRET_KEY in .env}
       RAW_TTL_DAYS: ${RAW_TTL_DAYS:-90}
+      NOT_EMPLOYEE_ANONYMIZE_GRACE_DAYS: ${NOT_EMPLOYEE_ANONYMIZE_GRACE_DAYS:-30}
       GIGACHAT_CREDENTIALS: ${GIGACHAT_CREDENTIALS:-}
       GIGACHAT_SCOPE: ${GIGACHAT_SCOPE:-GIGACHAT_API_PERS}
       GIGACHAT_VERIFY_SSL: ${GIGACHAT_VERIFY_SSL:-true}
@@ -157,19 +159,8 @@ services:
       - backend
     logging: *logging
 
-  worker-browser:
-    image: mcr.microsoft.com/playwright/python:v1.49.0-noble
-    command: ["python", "-c", "import time; print('Playwright browser worker ready'); time.sleep(315360000)"]
-    restart: unless-stopped
-    mem_limit: 1g
-    networks:
-      - backend
-    logging: *logging
-
 volumes:
   pgdata:
-  caddy_data:
-  caddy_config:
   backups:
 
 networks:

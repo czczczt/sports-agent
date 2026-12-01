@@ -39,15 +39,11 @@ export function EventDetail({ event }: EventDetailProps): React.JSX.Element {
                     : 'Бег'}
             </span>
             <span className="chip">{sourceName(event.source_name)}</span>
-            {event.status === 'planned' && (
-              <span className="chip chip--primary">Запланирован</span>
-            )}
+            {event.status === 'planned' && <span className="chip chip--primary">Запланирован</span>}
             {Boolean(event.possible_duplicate_id) && (
               <span className="chip chip--warning">Возможный дубль</span>
             )}
-            {Boolean(event.series_name) && (
-              <span className="chip">Серия: {event.series_name}</span>
-            )}
+            {Boolean(event.series_name) && <span className="chip">Серия: {event.series_name}</span>}
           </div>
           <h1 className="h1 h1-sm">{event.title}</h1>
           <div className="muted num">

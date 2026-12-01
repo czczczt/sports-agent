@@ -1,4 +1,4 @@
-import { ApiError } from '@/shared/api';
+import { authErrorMessage } from '@/shared/api';
 import { authApi } from '@/shared/session';
 import { useMutation } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
@@ -25,13 +25,7 @@ export function PasswordRequestForm({ switchMode }: AuthFormProps): React.JSX.El
     try {
       await resetRequest.mutateAsync({ email: resetEmail.trim() });
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.detail);
-      } else if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError('Ошибка при запросе сброса пароля');
-      }
+      setError(authErrorMessage(err, 'Ошибка при запросе сброса пароля'));
     }
   };
 

@@ -1,4 +1,4 @@
-import { ApiError } from '@/shared/api';
+import { ApiError, authErrorMessage } from '@/shared/api';
 import { paths } from '@/shared/config';
 import { authApi } from '@/shared/session';
 import { Icon } from '@/shared/ui';
@@ -6,6 +6,9 @@ import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import styles from './ResetPasswordView.module.css';
+
+const MIN_PASSWORD = 10;
+const EXPIRED_STATUSES = [400, 404, 410];
 
 export function ResetPasswordView(): React.JSX.Element {
   const [searchParams] = useSearchParams();
@@ -30,8 +33,8 @@ export function ResetPasswordView(): React.JSX.Element {
       setError('В ссылке отсутствует токен сброса пароля.');
       return;
     }
-    if (password.length < 6) {
-      setError('Пароль должен содержать не менее 6 символов.');
+    if (password.length < MIN_PASSWORD) {
+      setError(`Пароль должен содержать не менее ${MIN_PASSWORD} символов.`);
       return;
     }
     if (password !== passwordConfirm) {
@@ -43,12 +46,10 @@ export function ResetPasswordView(): React.JSX.Element {
     try {
       await reset.mutateAsync({ token, new_password: password });
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.detail);
-      } else if (err instanceof Error) {
-        setError(err.message);
+      if (err instanceof ApiError && EXPIRED_STATUSES.includes(err.status)) {
+        setError('Ссылка для сброса пароля устарела или недействительна. Запросите сброс пароля заново.');
       } else {
-        setError('Ошибка при смене пароля. Возможно, ссылка устарела.');
+        setError(authErrorMessage(err, 'Ошибка при смене пароля. Возможно, ссылка устарела.'));
       }
     }
   };

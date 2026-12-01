@@ -67,7 +67,6 @@ const disputedRace = {
 };
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('auth_token', 'test-session'));
   await page.route('**/api/auth/me', (route) => route.fulfill({ json: user }));
 });
 
@@ -160,11 +159,11 @@ test('запускает сбор, восстанавливает предпро
   await expect(page.getByRole('checkbox', { name: 'RussiaRunning' })).toBeChecked();
   await expect(page.getByRole('checkbox', { name: 'Results.Zone' })).toBeChecked();
   await expect(page.getByRole('checkbox', { name: 'Grom' })).toBeChecked();
-  await expect(page.getByText('Нужен код старта', { exact: true })).toHaveCount(2);
+  await expect(page.getByText('Автопоиск недоступен · нужен код старта', { exact: true })).toHaveCount(2);
   await page.getByRole('checkbox', { name: 'Grom' }).uncheck();
   await page.getByText('Указать известные коды стартов').click();
   await page.getByLabel('Коды стартов · Results.Zone').fill('fall-2026, fall-2026');
-  await expect(page.getByText('Сбор по коду старта', { exact: true })).toBeVisible();
+  await expect(page.getByText('Автопоиск недоступен · сбор по коду старта', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Обновить данные', exact: true }).click();
   await expect(page).toHaveURL(/batch=9/);
   await expect(page.getByText('В работе', { exact: true }).first()).toBeVisible();

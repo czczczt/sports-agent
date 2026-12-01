@@ -11,6 +11,7 @@ import json
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, status
+from sqlalchemy.exc import IntegrityError
 
 from app.api.auth import AdminDep
 from app.core.postgres import SessionDep
@@ -101,7 +102,13 @@ async def update_admin_source(
 
     raw_data = data.model_dump(exclude_unset=True)
     if raw_data:
-        await repo.update_source(source_id, raw_data)
+        try:
+            await repo.update_source(source_id, raw_data)
+        except IntegrityError:
+            await session.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT, detail="Источник с таким названием уже существует"
+            ) from None
 
     await repo.log_audit(
         user_id=current_user.id,

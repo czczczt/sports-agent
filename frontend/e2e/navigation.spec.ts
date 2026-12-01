@@ -1,21 +1,27 @@
 import { expect, test } from '@playwright/test';
 
 const user = { id: 1, username: 'test', role: 'admin', display_name: 'Тест' };
+let signedIn = false;
+
 test.beforeEach(async ({ page }) => {
+  signedIn = false;
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
     let json: unknown;
     switch (url.pathname) {
       case '/api/auth/me':
+        if (!signedIn) return route.fulfill({ status: 401, json: { detail: 'Not authenticated' } });
         json = user;
         break;
       case '/api/auth/login':
-        json = { user, access_token: 'test-session', token_type: 'bearer' };
+        signedIn = true;
+        json = user;
         break;
       case '/api/auth/register':
         json = { status: 'pending', message: 'Ожидает подтверждения', user_id: 1 };
         break;
       case '/api/auth/logout':
+        signedIn = false;
         json = { status: 'ok' };
         break;
       case '/api/athletes/search':
@@ -63,7 +69,7 @@ test('вход, поиск спортсмена, открытие профиля
 });
 
 test('фильтр рейтинга переживает обновление и возврат со страницы формулы', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('auth_token', 'test-session'));
+  signedIn = true;
   await page.goto('/rating-view');
   await page.getByRole('link', { name: 'Женщины' }).click();
   await expect(page).toHaveURL(/gender=F/);
@@ -84,7 +90,7 @@ test('фильтр рейтинга переживает обновление и
 
 test('каталог на телефоне сохраняет фильтры и показывает пустой результат', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.addInitScript(() => localStorage.setItem('auth_token', 'test-session'));
+  signedIn = true;
   await page.goto('/events-view');
   await page.getByLabel('Название забега').fill('Марафон');
   await page.getByRole('button', { name: 'Применить' }).click();
@@ -95,7 +101,7 @@ test('каталог на телефоне сохраняет фильтры и 
 });
 
 test('все разделы администратора доступны при смене ширины экрана', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('auth_token', 'test-session'));
+  signedIn = true;
   await page.route('**/api/auth/me', (route) =>
     route.fulfill({
       json: { ...user, display_name: 'Пользователь с очень длинным именем и фамилией' },
@@ -139,7 +145,7 @@ test('все разделы администратора доступны при
 });
 
 test('календарь среза синхронизируется с URL, выбором дня и сбросом', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('auth_token', 'test-session'));
+  signedIn = true;
   await page.goto('/rating-view?as_of=2026-11-10&gender=F');
   const date = page.getByLabel('Срез на дату');
   await expect(date).toHaveValue('10.11.2026');
@@ -158,7 +164,7 @@ test('календарь среза синхронизируется с URL, в�
 
 test('мобильное меню показывает разделы по роли', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.addInitScript(() => localStorage.setItem('auth_token', 'test-session'));
+  signedIn = true;
   for (const role of ['captain', 'user']) {
     await page.route('**/api/auth/me', (route) => route.fulfill({ json: { ...user, role } }));
     await page.goto('/');
@@ -173,7 +179,7 @@ test('мобильное меню показывает разделы по ро�
 
 test('форма старта на телефоне принимает даты из календаря и с клавиатуры', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  await page.addInitScript(() => localStorage.setItem('auth_token', 'test-session'));
+  signedIn = true;
   await page.route('**/api/admin/events/planned', (route) => route.fulfill({ json: { id: 8 } }));
   await page.goto('/events-view');
   await page.getByRole('button', { name: 'Запланировать старт' }).click();
@@ -227,7 +233,7 @@ test('заявка на регистрацию валидирует поля и 
 });
 
 test('модератор отклоняет заявку и видит обновлённый список', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('auth_token', 'test-session'));
+  signedIn = true;
   const item = {
     id: 17,
     username: 'ivan',
@@ -252,7 +258,7 @@ test('модератор отклоняет заявку и видит обно�
 });
 
 test('очередь сотрудников применяет фильтры и обновляется после решения', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('auth_token', 'test-session'));
+  signedIn = true;
   let decided = false;
   await page.route('**/api/admin/verify-queue?*', (route) => {
     const params = new URL(route.request().url()).searchParams;

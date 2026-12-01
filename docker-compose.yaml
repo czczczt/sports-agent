@@ -15,6 +15,10 @@ x-app: &app
     RECIPE_RAW_ROOT: /raw
     AUTO_APPLY_SAFE_REPAIRS: ${AUTO_APPLY_SAFE_REPAIRS:-true}
     AUTH_SECRET_KEY: ${AUTH_SECRET_KEY:?set AUTH_SECRET_KEY in .env}
+    SESSION_IDLE_HOURS: ${SESSION_IDLE_HOURS:-12}
+    SESSION_ABSOLUTE_DAYS: ${SESSION_ABSOLUTE_DAYS:-30}
+    COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    NOT_EMPLOYEE_ANONYMIZE_GRACE_DAYS: ${NOT_EMPLOYEE_ANONYMIZE_GRACE_DAYS:-7}
 
 x-logging: &logging
   driver: json-file
@@ -79,13 +83,6 @@ services:
       migrate:
         condition: service_completed_successfully
     restart: unless-stopped
-    logging: *logging
-
-  worker-browser:
-    image: mcr.microsoft.com/playwright/python:v1.49.0-noble
-    command: ["python", "-c", "import time; print('Playwright browser worker ready'); time.sleep(315360000)"]
-    restart: unless-stopped
-    mem_limit: 1g
     logging: *logging
 
 volumes:

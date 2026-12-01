@@ -15,18 +15,23 @@ from fastapi import APIRouter
 from app.api.auth import AdminDep
 from app.core.postgres import SessionDep
 from app.core.repository import ReadRepository
+from app.core.setting_specs import SETTING_SPECS
 from app.models import AdminSettingItem, AdminSettingUpdate
 
 router = APIRouter(prefix="/admin/settings", tags=["admin-settings"])
 
 
-DEFAULT_SETTINGS = {
-    "top_n_verify": 10,
-    "match_threshold": 0.90,
-    "raw_ttl_days": 90,
-    "match_window_days": 30,
-    "rating_period": "rolling_365",
-}
+def _with_spec(item: dict[str, Any]) -> dict[str, Any]:
+    spec = SETTING_SPECS.get(item["key"])
+    if spec is None:
+        return item
+    return {
+        **item,
+        "value_type": spec.value_type,
+        "minimum": spec.minimum,
+        "maximum": spec.maximum,
+        "choices": list(spec.choices) if spec.choices else None,
+    }
 
 
 class AdminSettingsRepository(ReadRepository):
@@ -41,10 +46,9 @@ class AdminSettingsRepository(ReadRepository):
                 "updated_at": str(r["updated_at"]) if r["updated_at"] else None,
                 "updated_by": r["updated_by"],
             })
-        # Добавляем дефолтные, если их ещё нет в БД
-        for k, v in DEFAULT_SETTINGS.items():
+        for k, spec in SETTING_SPECS.items():
             if k not in existing_keys:
-                results.append({"key": k, "value": v, "updated_at": None, "updated_by": None})
+                results.append({"key": k, "value": spec.default, "updated_at": None, "updated_by": None})
         return results
 
     async def upsert_setting(self, key: str, value: Any, user_id: int) -> dict[str, Any]:
@@ -96,7 +100,7 @@ async def list_admin_settings(
 ):
     """Список настроек системы. Доступно только администратору (SPEC v1.3 §2, §5)."""
     repo = AdminSettingsRepository(session)
-    return [AdminSettingItem(**s) for s in await repo.get_all_settings()]
+    return [AdminSettingItem(**_with_spec(s)) for s in await repo.get_all_settings()]
 
 
 @router.patch("", response_model=AdminSettingItem)
@@ -117,4 +121,4 @@ async def update_admin_setting(
         diff={"key": data.key, "new_value": data.value, "admin": current_user.username},
     )
     await session.commit()
-    return AdminSettingItem(**res)
+    return AdminSettingItem(**_with_spec(res))

@@ -8,8 +8,9 @@ export const ratingApi = {
       gender?: string | null;
       athlete_id?: number | null;
       search?: string | null;
+      age_group?: string | null;
+      period?: string;
     },
-    signal?: AbortSignal
-  ) =>
-    responseData(client.GET('/api/rating', { params: { query: params }, signal })),
+    signal?: AbortSignal,
+  ) => responseData(client.GET('/api/rating', { params: { query: params }, signal })),
 };

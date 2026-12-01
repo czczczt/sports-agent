@@ -71,6 +71,20 @@ RUNNING_DB_PATH=running.db
 # PostgreSQL
 DATABASE_URL=postgresql://agent:change-me@127.0.0.1:5432/sports_agent
 
+# Обязательно: без него приложение не стартует (минимум 32 символа).
+# Это перец хешей токенов сессий: смена ключа разлогинивает всех пользователей.
+AUTH_SECRET_KEY=<СЛУЧАЙНАЯ_СТРОКА_32+_СИМВОЛОВ>
+
+# Сессии: idle-таймаут (часы), абсолютный потолок (дни); COOKIE_SECURE=false только для http-разработки.
+# При несовместимости с FRONTEND_BASE_URL (https без Secure или Secure на http вне localhost) приложение пишет предупреждение при старте
+SESSION_IDLE_HOURS=12
+SESSION_ABSOLUTE_DAYS=30
+COOKIE_SECURE=true
+
+# Дней до необратимого обезличивания результатов после вердикта not_employee (ночная задача воркера, 03:30 UTC).
+# Первый деплой: 30; после приёмки заказчиком вернуть 7
+NOT_EMPLOYEE_ANONYMIZE_GRACE_DAYS=30
+
 # Default author for agent review decisions
 DEFAULT_AUTHOR=cz
 
@@ -88,6 +102,7 @@ AUTO_APPLY_SAFE_REPAIRS=false
 ```env
 RUNNING_DB_PATH=running.db
 DATABASE_URL=postgresql://agent:change-me@127.0.0.1:5432/sports_agent
+AUTH_SECRET_KEY=<СЛУЧАЙНАЯ_СТРОКА_32+_СИМВОЛОВ>
 DEFAULT_AUTHOR=cz
 GIGACHAT_CREDENTIALS=<ВСТАВЬТЕ_КЛЮЧ_ИЗ_ЛОКАЛЬНОГО_.env>
 GIGACHAT_MODEL=GigaChat-2-Pro

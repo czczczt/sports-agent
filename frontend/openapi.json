@@ -13,15 +13,33 @@
         ],
         "summary": "Login",
         "operationId": "login_api_auth_login_post",
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sid"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/LoginRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -29,7 +47,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AuthResponse"
+                  "$ref": "#/components/schemas/UserOut"
                 }
               }
             }
@@ -56,23 +74,7 @@
         "operationId": "logout_api_auth_logout_post",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -84,7 +86,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -112,32 +114,16 @@
         }
       }
     },
-    "/api/auth/me": {
-      "get": {
+    "/api/auth/logout-all": {
+      "post": {
         "tags": [
           "auth"
         ],
-        "summary": "Me",
-        "operationId": "me_api_auth_me_get",
+        "summary": "Logout All",
+        "operationId": "logout_all_api_auth_logout_all_post",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -149,7 +135,108 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokedResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/change-password": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Change Password",
+        "operationId": "change_password_api_auth_change_password_post",
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Me",
+        "operationId": "me_api_auth_me_get",
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sid"
             }
           }
         ],
@@ -160,6 +247,167 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/sessions": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "List Sessions",
+        "operationId": "list_sessions_api_auth_sessions_get",
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SessionOut"
+                  },
+                  "title": "Response List Sessions Api Auth Sessions Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/sessions/revoke-others": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Revoke Other Sessions",
+        "operationId": "revoke_other_sessions_api_auth_sessions_revoke_others_post",
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokedResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/sessions/{public_id}": {
+      "delete": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Revoke Session",
+        "operationId": "revoke_session_api_auth_sessions__public_id__delete",
+        "parameters": [
+          {
+            "name": "public_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Public Id"
+            }
+          },
+          {
+            "name": "sid",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusResponse"
                 }
               }
             }
@@ -350,23 +598,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -378,7 +610,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -428,23 +660,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -456,7 +672,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -506,23 +722,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -534,7 +734,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -580,23 +780,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -608,7 +792,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -776,23 +960,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -804,7 +972,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -854,23 +1022,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -882,7 +1034,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -976,23 +1128,7 @@
             "description": "Показывать только сотрудников Сбера (SPEC v1.3 §10.2)"
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -1004,7 +1140,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -1103,23 +1239,7 @@
             "description": "Показывать только сотрудников Сбера (SPEC v1.3 §10.2)"
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -1131,7 +1251,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -1199,23 +1319,7 @@
             "description": "ID спортсмена для подсветки в распределении"
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -1227,7 +1331,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -1349,6 +1453,36 @@
             "description": "Спортсмен, которого нужно подсветить («это вы»)"
           },
           {
+            "name": "age_group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Возрастная группа: 18-29, 30-39, 40-49, 50-59, 60+ (60+ в URL как 60%2B; иначе — все)",
+              "title": "Age Group"
+            },
+            "description": "Возрастная группа: 18-29, 30-39, 40-49, 50-59, 60+ (60+ в URL как 60%2B; иначе — все)"
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Период: rolling (365 дней), год YYYY (run/triathlon/trail) или сезон ski_YYYY_YY (ski)",
+              "default": "rolling",
+              "title": "Period"
+            },
+            "description": "Период: rolling (365 дней), год YYYY (run/triathlon/trail) или сезон ski_YYYY_YY (ski)"
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,
@@ -1361,23 +1495,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -1389,7 +1507,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -1426,23 +1544,7 @@
         "operationId": "get_rating_formula_endpoint_api_rating_formula_get",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -1454,7 +1556,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -1492,23 +1594,7 @@
         "operationId": "create_report_api_reports_post",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -1520,7 +1606,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -1582,23 +1668,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -1610,7 +1680,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -1652,23 +1722,7 @@
         "operationId": "list_my_reports_api_reports_my_get",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -1680,7 +1734,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -1731,23 +1785,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -1759,7 +1797,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -1826,23 +1864,7 @@
             "description": "Статус заявки (pending, active, rejected)"
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -1854,7 +1876,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -1869,6 +1891,56 @@
                     "$ref": "#/components/schemas/AccessRequestOut"
                   },
                   "title": "Response List Access Requests Api Admin Access Requests Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/access-requests/pending-count": {
+      "get": {
+        "tags": [
+          "access-requests"
+        ],
+        "summary": "Pending Access Requests Count",
+        "description": "Число заявок в статусе pending: та же выборка, что в списке заявок.",
+        "operationId": "pending_access_requests_count_api_admin_access_requests_pending_count_get",
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingAccessRequestsCount"
                 }
               }
             }
@@ -1905,23 +1977,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -1933,7 +1989,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -2019,23 +2075,7 @@
             "description": "Фильтр по виду спорта"
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -2047,7 +2087,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -2098,23 +2138,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -2126,7 +2150,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -2251,23 +2275,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -2279,7 +2287,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -2294,6 +2302,26 @@
                     "$ref": "#/components/schemas/AdminAthleteDetail"
                   },
                   "title": "Response List Admin Athletes Api Admin Athletes Get"
+                }
+              }
+            },
+            "headers": {
+              "X-Total-Count": {
+                "description": "Общее число записей по фильтру без учёта limit и offset",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Limit": {
+                "description": "Применённый limit",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Offset": {
+                "description": "Применённый offset",
+                "schema": {
+                  "type": "integer"
                 }
               }
             }
@@ -2319,23 +2347,7 @@
         "operationId": "create_admin_athlete_api_admin_athletes_post",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -2347,7 +2359,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -2404,23 +2416,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -2432,7 +2428,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -2477,23 +2473,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -2505,7 +2485,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -2553,23 +2533,7 @@
         "operationId": "import_athletes_roster_api_admin_athletes_import_post",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -2581,7 +2545,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -2629,23 +2593,7 @@
         "operationId": "create_planned_event_api_admin_events_planned_post",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -2657,7 +2605,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -2716,23 +2664,7 @@
             "description": "ID старта"
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -2744,7 +2676,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -2795,23 +2727,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -2823,7 +2739,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -2878,23 +2794,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -2906,7 +2806,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -2948,23 +2848,7 @@
         "operationId": "merge_events_api_admin_events_merge_post",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -2976,7 +2860,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -3031,23 +2915,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -3059,7 +2927,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -3103,8 +2971,9 @@
           "admin-races"
         ],
         "summary": "Manual Upload Protocol",
-        "description": "Ручная загрузка результатов протокола (SPEC v1.3 §2, §3.2, §3.5).\n\nКапитан может загружать результаты только для своего вида спорта (иначе 403).",
+        "description": "Устарело: используй manual-import/preview и manual-import/confirm. Ручная загрузка JSON без общих проверок (SPEC v1.3 §2, §3.2, §3.5).\n\nКапитан может загружать результаты только для своего вида спорта (иначе 403).",
         "operationId": "manual_upload_protocol_api_admin_races__race_id__manual_upload_post",
+        "deprecated": true,
         "parameters": [
           {
             "name": "race_id",
@@ -3116,23 +2985,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -3144,7 +2997,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -3201,23 +3054,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -3229,7 +3066,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -3240,6 +3077,144 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DeleteProtocolResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/races/{race_id}/manual-import/preview": {
+      "post": {
+        "tags": [
+          "admin-races"
+        ],
+        "summary": "Preview Manual Import",
+        "description": "Разбирает CSV/XLSX, показывает предпросмотр и проверки; данные сайта не меняются, строки уходят в черновик на 24 часа.",
+        "operationId": "preview_manual_import_api_admin_races__race_id__manual_import_preview_post",
+        "parameters": [
+          {
+            "name": "race_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Race Id"
+            }
+          },
+          {
+            "name": "sid",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_preview_manual_import_api_admin_races__race_id__manual_import_preview_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManualImportPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/races/{race_id}/manual-import/confirm": {
+      "post": {
+        "tags": [
+          "admin-races"
+        ],
+        "summary": "Confirm Manual Import",
+        "description": "Идемпотентно записывает черновик через общий конвейер и пересчитывает рейтинг; повтор того же токена возвращает прежний итог.",
+        "operationId": "confirm_manual_import_api_admin_races__race_id__manual_import_confirm_post",
+        "parameters": [
+          {
+            "name": "race_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Race Id"
+            }
+          },
+          {
+            "name": "sid",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManualImportConfirm"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManualImportResult"
                 }
               }
             }
@@ -3326,23 +3301,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -3354,7 +3313,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -3369,6 +3328,84 @@
                     "$ref": "#/components/schemas/AdminUserOut"
                   },
                   "title": "Response List Admin Users Api Admin Users Get"
+                }
+              }
+            },
+            "headers": {
+              "X-Total-Count": {
+                "description": "Общее число записей по фильтру без учёта limit и offset",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Limit": {
+                "description": "Применённый limit",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Offset": {
+                "description": "Применённый offset",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "admin-users"
+        ],
+        "summary": "Create Admin User",
+        "description": "Создание пользователя администратором (SPEC v1.3 §2). 409 при занятом логине или email.",
+        "operationId": "create_admin_user_api_admin_users_post",
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminUserCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserOut"
                 }
               }
             }
@@ -3405,23 +3442,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -3433,7 +3454,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -3478,23 +3499,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -3506,7 +3511,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -3554,23 +3559,7 @@
         "operationId": "list_admin_settings_api_admin_settings_get",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -3582,7 +3571,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -3622,23 +3611,7 @@
         "operationId": "update_admin_setting_api_admin_settings_patch",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -3650,7 +3623,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -3698,23 +3671,7 @@
         "operationId": "list_admin_sources_api_admin_sources_get",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -3726,7 +3683,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -3777,23 +3734,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -3805,7 +3746,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -3853,23 +3794,7 @@
         "operationId": "get_admin_summary_api_admin_summary_get",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -3881,7 +3806,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -3918,23 +3843,7 @@
         "operationId": "get_sources_api_admin_collection_sources_get",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -3946,7 +3855,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -3987,23 +3896,7 @@
         "operationId": "start_batch_api_admin_collection_batches_post",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -4015,7 +3908,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -4060,23 +3953,7 @@
         "operationId": "get_batches_api_admin_collection_batches_get",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -4088,7 +3965,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -4138,23 +4015,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -4166,7 +4027,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -4212,23 +4073,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -4240,7 +4085,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -4287,23 +4132,7 @@
         "operationId": "get_system_status_api_status_get",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -4315,7 +4144,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -4352,23 +4181,7 @@
         "operationId": "create_run_api_v1_runs_post",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -4380,7 +4193,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -4436,23 +4249,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -4464,7 +4261,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -4528,23 +4325,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -4556,7 +4337,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -4619,23 +4400,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -4647,7 +4412,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -4697,23 +4462,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -4725,7 +4474,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -4781,23 +4530,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -4809,7 +4542,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -4837,71 +4570,6 @@
         }
       }
     },
-    "/api/agent-review/reset-demo": {
-      "post": {
-        "tags": [
-          "agent-review"
-        ],
-        "summary": "Api Reset Demo",
-        "operationId": "api_reset_demo_api_agent_review_reset_demo_post",
-        "parameters": [
-          {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
-            "in": "cookie",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Auth Token"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DemoResetResult"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/agent-review/clear-all": {
       "delete": {
         "tags": [
@@ -4911,23 +4579,7 @@
         "operationId": "api_clear_all_api_agent_review_clear_all_delete",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -4939,7 +4591,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -4985,23 +4637,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -5013,7 +4649,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -5059,23 +4695,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -5087,7 +4707,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -5134,23 +4754,7 @@
         "operationId": "list_repairs_api_agent_review_recipes_get",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -5162,7 +4766,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -5201,23 +4805,7 @@
         "operationId": "start_repair_api_agent_review_recipes_post",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -5229,7 +4817,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -5286,23 +4874,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -5314,7 +4886,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -5361,23 +4933,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -5389,7 +4945,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -5456,23 +5012,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -5484,7 +5024,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -5535,23 +5075,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -5563,7 +5087,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -5620,23 +5144,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -5648,7 +5156,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -6408,7 +5916,35 @@
           "scoring_class": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "60m",
+                  "100m",
+                  "200m",
+                  "400m",
+                  "800m",
+                  "1000m",
+                  "1500m",
+                  "1mile",
+                  "3000m",
+                  "5000m",
+                  "10000m",
+                  "half_marathon",
+                  "marathon",
+                  "100km",
+                  "24h"
+                ]
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "full",
+                  "half",
+                  "olympic",
+                  "sprint",
+                  "supersprint",
+                  "indoor"
+                ]
               },
               {
                 "type": "null"
@@ -6419,7 +5955,35 @@
           "distance_class_override": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "60m",
+                  "100m",
+                  "200m",
+                  "400m",
+                  "800m",
+                  "1000m",
+                  "1500m",
+                  "1mile",
+                  "3000m",
+                  "5000m",
+                  "10000m",
+                  "half_marathon",
+                  "marathon",
+                  "100km",
+                  "24h"
+                ]
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "full",
+                  "half",
+                  "olympic",
+                  "sprint",
+                  "supersprint",
+                  "indoor"
+                ]
               },
               {
                 "type": "null"
@@ -6502,7 +6066,35 @@
           "scoring_class": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "60m",
+                  "100m",
+                  "200m",
+                  "400m",
+                  "800m",
+                  "1000m",
+                  "1500m",
+                  "1mile",
+                  "3000m",
+                  "5000m",
+                  "10000m",
+                  "half_marathon",
+                  "marathon",
+                  "100km",
+                  "24h"
+                ]
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "full",
+                  "half",
+                  "olympic",
+                  "sprint",
+                  "supersprint",
+                  "indoor"
+                ]
               },
               {
                 "type": "null"
@@ -6513,7 +6105,35 @@
           "distance_class_override": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "60m",
+                  "100m",
+                  "200m",
+                  "400m",
+                  "800m",
+                  "1000m",
+                  "1500m",
+                  "1mile",
+                  "3000m",
+                  "5000m",
+                  "10000m",
+                  "half_marathon",
+                  "marathon",
+                  "100km",
+                  "24h"
+                ]
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "full",
+                  "half",
+                  "olympic",
+                  "sprint",
+                  "supersprint",
+                  "indoor"
+                ]
               },
               {
                 "type": "null"
@@ -6578,6 +6198,58 @@
           "value": {
             "title": "Value"
           },
+          "value_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "integer",
+                  "number",
+                  "string"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Type"
+          },
+          "minimum": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum"
+          },
+          "maximum": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maximum"
+          },
+          "choices": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choices"
+          },
           "updated_at": {
             "anyOf": [
               {
@@ -6612,6 +6284,13 @@
         "properties": {
           "key": {
             "type": "string",
+            "enum": [
+              "top_n_verify",
+              "match_threshold",
+              "raw_ttl_days",
+              "match_window_days",
+              "rating_period"
+            ],
             "title": "Key"
           },
           "value": {
@@ -6688,6 +6367,30 @@
       },
       "AdminSourceUpdate": {
         "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform",
+            "description": "Адаптер из app.pipeline.sources.SOURCE_CONFIG"
+          },
           "enabled": {
             "anyOf": [
               {
@@ -6772,7 +6475,115 @@
           }
         },
         "type": "object",
+        "required": [
+          "captain_not_employee_changes"
+        ],
         "title": "AdminSummaryResponse"
+      },
+      "AdminUserCreate": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 3,
+            "title": "Username"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255,
+                "minLength": 3,
+                "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 10,
+            "title": "Password"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "captain",
+              "admin"
+            ],
+            "title": "Role",
+            "default": "user"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "athlete_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Athlete Id"
+          },
+          "captain_sports": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "run",
+                "ski",
+                "biathlon",
+                "triathlon",
+                "trail"
+              ]
+            },
+            "type": "array",
+            "title": "Captain Sports"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "blocked"
+            ],
+            "title": "Status",
+            "default": "active"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "AdminUserCreate"
       },
       "AdminUserOut": {
         "properties": {
@@ -6825,6 +6636,17 @@
             ],
             "title": "Athlete Id"
           },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
           "captain_sports": {
             "items": {
               "type": "string"
@@ -6849,7 +6671,8 @@
           "id",
           "username",
           "role",
-          "status"
+          "status",
+          "captain_sports"
         ],
         "title": "AdminUserOut"
       },
@@ -6858,7 +6681,12 @@
           "role": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "user",
+                  "captain",
+                  "admin"
+                ]
               },
               {
                 "type": "null"
@@ -6869,7 +6697,11 @@
           "status": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "active",
+                  "blocked"
+                ]
               },
               {
                 "type": "null"
@@ -6903,7 +6735,14 @@
             "anyOf": [
               {
                 "items": {
-                  "type": "string"
+                  "type": "string",
+                  "enum": [
+                    "run",
+                    "ski",
+                    "biathlon",
+                    "triathlon",
+                    "trail"
+                  ]
                 },
                 "type": "array"
               },
@@ -7831,28 +7670,6 @@
         ],
         "title": "AthleteSummaryResponse"
       },
-      "AuthResponse": {
-        "properties": {
-          "access_token": {
-            "type": "string",
-            "title": "Access Token"
-          },
-          "token_type": {
-            "type": "string",
-            "title": "Token Type",
-            "default": "bearer"
-          },
-          "user": {
-            "$ref": "#/components/schemas/UserOut"
-          }
-        },
-        "type": "object",
-        "required": [
-          "access_token",
-          "user"
-        ],
-        "title": "AuthResponse"
-      },
       "BatchCreated": {
         "properties": {
           "id": {
@@ -7996,6 +7813,31 @@
         ],
         "title": "Body_import_athletes_roster_api_admin_athletes_import_post"
       },
+      "Body_preview_manual_import_api_admin_races__race_id__manual_import_preview_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          },
+          "mapping": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mapping"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_preview_manual_import_api_admin_races__race_id__manual_import_preview_post"
+      },
       "CaptainNotEmployeeItem": {
         "properties": {
           "audit_id": {
@@ -8061,6 +7903,28 @@
           "created_at"
         ],
         "title": "CaptainNotEmployeeItem"
+      },
+      "ChangePasswordRequest": {
+        "properties": {
+          "current_password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Current Password"
+          },
+          "new_password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 10,
+            "title": "New Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "ChangePasswordRequest"
       },
       "ClearResult": {
         "properties": {
@@ -8398,27 +8262,6 @@
           "deleted_files"
         ],
         "title": "DeleteResult"
-      },
-      "DemoResetResult": {
-        "properties": {
-          "status": {
-            "type": "string",
-            "title": "Status"
-          },
-          "reset_issues": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "title": "Reset Issues"
-          }
-        },
-        "type": "object",
-        "required": [
-          "status",
-          "reset_issues"
-        ],
-        "title": "DemoResetResult"
       },
       "DistributionBin": {
         "properties": {
@@ -8897,6 +8740,24 @@
         ],
         "title": "EventSeriesAttachRequest"
       },
+      "ExistingRows": {
+        "properties": {
+          "manual_rows": {
+            "type": "integer",
+            "title": "Manual Rows"
+          },
+          "foreign_rows": {
+            "type": "integer",
+            "title": "Foreign Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "manual_rows",
+          "foreign_rows"
+        ],
+        "title": "ExistingRows"
+      },
       "GoldenInput": {
         "properties": {
           "raw_id": {
@@ -8993,6 +8854,34 @@
         ],
         "title": "KnownStart"
       },
+      "LinkingStats": {
+        "properties": {
+          "linked": {
+            "type": "integer",
+            "title": "Linked"
+          },
+          "ambiguous": {
+            "type": "integer",
+            "title": "Ambiguous"
+          },
+          "new_athletes": {
+            "type": "integer",
+            "title": "New Athletes"
+          },
+          "unlinked": {
+            "type": "integer",
+            "title": "Unlinked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "linked",
+          "ambiguous",
+          "new_athletes",
+          "unlinked"
+        ],
+        "title": "LinkingStats"
+      },
       "LoginRequest": {
         "properties": {
           "username": {
@@ -9010,6 +8899,252 @@
           "password"
         ],
         "title": "LoginRequest"
+      },
+      "ManualImportConfirm": {
+        "properties": {
+          "draft_token": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Draft Token"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "draft_token"
+        ],
+        "title": "ManualImportConfirm"
+      },
+      "ManualImportPreview": {
+        "properties": {
+          "file_name": {
+            "type": "string",
+            "title": "File Name"
+          },
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Columns"
+          },
+          "mapping": {
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "place",
+                "place_gender",
+                "bib",
+                "full_name",
+                "last_name",
+                "first_name",
+                "birth_year",
+                "gender",
+                "club",
+                "city",
+                "finish_time",
+                "status",
+                "external_participant_id"
+              ]
+            },
+            "type": "object",
+            "title": "Mapping"
+          },
+          "mapping_source": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "manual"
+            ],
+            "title": "Mapping Source"
+          },
+          "missing_required": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "place",
+                "place_gender",
+                "bib",
+                "full_name",
+                "last_name",
+                "first_name",
+                "birth_year",
+                "gender",
+                "club",
+                "city",
+                "finish_time",
+                "status",
+                "external_participant_id"
+              ]
+            },
+            "type": "array",
+            "title": "Missing Required"
+          },
+          "rows_total": {
+            "type": "integer",
+            "title": "Rows Total"
+          },
+          "rows_valid": {
+            "type": "integer",
+            "title": "Rows Valid"
+          },
+          "preview_rows": {
+            "items": {
+              "$ref": "#/components/schemas/PreviewRow"
+            },
+            "type": "array",
+            "title": "Preview Rows"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/RowIssue"
+            },
+            "type": "array",
+            "title": "Errors"
+          },
+          "errors_total": {
+            "type": "integer",
+            "title": "Errors Total"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/RowIssue"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "warnings_total": {
+            "type": "integer",
+            "title": "Warnings Total"
+          },
+          "validation_ok": {
+            "type": "boolean",
+            "title": "Validation Ok"
+          },
+          "validation_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validation Error"
+          },
+          "linking": {
+            "$ref": "#/components/schemas/LinkingStats"
+          },
+          "existing": {
+            "$ref": "#/components/schemas/ExistingRows"
+          },
+          "can_confirm": {
+            "type": "boolean",
+            "title": "Can Confirm"
+          },
+          "draft_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft Token"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file_name",
+          "columns",
+          "mapping",
+          "mapping_source",
+          "missing_required",
+          "rows_total",
+          "rows_valid",
+          "preview_rows",
+          "errors",
+          "errors_total",
+          "warnings",
+          "warnings_total",
+          "validation_ok",
+          "validation_error",
+          "linking",
+          "existing",
+          "can_confirm",
+          "draft_token",
+          "expires_at"
+        ],
+        "title": "ManualImportPreview"
+      },
+      "ManualImportResult": {
+        "properties": {
+          "race_id": {
+            "type": "integer",
+            "title": "Race Id"
+          },
+          "imported_rows": {
+            "type": "integer",
+            "title": "Imported Rows"
+          },
+          "removed_rows": {
+            "type": "integer",
+            "title": "Removed Rows"
+          },
+          "total_count": {
+            "type": "integer",
+            "title": "Total Count"
+          },
+          "linked_rows": {
+            "type": "integer",
+            "title": "Linked Rows"
+          },
+          "rating_recalculated": {
+            "type": "boolean",
+            "title": "Rating Recalculated"
+          },
+          "rating_version_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating Version Id"
+          },
+          "replayed": {
+            "type": "boolean",
+            "title": "Replayed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "race_id",
+          "imported_rows",
+          "removed_rows",
+          "total_count",
+          "linked_rows",
+          "rating_recalculated",
+          "rating_version_id",
+          "replayed"
+        ],
+        "title": "ManualImportResult"
       },
       "ManualProtocolRow": {
         "properties": {
@@ -9206,7 +9341,7 @@
           },
           "new_password": {
             "type": "string",
-            "minLength": 6,
+            "minLength": 10,
             "title": "New Password"
           }
         },
@@ -9289,6 +9424,19 @@
         },
         "type": "object",
         "title": "PastEditionStats"
+      },
+      "PendingAccessRequestsCount": {
+        "properties": {
+          "pending": {
+            "type": "integer",
+            "title": "Pending"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pending"
+        ],
+        "title": "PendingAccessRequestsCount"
       },
       "PersonalBestItem": {
         "properties": {
@@ -9458,6 +9606,137 @@
           "planned_date_start"
         ],
         "title": "PlannedEventCreate"
+      },
+      "PreviewRow": {
+        "properties": {
+          "line": {
+            "type": "integer",
+            "title": "Line"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          },
+          "place_gender": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place Gender"
+          },
+          "bib": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bib"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "birth_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth Year"
+          },
+          "gender": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender"
+          },
+          "club": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Club"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "finish_time_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finish Time S"
+          },
+          "external_participant_id": {
+            "type": "string",
+            "title": "External Participant Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "line",
+          "place",
+          "place_gender",
+          "bib",
+          "full_name",
+          "birth_year",
+          "gender",
+          "club",
+          "city",
+          "status",
+          "finish_time_s",
+          "external_participant_id"
+        ],
+        "title": "PreviewRow"
       },
       "ProtocolSample": {
         "properties": {
@@ -9841,13 +10120,16 @@
               }
             ]
           },
-          "rating_leaders": {
-            "items": {
-              "$ref": "#/components/schemas/RaceRatingLeader"
-            },
-            "type": "array",
-            "title": "Rating Leaders",
-            "default": []
+          "finishers_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finishers Count"
           },
           "sber_finishers_count": {
             "anyOf": [
@@ -10119,77 +10401,6 @@
           "status"
         ],
         "title": "RaceProtocolItem"
-      },
-      "RaceRatingLeader": {
-        "properties": {
-          "athlete_id": {
-            "type": "integer",
-            "title": "Athlete Id"
-          },
-          "result_id": {
-            "type": "integer",
-            "title": "Result Id"
-          },
-          "full_name_raw": {
-            "type": "string",
-            "title": "Full Name Raw"
-          },
-          "rating_rank": {
-            "type": "integer",
-            "title": "Rating Rank"
-          },
-          "rating_points": {
-            "type": "number",
-            "title": "Rating Points"
-          },
-          "rating_starts": {
-            "type": "integer",
-            "title": "Rating Starts"
-          },
-          "place_abs": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Place Abs"
-          },
-          "chip_time_s": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Chip Time S"
-          },
-          "gun_time_s": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Gun Time S"
-          }
-        },
-        "type": "object",
-        "required": [
-          "athlete_id",
-          "result_id",
-          "full_name_raw",
-          "rating_rank",
-          "rating_points",
-          "rating_starts"
-        ],
-        "title": "RaceRatingLeader"
       },
       "RaceResolution": {
         "properties": {
@@ -10507,7 +10718,8 @@
                 "type": "null"
               }
             ],
-            "title": "Rank Delta"
+            "title": "Rank Delta",
+            "description": "Изменение места относительно снимка за ~30 дней (положительное: вверх). Для архивных периодов (period=год или ski_YYYY_YY) всегда null."
           }
         },
         "type": "object",
@@ -10633,7 +10845,7 @@
           },
           "password": {
             "type": "string",
-            "minLength": 6,
+            "minLength": 10,
             "title": "Password"
           },
           "first_name": {
@@ -11306,6 +11518,24 @@
         ],
         "title": "ReviewDecision"
       },
+      "RevokedResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "revoked": {
+            "type": "integer",
+            "title": "Revoked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "revoked"
+        ],
+        "title": "RevokedResponse"
+      },
       "RosterImportResult": {
         "properties": {
           "total": {
@@ -11336,6 +11566,36 @@
           "updated"
         ],
         "title": "RosterImportResult"
+      },
+      "RowIssue": {
+        "properties": {
+          "row": {
+            "type": "integer",
+            "title": "Row"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "row",
+          "field",
+          "message"
+        ],
+        "title": "RowIssue"
       },
       "RunDetail": {
         "properties": {
@@ -11508,6 +11768,54 @@
           "series_name"
         ],
         "title": "SeriesSuggestItem"
+      },
+      "SessionOut": {
+        "properties": {
+          "public_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Public Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "last_seen_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Last Seen At"
+          },
+          "absolute_expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Absolute Expires At"
+          },
+          "user_agent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Agent"
+          },
+          "current": {
+            "type": "boolean",
+            "title": "Current"
+          }
+        },
+        "type": "object",
+        "required": [
+          "public_id",
+          "created_at",
+          "last_seen_at",
+          "absolute_expires_at",
+          "current"
+        ],
+        "title": "SessionOut"
       },
       "SourceCode": {
         "type": "string",

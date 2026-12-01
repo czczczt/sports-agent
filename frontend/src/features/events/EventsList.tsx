@@ -64,7 +64,11 @@ export function EventsList({ events }: EventsListProps): React.JSX.Element {
                         </span>
                       )}
                       {Boolean(ev.past_edition?.employees_total) && (
-                        <span className="chip chip--sm" style={{ marginLeft: 6 }} title="Участников компании в прошлом выпуске">
+                        <span
+                          className="chip chip--sm"
+                          style={{ marginLeft: 6 }}
+                          title="Участников компании в прошлом выпуске"
+                        >
                           В прошлом: {ev.past_edition?.employees_total} сотр.
                         </span>
                       )}

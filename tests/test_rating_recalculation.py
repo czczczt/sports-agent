@@ -62,6 +62,7 @@ async def test_recalculate_rating_aggregates_and_ranks():
         return []
 
     repo.fetch = mock_fetch
+    repo.fetchval = AsyncMock(return_value=False)
 
     result = await repo.recalculate_rating(as_of=date(2026, 11, 20))
 
@@ -136,6 +137,7 @@ async def test_recalculate_rating_multi_sport():
         return []
 
     repo.fetch = mock_fetch
+    repo.fetchval = AsyncMock(return_value=False)
 
     result = await repo.recalculate_rating(as_of=date(2026, 11, 20))
     # All 3 multi-sport results scored successfully

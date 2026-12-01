@@ -41,3 +41,14 @@ afterEach(() => {
   localStorage.clear();
 });
 afterAll(() => server.close());
+
+vi.stubGlobal(
+  'ResizeObserver',
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+);
+Element.prototype.scrollIntoView = () => {};
+window.scrollTo = () => {};

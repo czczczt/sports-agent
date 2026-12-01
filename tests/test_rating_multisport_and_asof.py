@@ -5,7 +5,6 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from app.api.auth import _create_token
 from app.modules.rating.repository import RatingRepository
 
 
@@ -98,6 +97,7 @@ async def test_rating_as_of_cut_does_not_mutate_snapshots():
         return []
 
     repo.fetch = mock_fetch
+    repo.fetchval = AsyncMock(return_value=False)
 
     page = await repo.get_rating_page(sport="ski", as_of=date(2026, 3, 1))
 
@@ -110,10 +110,8 @@ async def test_rating_as_of_cut_does_not_mutate_snapshots():
     assert not mock_session.execute.called
 
 
-def test_rating_api_as_of_forbidden_for_regular_user_and_allowed_for_captain(client):
-    regular_token = _create_token("user", "user", "User One")
-    _create_token("captain", "captain", "Ski Captain")
-    _create_token("admin", "admin", "Admin One")
+def test_rating_api_as_of_forbidden_for_regular_user_and_allowed_for_captain(client, session_headers):
+    regular_headers = session_headers("user")
 
     # 1. Unauthenticated request -> 401 Unauthorized
     res_guest = client.get("/api/rating?as_of=2026-02-01")
@@ -122,12 +120,12 @@ def test_rating_api_as_of_forbidden_for_regular_user_and_allowed_for_captain(cli
     # 2. Regular user with as_of -> 403 Forbidden
     res_user = client.get(
         "/api/rating?as_of=2026-02-01",
-        headers={"Authorization": f"Bearer {regular_token}"},
+        headers=regular_headers,
     )
     assert res_user.status_code == 403
 
     # 3. Standard rating without as_of -> 200 OK for regular user
-    res_pub = client.get("/api/rating?sport=ski", headers={"Authorization": f"Bearer {regular_token}"})
+    res_pub = client.get("/api/rating?sport=ski", headers=regular_headers)
     assert res_pub.status_code == 200
     data = res_pub.json()
     assert data["sport"] == "ski"

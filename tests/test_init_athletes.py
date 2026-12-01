@@ -1,6 +1,7 @@
 import sqlite3
 
-from init_athletes import is_dummy_club, norm_name, populate_athletes
+from app.core.names import norm_name
+from init_athletes import is_dummy_club, populate_athletes
 
 
 def test_norm_name_and_dummy_club():

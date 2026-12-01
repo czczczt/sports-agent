@@ -3,8 +3,15 @@ import { Icon } from '@/shared/ui';
 import { useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { AuthControls } from './AuthControls';
+import { NavBadge } from './NavBadge';
 
-export function MobileMenu({ items, section }: { items: NavItem[]; section: Section }) {
+interface MobileMenuProps {
+  items: NavItem[];
+  section: Section;
+  badgeFor: (section: Section) => number;
+}
+
+export function MobileMenu({ items, section, badgeFor }: MobileMenuProps) {
   const menu = useRef<HTMLDetailsElement>(null);
   const location = useLocation();
 
@@ -52,6 +59,7 @@ export function MobileMenu({ items, section }: { items: NavItem[]; section: Sect
               aria-current={item.section === section ? 'page' : undefined}
             >
               <Icon name={item.icon} /> {item.label}
+              <NavBadge count={badgeFor(item.section)} />
             </Link>
           ))}
         </nav>

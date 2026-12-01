@@ -1,7 +1,7 @@
 import { paths } from './paths';
 import type { IconName } from '@/shared/ui';
 
-export type Section = 'events' | 'rating' | 'search' | 'agent' | 'admin' | 'status' | 'collection';
+export type Section = 'events' | 'rating' | 'search' | 'agent' | 'admin' | 'status' | 'collection' | 'manage';
 
 export interface NavItem {
   section: Section;
@@ -9,6 +9,7 @@ export interface NavItem {
   label: string;
   icon: IconName;
   mobile: boolean;
+  captainTo?: string;
 }
 
 export const NAV_ITEMS: NavItem[] = [
@@ -23,6 +24,14 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Обновление данных',
     icon: 'spark',
     mobile: true,
+  },
+  {
+    section: 'manage',
+    to: paths.adminSummary,
+    captainTo: paths.adminAthletes,
+    label: 'Управление',
+    icon: 'flag',
+    mobile: false,
   },
   { section: 'status', to: paths.status, label: 'Статус', icon: 'pulse', mobile: false },
 ];

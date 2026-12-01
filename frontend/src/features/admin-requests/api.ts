@@ -20,6 +20,8 @@ export const adminApi = {
         signal,
       }),
     ),
+  pendingCount: (signal?: AbortSignal) =>
+    responseData(client.GET('/api/admin/access-requests/pending-count', { signal })),
   decideAccessRequest: (userId: number, body: AccessRequestDecisionPayload) =>
     responseData(
       client.POST('/api/admin/access-requests/{user_id}/decision', {

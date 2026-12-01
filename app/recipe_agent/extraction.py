@@ -1,6 +1,5 @@
 import hashlib
 import json
-import os
 from dataclasses import dataclass
 from typing import Any
 
@@ -66,10 +65,6 @@ def table_structure(html: str) -> str:
 
 
 def extract(recipe: RecipeProposal, html: str) -> list[ResultRow]:
-    # Crawl4AI imports LiteLLM even for CSS-only extraction.
-    os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
-    from crawl4ai import JsonCssExtractionStrategy
-
     css = []
     patterns: dict[str, regex.Pattern[str]] = {}
     try:
@@ -86,10 +81,7 @@ def extract(recipe: RecipeProposal, html: str) -> list[ResultRow]:
             "Недопустимый CSS-селектор или регулярное выражение"
         ) from exc
 
-    strategy = JsonCssExtractionStrategy(
-        {"baseSelector": recipe.baseSelector, "fields": css}
-    )
-    rows = strategy.extract("about:blank", html)
+    rows = _css_extract(html, recipe.baseSelector, css)
     if not 1 <= len(rows) <= MAX_ROWS:
         raise InvalidProtocol("Рецепт вернул пустой протокол или превысил лимит строк")
     try:
@@ -105,6 +97,28 @@ def extract(recipe: RecipeProposal, html: str) -> list[ResultRow]:
     except TimeoutError as exc:
         raise InvalidProtocol("Истекло время применения регулярного выражения") from exc
     return [_normalize(row, number) for number, row in enumerate(rows, start=1)]
+
+
+def _css_extract(
+    html: str, base_selector: str, fields: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    rows = []
+    for base in BeautifulSoup(html, "lxml").select(base_selector):
+        row: dict[str, Any] = {}
+        for field in fields:
+            element = next(iter(base.select(field["selector"])), None)
+            if element is None:
+                continue
+            value = (
+                element.get(field["attribute"])
+                if field["type"] == "attribute"
+                else element.get_text(strip=True)
+            )
+            if value is not None:
+                row[field["name"]] = value
+        if row:
+            rows.append(row)
+    return rows
 
 
 def _normalize(raw: dict[str, Any], number: int) -> ResultRow:

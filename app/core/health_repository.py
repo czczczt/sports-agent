@@ -11,7 +11,7 @@ class HealthRepository(ReadRepository):
                AND to_regclass('web_result') IS NOT NULL
                AND to_regclass('web_event') IS NOT NULL
                AND to_regclass('web_race') IS NOT NULL
-               AND to_regclass('running_athlete_rating') IS NOT NULL
+               AND to_regclass('rating_entry') IS NOT NULL
                AND to_regclass('app_user') IS NOT NULL
                AND to_regclass('report') IS NOT NULL
                AND to_regclass('audit_log') IS NOT NULL

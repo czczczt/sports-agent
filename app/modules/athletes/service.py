@@ -1,28 +1,7 @@
-from .repository import AthleteRepository
-from .schemas import AthleteOut, AthletePage
-
-
 class AthleteService:
-    def __init__(
-        self, repository: AthleteRepository, web_repository, session_factory
-    ) -> None:
-        self.repository = repository
+    def __init__(self, web_repository, session_factory) -> None:
         self.web_repository = web_repository
         self.session_factory = session_factory
-
-    async def search(
-        self, query: str, year: int | None, limit: int, offset: int
-    ) -> AthletePage:
-        name = " ".join(query.casefold().replace("ё", "е").split())
-        rows = await self.repository.search(name, year, limit, offset) if name else []
-        return AthletePage(
-            items=[
-                AthleteOut.model_validate(row) for row in rows if row["id"] is not None
-            ],
-            total=rows[0]["total"] if rows else 0,
-            limit=limit,
-            offset=offset,
-        )
 
     async def search_candidates(self, last_name, birth_year=None, limit=50):
         from app.services.athlete_service import search_athletes

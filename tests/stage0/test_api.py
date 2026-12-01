@@ -8,7 +8,6 @@ from fastapi.testclient import TestClient
 
 from app.core.database import async_postgres_url
 from app.main import app
-from app.pipeline.import_sqlite import migrate
 
 try:
     from fastapi.routing import iter_route_contexts
@@ -22,7 +21,10 @@ def headers(client):
         "/api/auth/login", json={"username": "user", "password": "user"}
     )
     assert response.status_code == 200
-    return {"Authorization": "Bearer " + response.json()["access_token"]}
+    csrf = client.cookies.get("csrf_token")
+    headers = {"Cookie": f"sid={client.cookies.get('sid')}; csrf_token={csrf}", "X-CSRF-Token": csrf}
+    client.cookies.clear()
+    return headers
 
 
 def test_every_domain_route_requires_auth():
@@ -31,10 +33,7 @@ def test_every_domain_route_requires_auth():
             route
             for route in iter_route_contexts(app.routes)
             if isinstance(getattr(route, "original_route", route), APIRoute)
-            and (
-                route.path.startswith("/api/")
-                or route.path.startswith(("/athletes", "/events", "/races"))
-            )
+            and route.path.startswith("/api/")
             and not route.path.startswith("/api/auth")
         ]
         assert routes
@@ -59,13 +58,15 @@ def test_empty_startup_and_health(empty_client):
     assert client.get("/api/races/999", headers=auth).status_code == 404
 
 
-def test_login_profiles_events_protocol_and_rating(client, migrated_url, sqlite_source):
-    migrate(sqlite_source, migrated_url)
+def test_login_profiles_events_protocol_and_rating(client):
     auth = headers(client)
     admin_response = client.post(
         "/api/auth/login", json={"username": "admin", "password": "admin"}
     )
-    auth = {"Authorization": "Bearer " + admin_response.json()["access_token"]}
+    assert admin_response.status_code == 200
+    admin_csrf = client.cookies.get("csrf_token")
+    auth = {"Cookie": f"sid={client.cookies.get('sid')}; csrf_token={admin_csrf}", "X-CSRF-Token": admin_csrf}
+    client.cookies.clear()
     for spelling in ("федоров", "ФЁДОРОВ"):
         response = client.get(
             "/api/athletes/search", params={"last_name": spelling}, headers=auth
@@ -75,7 +76,7 @@ def test_login_profiles_events_protocol_and_rating(client, migrated_url, sqlite_
     expectations = {
         "/api/athletes/1/summary": {"athlete", "personal_bests", "dynamics", "rating"},
         "/api/events/1": {"id", "races"},
-        "/api/races/1": {"race", "event", "results", "competition", "rating_leaders"},
+        "/api/races/1": {"race", "event", "results", "competition"},
         "/api/rating": {"rows", "total", "period_start", "period_end", "me_row"},
         "/api/rating/formula": {"norms"},
     }
@@ -126,10 +127,7 @@ def test_competition_with_unknown_athlete_status(client, migrated_url, auth_head
     assert result["pace_formatted"] is None
 
 
-def test_assessment_uses_cache_without_real_llm(
-    client, migrated_url, sqlite_source, monkeypatch
-):
-    migrate(sqlite_source, migrated_url)
+def test_assessment_uses_cache_without_real_llm(client, monkeypatch):
     agent = importlib.import_module("app.services.agent_service")
     monkeypatch.setattr(agent, "GIGACHAT_CREDENTIALS", "test-credentials")
     calls = []

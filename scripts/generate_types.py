@@ -1,5 +1,6 @@
 """Export the FastAPI contract and regenerate the frontend client types."""
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -8,6 +9,8 @@ from pathlib import Path
 ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
+
+os.environ.setdefault("AUTH_SECRET_KEY", "openapi-export-only-secret-key-0123456789")
 
 from app.main import app  # noqa: E402
 

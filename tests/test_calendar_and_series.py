@@ -14,19 +14,13 @@ import psycopg
 import pytest
 
 
-def auth_headers(username: str, role: str = "captain", display_name: str = "Капитан") -> dict[str, str]:
-    from app.api.auth import _create_token
-    token = _create_token(username, role, display_name)
-    return {"Authorization": f"Bearer {token}"}
+@pytest.fixture
+def captain_run_headers(session_headers):
+    return session_headers("captain")
 
 
 @pytest.fixture
-def captain_run_headers():
-    return auth_headers("captain", "captain", "Капитан Бега")
-
-
-@pytest.fixture
-def captain_ski_headers(imported_url):
+def captain_ski_headers(imported_url, session_headers):
     with psycopg.connect(imported_url) as conn:
         conn.execute(
             """
@@ -42,17 +36,17 @@ def captain_ski_headers(imported_url):
             ON CONFLICT DO NOTHING
             """
         )
-    return auth_headers("captain_ski", "captain", "Капитан Лыж")
+    return session_headers("captain_ski")
 
 
 @pytest.fixture
-def admin_headers():
-    return auth_headers("admin", "admin", "Администратор")
+def admin_headers(session_headers):
+    return session_headers("admin")
 
 
 @pytest.fixture
-def user_headers():
-    return auth_headers("user", "user", "Обычный пользователь")
+def user_headers(session_headers):
+    return session_headers("user")
 
 
 def test_planned_event_creation_and_permissions(client, imported_url, captain_run_headers, captain_ski_headers, admin_headers, user_headers):

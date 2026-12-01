@@ -9,7 +9,10 @@ interface DistributionChartProps {
   isOwnProfile?: boolean;
 }
 
-export function DistributionChart({ competition, isOwnProfile = false }: DistributionChartProps): React.JSX.Element {
+export function DistributionChart({
+  competition,
+  isOwnProfile = false,
+}: DistributionChartProps): React.JSX.Element {
   const canvasRef = useChart(
     useCallback((): ChartConfiguration => {
       const bins = competition.distribution_bins;

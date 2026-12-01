@@ -4,6 +4,8 @@ Schema setup belongs to Alembic. Recalculation operates atomically over PostgreS
 """
 from __future__ import annotations
 
+import logging
+from collections.abc import Sequence
 from typing import Any
 
 from app.modules.rating.calculator import (
@@ -13,7 +15,10 @@ from app.modules.rating.calculator import (
     _calculate_score,
     _parse_date,
 )
+from app.modules.rating.periods import ski_season_label
 from app.modules.rating.repository import RatingRepository
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "FORMULA_VERSION",
@@ -36,95 +41,98 @@ async def get_top_n_setting(session: Any) -> int:
     """Получает настройку глубины топа top_n_verify (по умолчанию 10) из БД или fallback."""
     from sqlalchemy import text
 
+    val = (
+        await session.execute(
+            text("SELECT value FROM setting WHERE key = 'top_n_verify'")
+        )
+    ).scalar()
     try:
-        val = (
-            await session.execute(
-                text("SELECT value FROM setting WHERE key = 'top_n_verify'")
-            )
-        ).scalar()
-        if val is not None:
-            if isinstance(val, (int, float)):
-                return int(val)
-            if isinstance(val, dict) and "value" in val:
-                return int(val["value"])
-            if isinstance(val, str) and val.isdigit():
-                return int(val)
-    except Exception:
-        pass
+        if isinstance(val, dict) and "value" in val:
+            return int(val["value"])
+        if isinstance(val, (int, float)):
+            return int(val)
+        if isinstance(val, str) and val.isdigit():
+            return int(val)
+    except (TypeError, ValueError):
+        logger.warning("Некорректное значение настройки top_n_verify: %r, используется 10", val)
     return 10
+
+
+UNVERIFIED_QUEUE_SQL = """
+    WITH latest_period AS (
+        SELECT DISTINCT ON (sport) sport, period_start, period_end
+        FROM rating_entry
+        WHERE period_type = 'rolling'
+          AND (CAST(:sports AS text[]) IS NULL OR sport = ANY(CAST(:sports AS text[])))
+        ORDER BY sport, period_end DESC
+    ),
+    ranked_athletes AS (
+        SELECT
+            a.id AS athlete_id,
+            a.display_name,
+            a.first_name,
+            a.last_name,
+            a.middle_name,
+            a.gender,
+            a.birth_date,
+            a.birth_year,
+            a.employee_status,
+            re.points,
+            re.starts_count,
+            re.sport,
+            ROW_NUMBER() OVER (
+                PARTITION BY re.sport, a.gender
+                ORDER BY re.points DESC, re.best_points DESC, re.starts_count DESC, a.id
+            ) AS rank
+        FROM rating_entry re
+        JOIN latest_period lp
+          ON lp.sport = re.sport AND lp.period_start = re.period_start AND lp.period_end = re.period_end
+        JOIN athlete a ON a.id = re.athlete_id
+        WHERE re.period_type = 'rolling'
+          AND a.is_hidden = FALSE
+          AND (a.employee_status IS NULL OR a.employee_status != 'not_employee')
+    )
+    SELECT
+        ra.athlete_id,
+        ra.display_name,
+        ra.first_name,
+        ra.last_name,
+        ra.middle_name,
+        ra.gender,
+        ra.birth_date,
+        ra.birth_year,
+        ra.sport,
+        ra.rank,
+        ra.points,
+        ra.starts_count,
+        ra.employee_status,
+        u.id AS linked_user_id,
+        u.username AS linked_username,
+        u.email AS linked_user_email
+    FROM ranked_athletes ra
+    LEFT JOIN app_user u ON u.athlete_id = ra.athlete_id
+    WHERE ra.rank <= :top_n
+      AND (ra.employee_status IS NULL OR ra.employee_status != 'confirmed')
+    ORDER BY ra.sport, ra.gender, ra.rank
+"""
 
 
 async def get_unverified_queue(
     session: Any,
     top_n: int | None = None,
-    sport: str | None = None,
+    sports: Sequence[str] | None = None,
 ) -> list[dict[str, Any]]:
-    """Возвращает неподтверждённых спортсменов из топ-N вид×пол (SPEC v1.3 §3.5, §5)."""
+    """Возвращает неподтверждённых из топ-N вид×пол (SPEC v1.3 §3.5, §5); sports=None — все виды, пустой список — ничего."""
     from sqlalchemy import text
 
+    if sports is not None and not sports:
+        return []
     if top_n is None or top_n <= 0:
         top_n = await get_top_n_setting(session)
 
-    sql = text("""
-        WITH latest_period AS (
-            SELECT period_start, period_end
-            FROM running_athlete_rating
-            ORDER BY period_end DESC
-            LIMIT 1
-        ),
-        ranked_athletes AS (
-            SELECT
-                a.id AS athlete_id,
-                a.display_name,
-                a.first_name,
-                a.last_name,
-                a.middle_name,
-                a.gender,
-                a.birth_date,
-                a.birth_year,
-                a.employee_status,
-                ar.points,
-                ar.starts_count,
-                'run' AS sport,
-                ROW_NUMBER() OVER (
-                    PARTITION BY a.gender
-                    ORDER BY ar.points DESC, ar.best_points DESC, ar.starts_count DESC, a.id
-                ) AS rank
-            FROM running_athlete_rating ar
-            JOIN latest_period lp ON lp.period_start = ar.period_start AND lp.period_end = ar.period_end
-            JOIN athlete a ON a.id = ar.athlete_id
-            WHERE ar.formula_version = 'run-v1'
-              AND a.is_hidden = FALSE
-              AND (a.employee_status IS NULL OR a.employee_status != 'not_employee')
-        )
-        SELECT
-            ra.athlete_id,
-            ra.display_name,
-            ra.first_name,
-            ra.last_name,
-            ra.middle_name,
-            ra.gender,
-            ra.birth_date,
-            ra.birth_year,
-            ra.sport,
-            ra.rank,
-            ra.points,
-            ra.starts_count,
-            ra.employee_status,
-            u.id AS linked_user_id,
-            u.username AS linked_username,
-            u.email AS linked_user_email
-        FROM ranked_athletes ra
-        LEFT JOIN app_user u ON u.athlete_id = ra.athlete_id
-        WHERE ra.rank <= :top_n
-          AND (ra.employee_status IS NULL OR ra.employee_status != 'confirmed')
-        ORDER BY ra.sport, ra.gender, ra.rank;
-    """)
-    rows = (await session.execute(sql, {"top_n": top_n})).mappings().all()
-    results = [dict(r) for r in rows]
-    if sport:
-        results = [r for r in results if r["sport"] == sport]
-    return results
+    params = {"top_n": top_n, "sports": list(sports) if sports is not None else None}
+    rows = (await session.execute(text(UNVERIFIED_QUEUE_SQL), params)).mappings().all()
+    return [dict(r) for r in rows]
 
 
 async def confirm_athlete_employee(
@@ -146,7 +154,7 @@ async def confirm_athlete_employee(
     ).scalar() or "presumed"
 
     await session.execute(
-        text("UPDATE athlete SET employee_status = 'confirmed' WHERE id = :id"),
+        text("UPDATE athlete SET employee_status = 'confirmed', not_employee_since = NULL WHERE id = :id"),
         {"id": athlete_id},
     )
 
@@ -337,11 +345,15 @@ def recalculate_rating_sync(
         # Aggregate each affected rating using its own formula.
 
         rl_map = {}
-        try:
-            cur.execute("SELECT athlete_id, points FROM rl_points")
+        cur.execute("SELECT to_regclass('rl_points') IS NOT NULL")
+        if (cur.fetchone() or (False,))[0]:
+            cur.execute("""
+                SELECT DISTINCT ON (athlete_id) athlete_id, points FROM rl_points
+                WHERE season = %s ORDER BY athlete_id, computed_at DESC
+            """, (ski_season_label(end_date),))
             rl_map = {row[0]: float(row[1]) for row in cur.fetchall()}
-        except Exception:
-            pass
+        else:
+            logger.warning("Таблица rl_points отсутствует, очки RL не учитываются")
 
         run_aggregates = []
         for sp, f_ver, sports in sport_definitions:
@@ -380,62 +392,42 @@ def recalculate_rating_sync(
             if sp == "run":
                 run_aggregates = processed
 
-            try:
-                cur.execute("""
-                    DELETE FROM rating_entry
-                    WHERE sport = %s AND period_type = 'rolling'
-                      AND period_start = %s AND period_end = %s
-                """, (sp, start_str, end_str))
-                entry_rows = [
-                    (sp, "rolling", start_str, end_str, item[0], f_ver, item[1], item[2], item[3], rank)
-                    for rank, item in enumerate(processed, 1)
-                ]
-                cur.executemany("""
-                    INSERT INTO rating_entry (
-                        sport, period_type, period_start, period_end,
-                        athlete_id, formula_version, points, best_points, starts_count, rank
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                    ON CONFLICT (sport, period_type, period_start, period_end, athlete_id) DO UPDATE SET
-                        points = EXCLUDED.points,
-                        best_points = EXCLUDED.best_points,
-                        starts_count = EXCLUDED.starts_count,
-                        rank = EXCLUDED.rank
-                """, entry_rows)
-
-                cur.execute("""
-                    DELETE FROM rating_snapshot
-                    WHERE sport = %s AND taken_on = %s
-                """, (sp, end_date))
-                snap_rows = [
-                    (sp, end_date, item[0], rank, item[1])
-                    for rank, item in enumerate(processed, 1)
-                ]
-                cur.executemany("""
-                    INSERT INTO rating_snapshot (sport, taken_on, athlete_id, rank, points)
-                    VALUES (%s, %s, %s, %s, %s)
-                    ON CONFLICT (sport, taken_on, athlete_id) DO UPDATE SET
-                        rank = EXCLUDED.rank,
-                        points = EXCLUDED.points
-                """, snap_rows)
-            except Exception:
-                pass
-
-        if "run" in scoring_groups:
             cur.execute("""
-                DELETE FROM running_athlete_rating
-                WHERE formula_version = %s AND period_start = %s AND period_end = %s
-            """, (formula_version, start_str, end_str))
-
-            rating_rows = [
-                (agg[0], formula_version, start_str, end_str, agg[1], agg[2], agg[3], rank)
-                for rank, agg in enumerate(run_aggregates, 1)
+                DELETE FROM rating_entry
+                WHERE sport = %s AND period_type = 'rolling'
+                  AND period_start = %s AND period_end = %s
+            """, (sp, start_str, end_str))
+            entry_rows = [
+                (sp, "rolling", start_str, end_str, item[0], f_ver, item[1], item[2], item[3], rank)
+                for rank, item in enumerate(processed, 1)
             ]
             cur.executemany("""
-                INSERT INTO running_athlete_rating (
-                    athlete_id, formula_version, period_start, period_end,
-                    points, best_points, starts_count, rank
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-            """, rating_rows)
+                INSERT INTO rating_entry (
+                    sport, period_type, period_start, period_end,
+                    athlete_id, formula_version, points, best_points, starts_count, rank
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (sport, period_type, period_start, period_end, athlete_id) DO UPDATE SET
+                    points = EXCLUDED.points,
+                    best_points = EXCLUDED.best_points,
+                    starts_count = EXCLUDED.starts_count,
+                    rank = EXCLUDED.rank
+            """, entry_rows)
+
+            cur.execute("""
+                DELETE FROM rating_snapshot
+                WHERE sport = %s AND taken_on = %s
+            """, (sp, end_date))
+            snap_rows = [
+                (sp, end_date, item[0], rank, item[1])
+                for rank, item in enumerate(processed, 1)
+            ]
+            cur.executemany("""
+                INSERT INTO rating_snapshot (sport, taken_on, athlete_id, rank, points)
+                VALUES (%s, %s, %s, %s, %s)
+                ON CONFLICT (sport, taken_on, athlete_id) DO UPDATE SET
+                    rank = EXCLUDED.rank,
+                    points = EXCLUDED.points
+            """, snap_rows)
 
         if commit:
             conn.commit()

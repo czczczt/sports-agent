@@ -1,5 +1,6 @@
 import type { RacePage as RacePageData, RaceProtocolItem } from '@/shared/api';
 import { paths } from '@/shared/config';
+import { useAuth } from '@/shared/session';
 import { EmptyState } from '@/shared/ui';
 import { ProtocolListRow } from './ProtocolListRow';
 import { ProtocolSearch } from './ProtocolSearch';
@@ -14,6 +15,8 @@ interface RaceProtocolProps {
 }
 export function RaceProtocol({ data, athleteId, search, onSearch }: RaceProtocolProps): React.JSX.Element {
   const { race, results, pinned_athlete_result: pinned } = data;
+  const { user } = useAuth();
+  const employeesOnlyView = user?.role !== 'admin' && user?.role !== 'captain';
   const isMe = (r: RaceProtocolItem) => !!athleteId && r.athlete_id === athleteId;
   return (
     <section className={['cols__main card card--clip', styles.protocol].join(' ')}>
@@ -88,7 +91,16 @@ export function RaceProtocol({ data, athleteId, search, onSearch }: RaceProtocol
           </div>
         </>
       ) : (
-        <EmptyState inCard={false} text={search ? `По запросу «${search}» никого нет.` : 'Протокол пуст.'} />
+        <EmptyState
+          inCard={false}
+          text={
+            search
+              ? `По запросу «${search}» никого нет.`
+              : employeesOnlyView
+                ? 'Сторонние участники скрыты в соответствии с политикой ПДн. Среди финишеров этого старта нет сотрудников Сбера.'
+                : 'Протокол пуст.'
+          }
+        />
       )}
     </section>
   );

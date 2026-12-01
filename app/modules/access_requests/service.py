@@ -1,3 +1,4 @@
+from app.modules.auth.service import revoke_user_sessions
 from app.services.athlete_service import normalize_term
 
 
@@ -10,6 +11,9 @@ class AccessRequestsService:
 
     async def list_by_status(self, status):
         return await self.repository.list_by_status(status)
+
+    async def count_by_status(self, status):
+        return await self.repository.count_by_status(status)
 
     async def list_all(self):
         return await self.repository.list_all()
@@ -27,9 +31,10 @@ class AccessRequestsService:
         return await self.repository.get_user(user_id)
 
     async def update_decision(self, status, athlete_id, moderator_id, user_id):
-        return await self.repository.update_decision(
-            status, athlete_id, moderator_id, user_id
-        )
+        row = await self.repository.update_decision(status, athlete_id, moderator_id, user_id)
+        if status != "active":
+            await revoke_user_sessions(self.repository.session, user_id, "access_rejected")
+        return row
 
     async def audit_decision(self, user_id, action, entity_id, diff):
         return await self.repository.audit_decision(user_id, action, entity_id, diff)

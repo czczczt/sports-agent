@@ -185,9 +185,9 @@ def test_pipeline_preserves_protocol_and_publication(pilot_client, migrated_url,
             ).fetchone()[0]
             legacy_ids.append(athlete_id)
             conn.execute(
-                """INSERT INTO running_athlete_rating
-                   (athlete_id,formula_version,period_start,period_end,points,best_points,starts_count,rank)
-                   VALUES (%s,'run-v1',%s,%s,100,100,1,%s)""",
+                """INSERT INTO rating_entry
+                   (sport,period_type,athlete_id,formula_version,period_start,period_end,points,best_points,starts_count,rank)
+                   VALUES ('run','rolling',%s,'run-v1',%s,%s,100,100,1,%s)""",
                 (athlete_id, (date.today() - timedelta(days=365)).isoformat(), today, number + 1),
             )
     legacy_page = pilot_client.get('/api/rating').json()
@@ -200,7 +200,7 @@ def test_pipeline_preserves_protocol_and_publication(pilot_client, migrated_url,
     with psycopg.connect(migrated_url) as conn:
         assert conn.execute('SELECT count(*) FROM rating_version').fetchone()[0] == 0
         assert conn.execute('SELECT count(*) FROM result').fetchone()[0] == 0
-        conn.execute('DELETE FROM running_athlete_rating WHERE athlete_id = ANY(%s)', (legacy_ids,))
+        conn.execute('DELETE FROM rating_entry WHERE athlete_id = ANY(%s)', (legacy_ids,))
         conn.execute('DELETE FROM athlete WHERE id = ANY(%s)', (legacy_ids,))
 
     first = run()

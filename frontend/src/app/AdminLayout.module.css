@@ -1,0 +1,6 @@
+.nav {
+  margin-bottom: var(--space-20px);
+  max-width: 100%;
+  flex-wrap: wrap;
+  align-self: flex-start;
+}
