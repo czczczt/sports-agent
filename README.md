@@ -76,7 +76,7 @@ flowchart LR
 
 ### Учётные записи и защита персональных данных
 - Регистрация с заявкой на подтверждение, вход по логину/паролю (`Argon2`), серверные сессии в PostgreSQL (непрозрачный токен в `httpOnly`-cookie `sid`, заголовок `Authorization: Bearer` не поддерживается, мутирующие запросы защищены double-submit CSRF: cookie `csrf_token` и заголовок `X-CSRF-Token`; скользящий idle-таймаут `SESSION_IDLE_HOURS=12`, абсолютный потолок `SESSION_ABSOLUTE_DAYS=30`, список и отзыв своих сессий `/api/auth/sessions`; смена пароля залогиненным пользователем `POST /api/auth/change-password` (`current_password`, `new_password` от 10 символов, ответ `204`, остальные сессии гасятся, неверный текущий пароль считается в блокировку входа); все сессии гасятся при сбросе пароля, смене роли, блокировке и переводе в `not_employee`) и сброс пароля через SMTP. `COOKIE_SECURE=false` нужен только для локальной разработки по http; при старте приложение пишет предупреждение, если `FRONTEND_BASE_URL` на https при `COOKIE_SECURE=false` или `COOKIE_SECURE=true` при http-адресе вне localhost; смена `AUTH_SECRET_KEY` (перец хешей токенов) разлогинивает всех.
-- Блокировка входа после превышения числа неудачных попыток по логину (`MAX_LOGIN_ATTEMPTS=5`, `LOCKOUT_MINUTES=15`) и лимит неудачных входов по IP (`LOGIN_IP_MAX_FAILURES=20` за `LOGIN_IP_WINDOW_SECONDS=900`, ответ `429` с `Retry-After`). `TRUSTED_PROXIES` задаёт сети прокси (Caddy), чьему `X-Forwarded-For` доверяет лимитер; `ALLOWED_ORIGINS` дополняет список разрешённых `Origin`/`Referer` для `/login`, `/register` и `/password-reset*` (кроме `FRONTEND_BASE_URL`, например `http://localhost:5173` для `vite dev`).
+- Блокировка входа после превышения числа неудачных попыток по логину (`MAX_LOGIN_ATTEMPTS=5`, `LOCKOUT_MINUTES=15`) и лимит неудачных входов по IP (`LOGIN_IP_MAX_FAILURES=20` за `LOGIN_IP_WINDOW_SECONDS=900`, ответ `429` с `Retry-After`). `TRUSTED_PROXIES` задаёт сети прокси (внутренний Caddy `web`), чьему `X-Forwarded-For` доверяет лимитер; `ALLOWED_ORIGINS` дополняет список разрешённых `Origin`/`Referer` для `/login`, `/register` и `/password-reset*` (кроме `FRONTEND_BASE_URL`, например `http://localhost:5173` для `vite dev`).
 - Обезличивание посторонних участников в протоколах (`is_anonymized`) и сокрытие отчества, точной даты рождения, клуба, города и региона для непривилегированных пользователей.
 - Статусы сотрудника (`presumed`, `confirmed`, `not_employee`) с автоматической блокировкой учётной записи при переводе в `not_employee`, флаг скрытия профиля (`is_hidden`), импорт списков из `CSV`/`XLSX` и очистка устаревших сырых снимков и черновиков по политике `RAW_TTL_DAYS=90`. Вердикт `not_employee` сразу скрывает человека в выдаче, а необратимое обезличивание его строк в протоколах ночная задача воркера (03:30 UTC) выполняет через `NOT_EMPLOYEE_ANONYMIZE_GRACE_DAYS=7` дней; до этого вердикт можно откатить сменой статуса.
 
@@ -94,7 +94,7 @@ flowchart LR
 - **Парсинг**: `httpx`, `requests`, `BeautifulSoup4`, `lxml`, `pdfplumber`, `pypdfium2`, `openpyxl`.
 - **ИИ-контур**: LangGraph, `langgraph-checkpoint-postgres`, LangChain (`langchain-gigachat`, `langchain-ollama`, `langchain-openai`).
 - **Frontend**: React 18, TypeScript, Vite, React Router 7, TanStack Query, `openapi-fetch`, `openapi-typescript`, `react-hook-form`, `zod`, Chart.js, Air Datepicker.
-- **Инфраструктура**: Docker, Docker Compose, Caddy 2 (TLS и заголовки безопасности HSTS, CSP, `X-Frame-Options: DENY`), ежедневный `pg_dump` (`scripts/backup.sh`), GitHub Actions.
+- **Инфраструктура**: Docker, Docker Compose, Caddy 2 в контейнере `web` (статика SPA, заголовки CSP, `X-Frame-Options: DENY`; TLS и HSTS на хостовом прокси), ежедневный `pg_dump` (`scripts/backup.sh`), GitHub Actions.
 
 ## Структура проекта
 
@@ -145,7 +145,8 @@ sports-agent/
   ```bash
   docker compose up --build
   ```
-- Продакшн-конфигурация (`db`, `migrate`, `api`, `worker`, `caddy` на портах `80`/`443`, `backup` с ежедневным `pg_dump`). В проде `COOKIE_SECURE=true`:
+- Локально UI из контейнера `api` не раздаётся: используйте `npm --prefix frontend run dev` (http://localhost:5173, прокси на `:8000`).
+- Продакшн-конфигурация (`db`, `migrate`, `api`, `worker`, `web`, `backup` с ежедневным `pg_dump`). `web` (Caddy, образ `Dockerfile.web`) отдаёт собранный React и проксирует `/api/*`, `/docs*`, `/redoc*`, `/openapi.json`, `/health/*` на `api:8000`; публикуется только `127.0.0.1:${WEB_PORT:-8080}:80`. TLS на 80/443 терминирует хостовый прокси (см. [deploy/host-proxy.example.md](deploy/host-proxy.example.md)). API живёт на том же origin под `/api` (без поддомена и CORS). В проде `COOKIE_SECURE=true`, `FRONTEND_BASE_URL=https://<домен>`. Обновлять `web` и `api` вместе:
   ```bash
   docker compose -f docker-compose.prod.yaml up -d --build
   ```

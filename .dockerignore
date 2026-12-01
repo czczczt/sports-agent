@@ -1,5 +1,7 @@
 *
 !Dockerfile
+!Dockerfile.web
+!Caddyfile
 !requirements.txt
 !alembic.ini
 !migrations/

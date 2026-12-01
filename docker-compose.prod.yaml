@@ -1,5 +1,5 @@
 # Production Docker Compose stack per SPEC v1.3 (§4.1, §12)
-# Services: caddy (reverse-proxy + TLS), api (FastAPI + React SPA), worker (Procrastinate), migrate (Alembic), db (PostgreSQL 16), backup (pg_dump 14-day retention)
+# Services: web (Caddy: статика SPA + прокси на api; TLS на хостовом прокси), api (FastAPI), worker (Procrastinate), migrate (Alembic), db (PostgreSQL 16), backup (pg_dump 14-day retention)
 
 x-logging: &logging
   driver: json-file
@@ -88,18 +88,14 @@ services:
       - backend
     logging: *logging
 
-  caddy:
-    image: caddy:2-alpine
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    image: sports-agent-web:${APP_TAG:-local}
     restart: always
     ports:
-      - "80:80"
-      - "443:443"
-    environment:
-      APP_DOMAIN: ${APP_DOMAIN:-localhost}
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
+      - "127.0.0.1:${WEB_PORT:-8080}:80"
     depends_on:
       api:
         condition: service_healthy
@@ -165,8 +161,6 @@ services:
 
 volumes:
   pgdata:
-  caddy_data:
-  caddy_config:
   backups:
 
 networks:
