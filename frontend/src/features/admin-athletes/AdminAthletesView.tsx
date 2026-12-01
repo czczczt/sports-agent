@@ -1,5 +1,5 @@
 import { formatFullName, dateRu } from '@/shared/lib';
-import { AsyncView, EmptyState, ModeratorOnly, SelectField } from '@/shared/ui';
+import { AsyncView, EmptyState, ModeratorOnly, PageRange, SelectField } from '@/shared/ui';
 import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AthleteForm } from './AthleteForm';
@@ -96,7 +96,7 @@ function AthletesPanel(): React.JSX.Element {
         </button>
       </form>
       <AsyncView query={query} loadingText="Загрузка спортсменов…">
-        {(athletes) =>
+        {({ items: athletes, total }) =>
           athletes.length === 0 ? (
             <EmptyState title="Спортсменов не найдено" text="Измените запрос или фильтры." />
           ) : (
@@ -138,24 +138,13 @@ function AthletesPanel(): React.JSX.Element {
                   </tbody>
                 </table>
               </div>
-              <div className="admin-actions">
-                <button
-                  type="button"
-                  className="btn btn--sm btn--ghost"
-                  disabled={filters.offset === 0}
-                  onClick={() => patch({ offset: String(Math.max(0, filters.offset - PAGE_SIZE)) }, true)}
-                >
-                  Назад
-                </button>
-                <button
-                  type="button"
-                  className="btn btn--sm btn--ghost"
-                  disabled={athletes.length < PAGE_SIZE}
-                  onClick={() => patch({ offset: String(filters.offset + PAGE_SIZE) }, true)}
-                >
-                  Вперёд
-                </button>
-              </div>
+              <PageRange
+                offset={filters.offset}
+                count={athletes.length}
+                total={total}
+                pageSize={PAGE_SIZE}
+                onOffset={(offset) => patch({ offset: String(offset) }, true)}
+              />
             </>
           )
         }

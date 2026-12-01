@@ -22,6 +22,8 @@ const SPORTS = [
   { id: 'trail', label: 'Трейл' },
 ];
 
+const ARCHIVE_AS_OF_HINT = 'Срез на дату недоступен для архивного периода';
+
 export function RatingView(): React.JSX.Element {
   const [params, setParams] = useSearchParams();
   const { user } = useAuth();
@@ -133,7 +135,7 @@ export function RatingView(): React.JSX.Element {
           onChange={(value) => updateParam('age_group', value)}
         />
 
-        {isCaptainOrAdmin && !period && (
+        {isCaptainOrAdmin && (
           <div className={layout.asOfFilter}>
             <label htmlFor="as-of-input">Срез на дату</label>
             <DateInput
@@ -141,7 +143,10 @@ export function RatingView(): React.JSX.Element {
               calendarLabel="Открыть календарь среза"
               value={asOf || ''}
               onChange={(value) => updateParam('as_of', value)}
+              disabled={Boolean(period)}
+              title={period ? ARCHIVE_AS_OF_HINT : undefined}
             />
+            {period && <span className="small muted">{ARCHIVE_AS_OF_HINT}</span>}
             {asOf && (
               <button
                 type="button"

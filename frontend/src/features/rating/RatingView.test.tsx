@@ -39,6 +39,20 @@ function setup(role: Role, route: string) {
 
 const url = () => screen.getByTestId('url').textContent ?? '';
 
+it('возрастная группа 60+ кодируется в URL запроса как 60%2B', async () => {
+  const raw: string[] = [];
+  server.use(
+    http.get(`${API}/api/rating`, ({ request }) => {
+      raw.push(request.url);
+      return HttpResponse.json({ items: [], rows: [], period_start: null, period_end: null, as_of: null });
+    }),
+  );
+  renderAs('user', <RatingView />, { route: '/rating-view?age_group=60%2B' });
+  await waitFor(() => expect(raw.length).toBeGreaterThan(0));
+  expect(raw[0]).toContain('age_group=60%2B');
+  expect(raw[0]).not.toContain('age_group=60+');
+});
+
 it('отправляет age_group и period в запрос и показывает период из ответа', async () => {
   const year = String(new Date().getFullYear());
   const queries = setup('user', `/rating-view?age_group=60%2B&period=${year}`);
@@ -73,16 +87,49 @@ it('при смене вида спорта несовместимый пери�
   expect(url()).not.toContain('period=');
 });
 
-it('архивный период скрывает срез на дату и не отправляет as_of', async () => {
+it('архивный период блокирует срез на дату с подсказкой и не отправляет as_of', async () => {
   const year = String(new Date().getFullYear());
   const queries = setup('admin', `/rating-view?as_of=2026-03-01&period=${year}`);
   await waitFor(() => expect(queries.length).toBeGreaterThan(0));
   expect(queries[0]?.has('as_of')).toBe(false);
-  expect(screen.queryByLabelText('Срез на дату')).toBeNull();
+  const control = await screen.findByLabelText('Срез на дату');
+  expect((control as HTMLInputElement).disabled).toBe(true);
+  expect(screen.getByText('Срез на дату недоступен для архивного периода')).toBeTruthy();
 });
 
 it('капитан видит срез на дату при скользящем периоде', async () => {
   const queries = setup('captain', '/rating-view?as_of=2026-03-01');
   await waitFor(() => expect(queries.some((q) => q.get('as_of') === '2026-03-01')).toBe(true));
   expect(within(document.body).getByLabelText('Срез на дату')).toBeTruthy();
+});
+
+const ratingRow = (over: object) => ({
+  rank: 1,
+  athlete_id: 1,
+  display_name: 'Иванов Иван',
+  points: 10,
+  starts_count: 2,
+  ...over,
+});
+
+it.each([
+  ['скользящий период показывает стрелку', '/rating-view', 3, true],
+  ['архивный период скрывает стрелки', '/rating-view?period=2025', null, false],
+])('%s', async (_name, route, delta, visible) => {
+  server.use(
+    http.get(`${API}/api/rating`, () =>
+      HttpResponse.json({
+        items: [],
+        rows: [ratingRow({ rank_delta: delta })],
+        total: 1,
+        period_start: null,
+        period_end: null,
+        as_of: null,
+      }),
+    ),
+  );
+  renderAs('user', <RatingView />, { route });
+  await screen.findByText(/Иванов/);
+  expect(!!screen.queryByTitle(/Динамика за месяц/)).toBe(visible);
+  expect(document.body.textContent).not.toContain('—\u200b');
 });

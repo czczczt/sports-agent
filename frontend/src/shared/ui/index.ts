@@ -11,3 +11,4 @@ export * from './Loader';
 export * from './NotFound';
 export * from './SelectField';
 export * from './StatusChip';
+export * from './PageRange';

@@ -2252,6 +2252,26 @@
                   "title": "Response List Admin Athletes Api Admin Athletes Get"
                 }
               }
+            },
+            "headers": {
+              "X-Total-Count": {
+                "description": "Общее число записей по фильтру без учёта limit и offset",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Limit": {
+                "description": "Применённый limit",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Offset": {
+                "description": "Применённый offset",
+                "schema": {
+                  "type": "integer"
+                }
+              }
             }
           },
           "422": {
@@ -3117,6 +3137,26 @@
                     "$ref": "#/components/schemas/AdminUserOut"
                   },
                   "title": "Response List Admin Users Api Admin Users Get"
+                }
+              }
+            },
+            "headers": {
+              "X-Total-Count": {
+                "description": "Общее число записей по фильтру без учёта limit и offset",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Limit": {
+                "description": "Применённый limit",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Offset": {
+                "description": "Применённый offset",
+                "schema": {
+                  "type": "integer"
                 }
               }
             }
@@ -6136,6 +6176,30 @@
       },
       "AdminSourceUpdate": {
         "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform",
+            "description": "Адаптер из app.pipeline.sources.SOURCE_CONFIG"
+          },
           "enabled": {
             "anyOf": [
               {
@@ -6422,7 +6486,12 @@
           "role": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "user",
+                  "captain",
+                  "admin"
+                ]
               },
               {
                 "type": "null"
@@ -6433,7 +6502,11 @@
           "status": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "active",
+                  "blocked"
+                ]
               },
               {
                 "type": "null"
@@ -6467,7 +6540,14 @@
             "anyOf": [
               {
                 "items": {
-                  "type": "string"
+                  "type": "string",
+                  "enum": [
+                    "run",
+                    "ski",
+                    "biathlon",
+                    "triathlon",
+                    "trail"
+                  ]
                 },
                 "type": "array"
               },
@@ -8727,7 +8807,7 @@
           },
           "new_password": {
             "type": "string",
-            "minLength": 6,
+            "minLength": 10,
             "title": "New Password"
           }
         },
@@ -9375,14 +9455,6 @@
               }
             ]
           },
-          "rating_leaders": {
-            "items": {
-              "$ref": "#/components/schemas/RaceRatingLeader"
-            },
-            "type": "array",
-            "title": "Rating Leaders",
-            "default": []
-          },
           "finishers_count": {
             "anyOf": [
               {
@@ -9664,77 +9736,6 @@
           "status"
         ],
         "title": "RaceProtocolItem"
-      },
-      "RaceRatingLeader": {
-        "properties": {
-          "athlete_id": {
-            "type": "integer",
-            "title": "Athlete Id"
-          },
-          "result_id": {
-            "type": "integer",
-            "title": "Result Id"
-          },
-          "full_name_raw": {
-            "type": "string",
-            "title": "Full Name Raw"
-          },
-          "rating_rank": {
-            "type": "integer",
-            "title": "Rating Rank"
-          },
-          "rating_points": {
-            "type": "number",
-            "title": "Rating Points"
-          },
-          "rating_starts": {
-            "type": "integer",
-            "title": "Rating Starts"
-          },
-          "place_abs": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Place Abs"
-          },
-          "chip_time_s": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Chip Time S"
-          },
-          "gun_time_s": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Gun Time S"
-          }
-        },
-        "type": "object",
-        "required": [
-          "athlete_id",
-          "result_id",
-          "full_name_raw",
-          "rating_rank",
-          "rating_points",
-          "rating_starts"
-        ],
-        "title": "RaceRatingLeader"
       },
       "RaceResolution": {
         "properties": {
@@ -10052,7 +10053,8 @@
                 "type": "null"
               }
             ],
-            "title": "Rank Delta"
+            "title": "Rank Delta",
+            "description": "Изменение места относительно снимка за ~30 дней (положительное: вверх). Для архивных периодов (period=год или ski_YYYY_YY) всегда null."
           }
         },
         "type": "object",
@@ -10178,7 +10180,7 @@
           },
           "password": {
             "type": "string",
-            "minLength": 6,
+            "minLength": 10,
             "title": "Password"
           },
           "first_name": {

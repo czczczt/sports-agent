@@ -6,6 +6,7 @@ export function useAdminUsers(filters: UserFilters) {
   return useQuery({
     queryKey: ['admin', 'users', filters],
     queryFn: ({ signal }) => adminUsersApi.list(filters, signal),
+    placeholderData: (previous) => previous,
   });
 }
 

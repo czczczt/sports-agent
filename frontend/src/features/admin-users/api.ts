@@ -1,20 +1,29 @@
 import type { AdminUserCreate, AdminUserUpdate } from '@/shared/api';
-import { client, responseData } from '@/shared/api';
+import { client, pagedData, responseData } from '@/shared/api';
+
+export const USERS_PAGE_SIZE = 50;
 
 export interface UserFilters {
   role: string;
   status: string;
+  offset: number;
 }
 
 export const adminUsersApi = {
   list: (filters: UserFilters, signal?: AbortSignal) =>
-    responseData(
+    pagedData(
       client.GET('/api/admin/users', {
         params: {
-          query: { role: filters.role || undefined, status: filters.status || undefined, limit: 200 },
+          query: {
+            role: filters.role || undefined,
+            status: filters.status || undefined,
+            limit: USERS_PAGE_SIZE,
+            offset: filters.offset,
+          },
         },
         signal,
       }),
+      filters.offset,
     ),
   create: (body: AdminUserCreate) => responseData(client.POST('/api/admin/users', { body })),
   update: (userId: number, body: AdminUserUpdate) =>

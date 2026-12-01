@@ -11,10 +11,11 @@ import asyncio
 import json
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, HTTPException, Query, Response, status
 from sqlalchemy.exc import IntegrityError
 
 from app.api.auth import _HASHER, AdminDep
+from app.core.pagination import PAGE_HEADERS_RESPONSES, set_page_headers
 from app.core.postgres import SessionDep
 from app.core.repository import ReadRepository
 from app.models import AdminUserCreate, AdminUserOut, AdminUserUpdate
@@ -24,19 +25,27 @@ router = APIRouter(prefix="/admin/users", tags=["admin-users"])
 
 
 class AdminUsersRepository(ReadRepository):
-    async def list_users(
-        self, role: str | None = None, status_filter: str | None = None, limit: int = 50, offset: int = 0
-    ) -> list[dict[str, Any]]:
+    @staticmethod
+    def _filters(role: str | None, status_filter: str | None) -> tuple[str, dict[str, Any]]:
         clauses = []
-        params: dict[str, Any] = {"limit": limit, "offset": offset}
+        params: dict[str, Any] = {}
         if role:
             clauses.append("u.role = :role")
             params["role"] = role
         if status_filter and status_filter != "all":
             clauses.append("u.status = :status_filter")
             params["status_filter"] = status_filter
+        return (f"WHERE {' AND '.join(clauses)}" if clauses else ""), params
 
-        where_str = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    async def count_users(self, role: str | None = None, status_filter: str | None = None) -> int:
+        where_str, params = self._filters(role, status_filter)
+        return await self.scalar(f"SELECT count(*) FROM app_user u {where_str}", params) or 0
+
+    async def list_users(
+        self, role: str | None = None, status_filter: str | None = None, limit: int = 50, offset: int = 0
+    ) -> list[dict[str, Any]]:
+        where_str, params = self._filters(role, status_filter)
+        params.update({"limit": limit, "offset": offset})
         sql = f"""
             SELECT u.id, u.username, u.email, u.role, u.status, u.display_name,
                    u.athlete_id, u.city, u.created_at
@@ -153,10 +162,11 @@ class AdminUsersRepository(ReadRepository):
         )
 
 
-@router.get("", response_model=list[AdminUserOut])
+@router.get("", response_model=list[AdminUserOut], responses=PAGE_HEADERS_RESPONSES)
 async def list_admin_users(
     current_user: AdminDep,
     session: SessionDep,
+    response: Response,
     role: str | None = Query(None, description="Фильтр по роли"),
     status_filter: str | None = Query(None, alias="status", description="Фильтр по статусу"),
     limit: int = Query(50, ge=1, le=200),
@@ -165,6 +175,7 @@ async def list_admin_users(
     """Список пользователей и их ролей. Доступно только администратору (SPEC v1.3 §2)."""
     repo = AdminUsersRepository(session)
     users = await repo.list_users(role=role, status_filter=status_filter, limit=limit, offset=offset)
+    set_page_headers(response, await repo.count_users(role, status_filter), limit, offset)
     return [AdminUserOut(**u) for u in users]
 
 

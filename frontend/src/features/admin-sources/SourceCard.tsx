@@ -7,6 +7,8 @@ interface SourceCardProps {
 }
 
 export function SourceCard({ source }: SourceCardProps): React.JSX.Element {
+  const [name, setName] = useState(source.name);
+  const [platform, setPlatform] = useState(source.platform ?? '');
   const [enabled, setEnabled] = useState(source.enabled);
   const [priority, setPriority] = useState(String(source.priority));
   const [baseUrl, setBaseUrl] = useState(source.base_url ?? '');
@@ -21,6 +23,8 @@ export function SourceCard({ source }: SourceCardProps): React.JSX.Element {
       {
         id: source.id,
         body: {
+          name: name.trim(),
+          platform: platform.trim() || null,
           enabled,
           priority: Number(priority),
           base_url: baseUrl.trim() || null,
@@ -36,13 +40,33 @@ export function SourceCard({ source }: SourceCardProps): React.JSX.Element {
       <div className="row row--between">
         <div>
           <h2 className="h2">{source.name}</h2>
-          <div className="small muted">Платформа: {source.platform || '—'}</div>
         </div>
         <span className={enabled ? 'chip chip--sm chip--brand' : 'chip chip--sm chip--muted'}>
           {enabled ? 'Включён' : 'Выключен'}
         </span>
       </div>
       <div className="admin-form-grid">
+        <label className="field">
+          Название
+          <input
+            className="input input--sm"
+            required
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </label>
+        <label className="field">
+          Платформа
+          <input
+            className="input input--sm"
+            value={platform}
+            aria-describedby={`platform-hint-${source.id}`}
+            onChange={(e) => setPlatform(e.target.value)}
+          />
+          <span id={`platform-hint-${source.id}`} className="small muted">
+            Идентификатор адаптера сбора, например russiarunning. Неизвестный адаптер сервер отклонит.
+          </span>
+        </label>
         <label className="field">
           Базовый URL
           <input

@@ -48,7 +48,7 @@ const statuses: Record<string, [string, 'pending' | 'error' | 'brand' | 'muted']
   running: ['В работе', 'pending'],
   completed: ['Сбор завершён', 'brand'],
   failed: ['Ошибка', 'error'],
-  unsupported: ['Нужен код старта', 'muted'],
+  unsupported: ['Автопоиск недоступен', 'muted'],
   disabled: ['Площадка отключена', 'muted'],
   ready: ['Черновик готов', 'brand'],
   approved: ['Утверждён', 'brand'],

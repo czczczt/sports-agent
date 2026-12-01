@@ -15,6 +15,19 @@ function pick<T extends string>(allowed: readonly T[], value: string, fallback: 
   return allowed.find((item) => item === value) ?? fallback;
 }
 
+const GENERIC_ERROR = /^Ошибка \d+$/;
+
+function RequiredLabel({ children }: { children: string }): React.JSX.Element {
+  return (
+    <span>
+      {children}{' '}
+      <span aria-hidden="true" className="field__required">
+        *
+      </span>
+    </span>
+  );
+}
+
 export function CreateUserForm({ onClose }: { onClose: () => void }): React.JSX.Element {
   const password = useRef<HTMLInputElement>(null);
   const [username, setUsername] = useState('');
@@ -76,7 +89,8 @@ export function CreateUserForm({ onClose }: { onClose: () => void }): React.JSX.
   const message =
     problem ??
     (error instanceof ApiError && error.status === 409
-      ? 'Пользователь с таким логином или email уже существует'
+      ? (GENERIC_ERROR.test(error.detail) ? '' : error.detail) ||
+        'Пользователь с таким логином или email уже существует'
       : (error?.message ?? null));
 
   return (
@@ -84,8 +98,9 @@ export function CreateUserForm({ onClose }: { onClose: () => void }): React.JSX.
       <h2 className="h2">Новый пользователь</h2>
       <div className="admin-form-grid">
         <label className="field">
-          Логин
+          <RequiredLabel>Логин</RequiredLabel>
           <input
+            aria-required="true"
             className="input input--sm"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
@@ -103,8 +118,14 @@ export function CreateUserForm({ onClose }: { onClose: () => void }): React.JSX.
           />
         </label>
         <label className="field">
-          Пароль
-          <input ref={password} className="input input--sm" type="password" autoComplete="new-password" />
+          <RequiredLabel>Пароль</RequiredLabel>
+          <input
+            ref={password}
+            aria-required="true"
+            className="input input--sm"
+            type="password"
+            autoComplete="new-password"
+          />
         </label>
         <SelectField label="Роль" name="create-role" value={role} onChange={setRole} options={roleOptions} />
         <SelectField

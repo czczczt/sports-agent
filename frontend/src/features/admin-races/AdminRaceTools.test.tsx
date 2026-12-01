@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { expect, it } from 'vitest';
 import { API, choose, mockLayout, renderAs } from '../../../tests/renderAs';
 import { server } from '../../../tests/server';
-import { AdminRaceTools } from './AdminRaceTools';
+import { AdminRaceTools, RaceToolsHint } from './AdminRaceTools';
 
 const raceDetail = {
   id: 5,
@@ -18,7 +18,7 @@ const raceDetail = {
 };
 
 async function openTools() {
-  await userEvent.click(await screen.findByText('Управление дистанцией'));
+  await screen.findByRole('heading', { name: 'Управление дистанцией' });
 }
 
 it('капитан своего вида спорта правит параметры и грузит протокол, но не видит удаление', async () => {
@@ -155,4 +155,24 @@ it('при смене спорта несовместимый класс сбр�
   await userEvent.click(within(form).getByRole('button', { name: 'Сохранить параметры' }));
   await waitFor(() => expect(bodies).toHaveLength(1));
   expect(bodies[0]).toEqual({ sport: 'triathlon' });
+});
+
+it('секция управления раскрыта сразу, подсказка в шапке ведёт на неё', async () => {
+  renderAs(
+    'admin',
+    <>
+      <RaceToolsHint sport="run" />
+      <AdminRaceTools raceId={5} sport="run" />
+    </>,
+  );
+  const section = await screen.findByRole('region', { name: 'Управление дистанцией' });
+  expect(section.id).toBe('race-tools');
+  expect(section.closest('details')).toBeNull();
+  expect(screen.getByRole('link', { name: 'Инструменты ниже' }).getAttribute('href')).toBe('#race-tools');
+});
+
+it('подсказка скрыта у пользователя без прав', async () => {
+  renderAs('user', <RaceToolsHint sport="run" />);
+  await screen.findByRole('presentation', {}, { timeout: 50 }).catch(() => null);
+  expect(screen.queryByRole('link', { name: 'Инструменты ниже' })).toBeNull();
 });

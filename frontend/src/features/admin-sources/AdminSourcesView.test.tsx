@@ -34,6 +34,8 @@ it('обновляет приоритет и включение источник
   await userEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
   await waitFor(() => expect(patch).not.toBeNull());
   expect(patch).toEqual({
+    name: 'RussiaRunning',
+    platform: 'russiarunning',
     enabled: false,
     priority: 50,
     base_url: 'https://russiarunning.com',
@@ -41,6 +43,40 @@ it('обновляет приоритет и включение источник
   });
   expect(form).toBeTruthy();
   expect(await screen.findByText('Изменения сохранены')).toBeTruthy();
+});
+
+it('переименование и смена платформы уходят в PATCH', async () => {
+  let patch: unknown = null;
+  server.use(
+    http.get(`${API}/api/admin/sources`, () => HttpResponse.json([source])),
+    http.patch(`${API}/api/admin/sources/3`, async ({ request }) => {
+      patch = await request.json();
+      return HttpResponse.json(source);
+    }),
+  );
+  renderAs('admin', <AdminSourcesView />);
+  const name = await screen.findByLabelText('Название');
+  await userEvent.clear(name);
+  await userEvent.type(name, 'Новое имя');
+  const platform = screen.getByLabelText(/Платформа/);
+  await userEvent.clear(platform);
+  await userEvent.type(platform, 'sportmaster');
+  await userEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+  await waitFor(() => expect(patch).not.toBeNull());
+  expect(patch).toMatchObject({ name: 'Новое имя', platform: 'sportmaster' });
+});
+
+it.each([
+  [409, 'Источник с таким названием уже есть'],
+  [422, 'Неизвестная платформа: foo'],
+])('показывает detail сервера при %i', async (status, detail) => {
+  server.use(
+    http.get(`${API}/api/admin/sources`, () => HttpResponse.json([source])),
+    http.patch(`${API}/api/admin/sources/3`, () => HttpResponse.json({ detail }, { status })),
+  );
+  renderAs('admin', <AdminSourcesView />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Сохранить' }));
+  expect((await screen.findByRole('alert')).textContent).toContain(detail);
 });
 
 it('капитан не видит источники', async () => {

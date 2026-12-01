@@ -1,5 +1,5 @@
 import type { AdminAthleteCreate, AdminAthleteUpdate } from '@/shared/api';
-import { client, responseData } from '@/shared/api';
+import { client, pagedData, responseData } from '@/shared/api';
 
 export interface AthleteFilters {
   query: string;
@@ -10,7 +10,7 @@ export interface AthleteFilters {
 
 export const adminAthletesApi = {
   list: (filters: AthleteFilters, limit: number, signal?: AbortSignal) =>
-    responseData(
+    pagedData(
       client.GET('/api/admin/athletes', {
         params: {
           query: {
@@ -23,6 +23,7 @@ export const adminAthletesApi = {
         },
         signal,
       }),
+      filters.offset,
     ),
   detail: (athleteId: number, signal?: AbortSignal) =>
     responseData(

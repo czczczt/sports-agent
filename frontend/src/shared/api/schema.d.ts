@@ -1528,6 +1528,13 @@ export interface components {
         };
         /** AdminSourceUpdate */
         AdminSourceUpdate: {
+            /** Name */
+            name?: string | null;
+            /**
+             * Platform
+             * @description Адаптер из app.pipeline.sources.SOURCE_CONFIG
+             */
+            platform?: string | null;
             /** Enabled */
             enabled?: boolean | null;
             /** Priority */
@@ -1622,15 +1629,15 @@ export interface components {
         /** AdminUserUpdate */
         AdminUserUpdate: {
             /** Role */
-            role?: string | null;
+            role?: ("user" | "captain" | "admin") | null;
             /** Status */
-            status?: string | null;
+            status?: ("active" | "blocked") | null;
             /** Display Name */
             display_name?: string | null;
             /** Athlete Id */
             athlete_id?: number | null;
             /** Captain Sports */
-            captain_sports?: string[] | null;
+            captain_sports?: ("run" | "ski" | "biathlon" | "triathlon" | "trail")[] | null;
         };
         /** AgentReviewDecision */
         AgentReviewDecision: {
@@ -2505,11 +2512,6 @@ export interface components {
             results: components["schemas"]["RaceProtocolItem"][];
             pinned_athlete_result?: components["schemas"]["RaceProtocolItem"] | null;
             competition?: components["schemas"]["CompetitionDistribution"] | null;
-            /**
-             * Rating Leaders
-             * @default []
-             */
-            rating_leaders: components["schemas"]["RaceRatingLeader"][];
             /** Finishers Count */
             finishers_count?: number | null;
             /** Sber Finishers Count */
@@ -2572,27 +2574,6 @@ export interface components {
             status: string;
             /** Points */
             points?: number | null;
-        };
-        /** RaceRatingLeader */
-        RaceRatingLeader: {
-            /** Athlete Id */
-            athlete_id: number;
-            /** Result Id */
-            result_id: number;
-            /** Full Name Raw */
-            full_name_raw: string;
-            /** Rating Rank */
-            rating_rank: number;
-            /** Rating Points */
-            rating_points: number;
-            /** Rating Starts */
-            rating_starts: number;
-            /** Place Abs */
-            place_abs?: number | null;
-            /** Chip Time S */
-            chip_time_s?: number | null;
-            /** Gun Time S */
-            gun_time_s?: number | null;
         };
         /** RaceResolution */
         RaceResolution: {
@@ -2693,7 +2674,10 @@ export interface components {
              * @default 0
              */
             starts_count: number;
-            /** Rank Delta */
+            /**
+             * Rank Delta
+             * @description Изменение места относительно снимка за ~30 дней (положительное: вверх). Для архивных периодов (period=год или ski_YYYY_YY) всегда null.
+             */
             rank_delta?: number | null;
         };
         /** RecipeField */
@@ -4273,6 +4257,12 @@ export interface operations {
             /** @description Successful Response */
             200: {
                 headers: {
+                    /** @description Общее число записей по фильтру без учёта limit и offset */
+                    "X-Total-Count"?: number;
+                    /** @description Применённый limit */
+                    "X-Limit"?: number;
+                    /** @description Применённый offset */
+                    "X-Offset"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4732,6 +4722,12 @@ export interface operations {
             /** @description Successful Response */
             200: {
                 headers: {
+                    /** @description Общее число записей по фильтру без учёта limit и offset */
+                    "X-Total-Count"?: number;
+                    /** @description Применённый limit */
+                    "X-Limit"?: number;
+                    /** @description Применённый offset */
+                    "X-Offset"?: number;
                     [name: string]: unknown;
                 };
                 content: {

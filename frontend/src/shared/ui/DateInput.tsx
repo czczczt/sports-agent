@@ -9,9 +9,11 @@ interface DateInputProps {
   value: string;
   onChange: (value: string) => void;
   required?: boolean;
+  disabled?: boolean;
+  title?: string;
 }
 
-export function DateInput({ id, calendarLabel, value, onChange, required }: DateInputProps) {
+export function DateInput({ id, calendarLabel, value, onChange, required, disabled, title }: DateInputProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const triggerRef = useRef<HTMLInputElement>(null);
   const calendar = useRef<AirDatepicker<HTMLInputElement>>();
@@ -98,6 +100,8 @@ export function DateInput({ id, calendarLabel, value, onChange, required }: Date
         placeholder="дд.мм.гггг"
         autoComplete="off"
         required={required}
+        disabled={disabled}
+        title={title}
         onKeyDown={(event) => {
           if (event.key === 'ArrowDown') {
             event.preventDefault();
@@ -120,7 +124,8 @@ export function DateInput({ id, calendarLabel, value, onChange, required }: Date
           ref={triggerRef}
           type="button"
           aria-label={calendarLabel}
-          title={calendarLabel}
+          title={title ?? calendarLabel}
+          disabled={disabled}
           onKeyDownCapture={(event) => {
             if (!calendar.current?.visible) {
               event.stopPropagation();

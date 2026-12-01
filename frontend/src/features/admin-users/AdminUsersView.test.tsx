@@ -102,8 +102,8 @@ it('создаёт пользователя: captain_sports отправляют
   renderAs('admin', <AdminUsersView />);
   const form = await openCreate();
   expect(within(form).queryByLabelText('Бег')).toBeNull();
-  await userEvent.type(within(form).getByLabelText('Логин'), 'newbie');
-  await userEvent.type(within(form).getByLabelText('Пароль'), 'long-enough-pass');
+  await userEvent.type(within(form).getByLabelText(/Логин/), 'newbie');
+  await userEvent.type(within(form).getByLabelText(/Пароль/), 'long-enough-pass');
   await userEvent.click(within(form).getByRole('button', { name: 'Создать' }));
   await waitFor(() => expect(bodies).toHaveLength(1));
   expect(bodies[0]).toMatchObject({
@@ -114,12 +114,12 @@ it('создаёт пользователя: captain_sports отправляют
     email: null,
   });
   expect(await screen.findByText('Пользователь newbie создан')).toBeTruthy();
-  expect((within(form).getByLabelText('Пароль') as HTMLInputElement).value).toBe('');
+  expect((within(form).getByLabelText(/Пароль/) as HTMLInputElement).value).toBe('');
 
   await choose(within(form).getByRole('combobox', { name: 'Роль' }), 'Капитан');
   await userEvent.click(await within(form).findByLabelText('Биатлон'));
-  await userEvent.type(within(form).getByLabelText('Логин'), 'cap');
-  await userEvent.type(within(form).getByLabelText('Пароль'), 'long-enough-pass');
+  await userEvent.type(within(form).getByLabelText(/Логин/), 'cap');
+  await userEvent.type(within(form).getByLabelText(/Пароль/), 'long-enough-pass');
   await userEvent.click(within(form).getByRole('button', { name: 'Создать' }));
   await waitFor(() => expect(bodies).toHaveLength(2));
   expect(bodies[1]).toMatchObject({ role: 'captain', captain_sports: ['biathlon'] });
@@ -136,8 +136,8 @@ it('валидирует пароль на клиенте и не отправл
   );
   renderAs('admin', <AdminUsersView />);
   const form = await openCreate();
-  await userEvent.type(within(form).getByLabelText('Логин'), 'newbie');
-  await userEvent.type(within(form).getByLabelText('Пароль'), 'short');
+  await userEvent.type(within(form).getByLabelText(/Логин/), 'newbie');
+  await userEvent.type(within(form).getByLabelText(/Пароль/), 'short');
   await userEvent.click(within(form).getByRole('button', { name: 'Создать' }));
   expect((await within(form).findByRole('alert')).textContent).toContain('от 10 до 128');
   expect(posts).toBe(0);
@@ -149,17 +149,65 @@ it('показывает 409 и 422 при создании', async () => {
     http.get(`${API}/api/admin/users`, () => HttpResponse.json([])),
     http.post(`${API}/api/admin/users`, () =>
       status === 409
-        ? HttpResponse.json({ detail: 'exists' }, { status: 409 })
+        ? HttpResponse.json({ detail: 'Логин petrov уже занят' }, { status: 409 })
         : HttpResponse.json({ detail: [{ loc: ['body', 'email'], msg: 'bad email' }] }, { status: 422 }),
     ),
   );
   renderAs('admin', <AdminUsersView />);
   const form = await openCreate();
-  await userEvent.type(within(form).getByLabelText('Логин'), 'newbie');
-  await userEvent.type(within(form).getByLabelText('Пароль'), 'long-enough-pass');
+  await userEvent.type(within(form).getByLabelText(/Логин/), 'newbie');
+  await userEvent.type(within(form).getByLabelText(/Пароль/), 'long-enough-pass');
   await userEvent.click(within(form).getByRole('button', { name: 'Создать' }));
-  expect((await within(form).findByRole('alert')).textContent).toContain('уже существует');
+  expect((await within(form).findByRole('alert')).textContent).toContain('Логин petrov уже занят');
   status = 422;
   await userEvent.click(within(form).getByRole('button', { name: 'Создать' }));
   await waitFor(() => expect(within(form).getByRole('alert').textContent).toContain('bad email'));
+});
+
+it('при 409 без detail показывает запасную фразу', async () => {
+  server.use(
+    http.get(`${API}/api/admin/users`, () => HttpResponse.json([])),
+    http.post(`${API}/api/admin/users`, () => HttpResponse.json({ detail: '' }, { status: 409 })),
+  );
+  renderAs('admin', <AdminUsersView />);
+  const form = await openCreate();
+  await userEvent.type(within(form).getByLabelText(/Логин/), 'newbie');
+  await userEvent.type(within(form).getByLabelText(/Пароль/), 'long-enough-pass');
+  await userEvent.click(within(form).getByRole('button', { name: 'Создать' }));
+  expect((await within(form).findByRole('alert')).textContent).toContain('уже существует');
+});
+
+it('обязательные поля помечены звёздочкой и aria-required', async () => {
+  server.use(http.get(`${API}/api/admin/users`, () => HttpResponse.json([])));
+  renderAs('admin', <AdminUsersView />);
+  const form = await openCreate();
+  for (const name of ['Логин', 'Пароль']) {
+    const input = within(form).getByLabelText(new RegExp(name));
+    expect(input.getAttribute('aria-required')).toBe('true');
+    expect(input.closest('label')?.textContent).toContain('*');
+  }
+  expect(within(form).getByLabelText('Город').getAttribute('aria-required')).toBeNull();
+});
+
+it('пагинация по X-Total-Count: диапазон и состояние кнопок', async () => {
+  const offsets: (string | null)[] = [];
+  server.use(
+    http.get(`${API}/api/admin/users`, ({ request }) => {
+      const url = new URL(request.url);
+      offsets.push(url.searchParams.get('offset'));
+      expect(url.searchParams.get('limit')).toBe('50');
+      return HttpResponse.json([user], { headers: { 'X-Total-Count': '51' } });
+    }),
+  );
+  renderAs('admin', <AdminUsersView />);
+  await screen.findByText('1–1 из 51');
+  const back = screen.getByRole('button', { name: 'Назад' }) as HTMLButtonElement;
+  const next = screen.getByRole('button', { name: 'Вперёд' }) as HTMLButtonElement;
+  expect(back.disabled).toBe(true);
+  expect(next.disabled).toBe(false);
+  await userEvent.click(next);
+  await screen.findByText('51–51 из 51');
+  expect(offsets).toContain('50');
+  expect((screen.getByRole('button', { name: 'Вперёд' }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole('button', { name: 'Назад' }) as HTMLButtonElement).disabled).toBe(false);
 });

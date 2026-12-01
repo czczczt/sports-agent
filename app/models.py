@@ -286,7 +286,13 @@ class RatingRow(BaseModel):
     points: float
     best_points: float | None = None
     starts_count: int = 0
-    rank_delta: int | None = None
+    rank_delta: int | None = Field(
+        default=None,
+        description=(
+            "Изменение места относительно снимка за ~30 дней (положительное: вверх). "
+            "Для архивных периодов (period=год или ski_YYYY_YY) всегда null."
+        ),
+    )
 
 
 class RatingPageResponse(BaseModel):
@@ -339,25 +345,12 @@ class RaceInfo(BaseModel):
     distance_m: int | None = None
 
 
-class RaceRatingLeader(BaseModel):
-    athlete_id: int
-    result_id: int
-    full_name_raw: str
-    rating_rank: int
-    rating_points: float
-    rating_starts: int
-    place_abs: int | None = None
-    chip_time_s: float | None = None
-    gun_time_s: float | None = None
-
-
 class RacePageResponse(BaseModel):
     race: RaceInfo
     event: EventItem | None = None
     results: list[RaceProtocolItem]
     pinned_athlete_result: RaceProtocolItem | None = None
     competition: CompetitionDistribution | None = None
-    rating_leaders: list[RaceRatingLeader] = []
     finishers_count: int | None = None
     sber_finishers_count: int | None = None
 
@@ -396,7 +389,7 @@ class ReportOut(BaseModel):
 class RegisterRequest(BaseModel):
     username: str = Field(min_length=3, max_length=100)
     email: str = Field(min_length=3, max_length=255)
-    password: str = Field(min_length=6)
+    password: str = Field(min_length=10)
     first_name: str = Field(min_length=1, max_length=100)
     last_name: str = Field(min_length=1, max_length=100)
     middle_name: str | None = None
@@ -423,7 +416,7 @@ class PasswordResetRequest(BaseModel):
 
 class PasswordResetConfirm(BaseModel):
     token: str = Field(min_length=10)
-    new_password: str = Field(min_length=6)
+    new_password: str = Field(min_length=10)
 
 
 class AccessRequestOut(BaseModel):
@@ -646,11 +639,11 @@ class AdminUserCreate(BaseModel):
 
 
 class AdminUserUpdate(BaseModel):
-    role: str | None = None
-    status: str | None = None
+    role: Literal["user", "captain", "admin"] | None = None
+    status: Literal["active", "blocked"] | None = None
     display_name: str | None = None
     athlete_id: int | None = None
-    captain_sports: list[str] | None = None
+    captain_sports: list[CaptainSport] | None = None
 
 
 class AdminSettingItem(BaseModel):
@@ -685,10 +678,34 @@ class AdminSourceOut(BaseModel):
 
 
 class AdminSourceUpdate(BaseModel):
+    name: str | None = Field(default=None, max_length=100)
+    platform: str | None = Field(default=None, description="Адаптер из app.pipeline.sources.SOURCE_CONFIG")
     enabled: bool | None = None
     priority: int | None = None
     sport_types: str | None = None
     base_url: str | None = None
+
+    @field_validator("name")
+    @classmethod
+    def check_name(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        v = v.strip()
+        if not v:
+            raise ValueError("Название источника не может быть пустым")
+        return v
+
+    @field_validator("platform")
+    @classmethod
+    def check_platform(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        from app.pipeline.sources import SOURCE_CONFIG
+
+        platforms = sorted({config[1] for config in SOURCE_CONFIG.values()})
+        if v not in platforms:
+            raise ValueError(f"Неизвестная платформа: {v}. Допустимы: {', '.join(platforms)}")
+        return v
 
 
 class CaptainNotEmployeeItem(BaseModel):

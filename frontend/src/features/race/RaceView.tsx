@@ -10,10 +10,11 @@ import { useRace } from './useRace';
 
 interface RaceViewProps {
   raceId: number;
+  header?: (data: RacePage) => ReactNode;
   footer?: (data: RacePage) => ReactNode;
 }
 
-export function RaceView({ raceId, footer }: RaceViewProps): React.JSX.Element {
+export function RaceView({ raceId, header, footer }: RaceViewProps): React.JSX.Element {
   const [params, setParams] = useSearchParams();
   const search = params.get('search') || '';
   const athleteId = parseId(params.get('athlete_id'));
@@ -43,6 +44,7 @@ export function RaceView({ raceId, footer }: RaceViewProps): React.JSX.Element {
             athleteId={athleteId}
             search={search}
             onSearch={setSearch}
+            headerExtra={header?.(data)}
           />
           {footer?.(data)}
         </>

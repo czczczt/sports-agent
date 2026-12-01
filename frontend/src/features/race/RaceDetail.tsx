@@ -14,6 +14,7 @@ interface RaceDetailProps {
   athleteId: number | null;
   search: string;
   onSearch: (value: string) => void;
+  headerExtra?: React.ReactNode;
 }
 
 export function RaceDetail({
@@ -23,6 +24,7 @@ export function RaceDetail({
   athleteId,
   search,
   onSearch,
+  headerExtra,
 }: RaceDetailProps): React.JSX.Element {
   const { race, event, competition, finishers_count: finishers, sber_finishers_count: sberFinishers } = data;
   const place = event?.place || event?.address;
@@ -50,6 +52,7 @@ export function RaceDetail({
               {place && ` · ${place}`}
             </div>
           )}
+          {headerExtra}
           <div className={['grid-2', styles.metrics].join(' ')}>
             <div className="tile">
               <div className="tile__value num">{finishers ?? '—'}</div>

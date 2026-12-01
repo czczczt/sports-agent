@@ -1,10 +1,11 @@
-import { AdminOnly, AsyncView, EmptyState, SelectField } from '@/shared/ui';
+import { AdminOnly, AsyncView, EmptyState, PageRange, SelectField } from '@/shared/ui';
 import { dateRu, sportTitle } from '@/shared/lib';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { labelOf, roleOptions, statusOptions } from './options';
 import { CreateUserForm } from './CreateUserForm';
 import { UserForm } from './UserForm';
+import { USERS_PAGE_SIZE } from './api';
 import { useAdminUsers, useUpdateUser } from './useAdminUsers';
 
 const anyRole = [{ value: '', label: 'Все роли' }, ...roleOptions];
@@ -16,12 +17,17 @@ function UsersPanel(): React.JSX.Element {
   const [creating, setCreating] = useState(false);
   const [confirmId, setConfirmId] = useState<number | null>(null);
   const toggle = useUpdateUser();
-  const filters = { role: params.get('role') ?? '', status: params.get('status') ?? '' };
+  const filters = {
+    role: params.get('role') ?? '',
+    status: params.get('status') ?? '',
+    offset: Number(params.get('offset')) || 0,
+  };
   const query = useAdminUsers(filters);
   const setFilter = (key: string, value: string) => {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value);
     else next.delete(key);
+    if (key !== 'offset') next.delete('offset');
     setParams(next);
   };
 
@@ -50,7 +56,7 @@ function UsersPanel(): React.JSX.Element {
         />
       </div>
       <AsyncView query={query} loadingText="Загрузка пользователей…">
-        {(users) => {
+        {({ items: users, total }) => {
           const editing = users.find((user) => user.id === editingId);
           return (
             <>
@@ -141,6 +147,15 @@ function UsersPanel(): React.JSX.Element {
                     </tbody>
                   </table>
                 </div>
+              )}
+              {users.length > 0 && (
+                <PageRange
+                  offset={filters.offset}
+                  count={users.length}
+                  total={total}
+                  pageSize={USERS_PAGE_SIZE}
+                  onOffset={(offset) => setFilter('offset', String(offset))}
+                />
               )}
             </>
           );

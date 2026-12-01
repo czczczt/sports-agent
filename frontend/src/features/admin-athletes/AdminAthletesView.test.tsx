@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { API, choose, renderAs } from '../../../tests/renderAs';
 import { server } from '../../../tests/server';
 import { AdminAthletesView } from './AdminAthletesView';
@@ -113,8 +113,57 @@ it('показывает результат импорта ростера с о�
   expect(screen.getByText('Строка 5: нет фамилии')).toBeTruthy();
 });
 
+it('импорт ростера отправляет multipart с файлом в поле file', async () => {
+  const append = vi.spyOn(FormData.prototype, 'append');
+  let contentType = '';
+  server.use(
+    http.get(`${API}/api/admin/athletes`, () => HttpResponse.json([])),
+    http.post(`${API}/api/admin/athletes/import`, ({ request }) => {
+      contentType = request.headers.get('content-type') ?? '';
+      return HttpResponse.json({ total: 1, created: 1, updated: 0, errors: [] });
+    }),
+  );
+  renderAs('admin', <AdminAthletesView />);
+  const file = new File(['fio;year'], 'roster.csv', { type: 'text/csv' });
+  await userEvent.upload(await screen.findByLabelText('Файл ростера'), file);
+  await userEvent.click(screen.getByRole('button', { name: 'Загрузить' }));
+  await screen.findByText('Создано: 1');
+  expect(contentType).toContain('multipart/form-data; boundary=');
+  const call = append.mock.calls.find(([name]) => name === 'file');
+  expect(call?.[1]).toBe(file);
+  append.mockRestore();
+});
+
 it('обычный пользователь не видит раздел', async () => {
   renderAs('user', <AdminAthletesView />);
   expect(await screen.findByText('Требуются права модератора')).toBeTruthy();
   expect(screen.queryByText('Импорт списка сотрудников')).toBeNull();
+});
+
+it('пагинация по X-Total-Count: диапазон и кнопки', async () => {
+  server.use(
+    http.get(`${API}/api/admin/athletes`, () =>
+      HttpResponse.json([athlete], { headers: { 'X-Total-Count': '50' } }),
+    ),
+  );
+  renderAs('captain', <AdminAthletesView />, { route: '/admin/athletes?offset=0' });
+  await screen.findByText('1–1 из 50');
+  expect((screen.getByRole('button', { name: 'Назад' }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole('button', { name: 'Вперёд' }) as HTMLButtonElement).disabled).toBe(false);
+});
+
+it('последняя страница: Вперёд заблокирован при полной странице', async () => {
+  server.use(
+    http.get(`${API}/api/admin/athletes`, () =>
+      HttpResponse.json(
+        Array.from({ length: 50 }, (_, i) => ({ ...athlete, id: i + 1 })),
+        {
+          headers: { 'X-Total-Count': '50' },
+        },
+      ),
+    ),
+  );
+  renderAs('captain', <AdminAthletesView />);
+  await screen.findByText('1–50 из 50');
+  expect((screen.getByRole('button', { name: 'Вперёд' }) as HTMLButtonElement).disabled).toBe(true);
 });

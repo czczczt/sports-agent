@@ -23,7 +23,6 @@ const row = (over: Partial<RaceProtocolItem>): RaceProtocolItem => ({
 const page = (over: Partial<RacePage>): RacePage => ({
   race: { id: 5, event_id: 1, name_raw: '10 км' },
   results: [],
-  rating_leaders: [],
   finishers_count: 120,
   sber_finishers_count: 3,
   ...over,
@@ -42,7 +41,10 @@ function open(role: Role, data: RacePage, route = '/races-view/5') {
 }
 
 it('user: счётчики, только сотрудники и без клуба', async () => {
-  open('user', page({ results: [row({}), row({ result_id: 2, athlete_id: 11, full_name_raw: 'Петров Пётр' })] }));
+  open(
+    'user',
+    page({ results: [row({}), row({ result_id: 2, athlete_id: 11, full_name_raw: 'Петров Пётр' })] }),
+  );
   expect((await screen.findAllByText('Иванов Иван'))[0]?.closest('a')?.getAttribute('href')).toBe(
     '/athletes-view/10',
   );
@@ -61,9 +63,7 @@ it('null-счётчики показываются как прочерк', async
 
 it('user: пустой протокол объясняет скрытие сторонних участников', async () => {
   open('user', page({ sber_finishers_count: 0 }));
-  expect(
-    await screen.findByText(/Сторонние участники скрыты в соответствии с политикой ПДн/),
-  ).toBeTruthy();
+  expect(await screen.findByText(/Сторонние участники скрыты в соответствии с политикой ПДн/)).toBeTruthy();
 });
 
 it('captain: строки не-сотрудников приглушены и без ссылки', async () => {
@@ -96,11 +96,7 @@ it('поиск по фамилии и номеру уходит в запрос'
 });
 
 it('pinned_athlete_result и athlete_result равны null: страница без ошибки и подсветки', async () => {
-  open(
-    'user',
-    page({ results: [row({})], pinned_athlete_result: null }),
-    '/races-view/5?athlete_id=99',
-  );
+  open('user', page({ results: [row({})], pinned_athlete_result: null }), '/races-view/5?athlete_id=99');
   await screen.findAllByText('Иванов Иван');
   expect(document.querySelector('.me-row')).toBeNull();
   expect(screen.queryByRole('alert')).toBeNull();
