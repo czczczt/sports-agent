@@ -63,7 +63,7 @@ body:has(.dialog[open]) {
   overscroll-behavior: contain;
 }
 .body :global(.input) {
-  min-height: 44px;
+  min-height: var(--control-h, 44px);
   background: var(--surface-2);
 }
 .pair,

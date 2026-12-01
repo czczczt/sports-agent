@@ -5,12 +5,28 @@
   gap: var(--space-12px);
 }
 
+@media (max-width: 760px) {
+  .header {
+    padding: var(--space-16px);
+  }
+
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .event {
   text-decoration: none;
 }
 
 .metrics {
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+
+.metrics :global(.tile) {
+  min-width: 0;
+  padding: var(--space-12px) var(--space-14px);
+  overflow-wrap: anywhere;
 }
 
 .personalResult {
