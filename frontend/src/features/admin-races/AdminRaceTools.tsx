@@ -9,6 +9,7 @@ const TOOLS_ID = 'race-tools';
 interface AdminRaceToolsProps {
   raceId: number;
   sport?: string | null;
+  special?: string | null;
 }
 
 function useCanManage(sport?: string | null): boolean {
@@ -25,7 +26,7 @@ export function RaceToolsHint({ sport }: { sport?: string | null }): React.JSX.E
   );
 }
 
-export function AdminRaceTools({ raceId, sport }: AdminRaceToolsProps): React.JSX.Element | null {
+export function AdminRaceTools({ raceId, sport, special }: AdminRaceToolsProps): React.JSX.Element | null {
   const { isAdmin, captainSports } = useAuth();
   const allowed = useCanManage(sport);
   if (!allowed) return null;
@@ -36,7 +37,12 @@ export function AdminRaceTools({ raceId, sport }: AdminRaceToolsProps): React.JS
         Управление дистанцией
       </h2>
       <div className="stack">
-        <RaceParamsForm raceId={raceId} sports={isAdmin ? ALL_SPORTS : captainSports} currentSport={sport} />
+        <RaceParamsForm
+          raceId={raceId}
+          sports={isAdmin ? ALL_SPORTS : captainSports}
+          currentSport={sport}
+          currentSpecial={special}
+        />
         <ManualImport raceId={raceId} />
         {isAdmin && <DeleteProtocol raceId={raceId} />}
       </div>

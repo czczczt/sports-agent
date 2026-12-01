@@ -101,3 +101,68 @@ it('pinned_athlete_result и athlete_result равны null: страница б
   expect(document.querySelector('.me-row')).toBeNull();
   expect(screen.queryByRole('alert')).toBeNull();
 });
+
+const splits = [
+  { code: 'swim', time_s: 1200 },
+  { code: 't1', time_s: 90 },
+  { code: 'bike', time_s: 3600 },
+  { code: 't2', time_s: 60 },
+  { code: 'run', time_s: 1800 },
+] as const;
+
+it('триатлон: колонки сплитов и раскрывающийся список на мобильном', async () => {
+  open('user', page({ results: [row({ splits: [...splits] })] }));
+  expect(await screen.findByRole('columnheader', { name: 'Плавание' })).toBeTruthy();
+  expect(screen.getByRole('columnheader', { name: 'T2' })).toBeTruthy();
+  expect(screen.getAllByText('20:00').length).toBeGreaterThan(1);
+  expect(screen.getAllByText('Сплиты').length).toBeGreaterThan(0);
+});
+
+it('без сплитов колонок нет', async () => {
+  open('user', page({ results: [row({})] }));
+  await screen.findAllByText('Иванов Иван');
+  expect(screen.queryByRole('columnheader', { name: 'Плавание' })).toBeNull();
+});
+
+it('эстафета: тип команды и состав с этапами', async () => {
+  open(
+    'user',
+    page({
+      results: [
+        row({
+          full_name_raw: 'Команда Альфа',
+          athlete_id: null,
+          members: [
+            { full_name_raw: 'Иванов Иван', legs: 2, gender: 'M', athlete_id: 10, splits: [...splits] },
+            { full_name_raw: 'Участник', legs: 1, gender: 'F', athlete_id: null },
+          ],
+        }),
+      ],
+    }),
+  );
+  expect((await screen.findAllByText('Эстафета · Смешанная')).length).toBeGreaterThan(0);
+  expect(screen.getAllByText('Состав · 2').length).toBeGreaterThan(0);
+  expect(screen.getAllByText('2 этапа').length).toBeGreaterThan(0);
+  expect(screen.getAllByText('1 этап').length).toBeGreaterThan(0);
+});
+
+it('эстафетная команда спортсмена подсвечивается как «я»', async () => {
+  open(
+    'user',
+    page({
+      results: [
+        row({
+          result_id: 7,
+          full_name_raw: 'Команда Бета',
+          athlete_id: null,
+          points: 1500,
+          members: [{ full_name_raw: 'Иванов Иван', legs: 3, athlete_id: 10 }],
+        }),
+      ],
+    }),
+    '/races-view/5?athlete_id=10',
+  );
+  const names = await screen.findAllByText('Команда Бета');
+  expect(names[0]?.closest('tr')?.className).toContain('me-row');
+  expect(screen.getAllByText('1 500,0').length).toBeGreaterThan(0);
+});

@@ -5,9 +5,9 @@ from datetime import date
 from fastapi import APIRouter, HTTPException, Query, status
 
 from app.api.auth import OptionalUserDep, check_captain_sport_scope
-from app.models import RatingFormulaResponse, RatingPageResponse
 from app.modules.rating.dependencies import RatingServiceDep
 from app.modules.rating.periods import AGE_GROUPS, normalize_age_group, resolve_period
+from app.modules.rating.schemas import RatingFormulaResponse, RatingPageResponse
 
 router = APIRouter(prefix="/rating", tags=["rating"])
 

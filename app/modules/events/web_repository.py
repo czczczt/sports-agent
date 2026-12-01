@@ -1,6 +1,14 @@
 import re
 
 from app.core.repository import ReadRepository
+from app.modules.rating.calculator import formula_version_sql
+from app.modules.relays.repository import (
+    ATHLETE_IS_MEMBER_SQL,
+    MEMBER_VISIBLE_SQL,
+    TEAM_HAS_VISIBLE_MEMBER_SQL,
+    members_of_race,
+    team_has_visible_member_sql,
+)
 
 
 class EventsWebRepository(ReadRepository):
@@ -58,12 +66,10 @@ class EventsWebRepository(ReadRepository):
     ):
         clauses = ["r.race_id=:id", "r.duplicate_of IS NULL"]
         params = {"id": race_id, "limit": limit, "offset": offset}
-        visible_emp = (
-            "a.id IS NOT NULL AND a.is_hidden IS NOT TRUE "
-            "AND (a.employee_status IS NULL OR a.employee_status != 'not_employee')"
-        )
+        visible_emp = MEMBER_VISIBLE_SQL
+        row_visible = f"(({visible_emp}) OR {TEAM_HAS_VISIBLE_MEMBER_SQL})"
         if employees_only:
-            clauses.append(visible_emp)
+            clauses.append(row_visible)
         if search:
             number = re.sub(r"^[№#\s]+", "", search.strip()).lower().replace("ё", "е")
             params["bib"] = number
@@ -73,50 +79,56 @@ class EventsWebRepository(ReadRepository):
                 raw_name_match = (
                     f" OR ({visible_emp} AND strpos(search_text(r.full_name_raw),:{key})>0)" if privileged else ""
                 )
-                name_clauses.append(f"(({visible_emp} AND strpos(a.name_key,:{key})>0){raw_name_match})")
+                member_match = " OR " + team_has_visible_member_sql(f" AND strpos(ma.name_key,:{key})>0")
+                name_clauses.append(f"(({visible_emp} AND strpos(a.name_key,:{key})>0){raw_name_match}{member_match})")
                 params[key] = word
             name_match = " AND ".join(name_clauses) or "false"
             clauses.append(
-                f"(({visible_emp} AND search_text(r.bib)=:bib) OR ({name_match}))"
+                f"((({row_visible}) AND search_text(r.bib)=:bib) OR ({name_match}))"
             )
         where = " AND ".join(clauses)
         return await self.rows(
             f"""
-            SELECT r.id AS result_id,
+            SELECT r.id AS result_id, {row_visible} AS visible,
                    CASE
-                       WHEN {visible_emp} THEN r.athlete_id
+                       WHEN {row_visible} THEN r.athlete_id
                        ELSE NULL
                    END AS athlete_id,
                    CASE
-                       WHEN {visible_emp} THEN r.bib
+                       WHEN {row_visible} THEN r.bib
                        ELSE NULL
                    END AS bib,
                    CASE
-                       WHEN {visible_emp} THEN COALESCE(r.full_name_raw, 'Участник')
+                       WHEN {row_visible} THEN COALESCE(r.full_name_raw, 'Участник')
                        ELSE 'Участник'
                    END AS full_name_raw,
                    a.display_name AS athlete_display_name,
                    r.gender, r.age, r.birth_year,
                    CASE
-                       WHEN {visible_emp} THEN r.club_raw
+                       WHEN {row_visible} THEN r.club_raw
                        ELSE NULL
                    END AS club_raw,
-                   r.place_abs, r.place_gender, r.chip_time_s, r.gun_time_s, r.status,
+                   r.place_abs, r.place_gender, r.chip_time_s, r.gun_time_s, r.status, r.splits,
                    timing.official_time_s, timing_race.place_by,
                    CASE
-                       WHEN {visible_emp} THEN sc.points
+                       WHEN {row_visible} THEN sc.points
                        ELSE NULL
                    END AS points
             FROM web_result r JOIN result timing ON timing.id=r.id
             JOIN race timing_race ON timing_race.id=r.race_id
+            JOIN competition timing_comp ON timing_comp.id=timing_race.competition_id
             LEFT JOIN athlete a ON a.id=r.athlete_id
-            LEFT JOIN web_rating_score sc ON sc.result_id=r.id AND sc.formula_version='run-v1'
+            LEFT JOIN web_rating_score sc ON sc.result_id=r.id
+                 AND sc.formula_version={formula_version_sql("COALESCE(timing_race.sport_type, timing_comp.sport_type, timing_race.sport, 'run')")}
             WHERE {where}
             ORDER BY CASE WHEN r.status='FIN' THEN 0 ELSE 1 END, r.place_abs NULLS LAST,
                      r.chip_time_s NULLS LAST, r.id LIMIT :limit OFFSET :offset
         """,
             params,
         )
+
+    async def relay_members(self, race_id: int):
+        return await members_of_race(self, race_id)
 
     async def athlete_visible(self, athlete_id: int) -> bool:
         return bool(
@@ -134,11 +146,14 @@ class EventsWebRepository(ReadRepository):
 
     async def race_counts(self, race_id: int) -> dict:
         row = await self.row(
-            """
+            f"""
             SELECT COUNT(*) FILTER (WHERE r.status = 'FIN') AS finishers,
                    COUNT(*) FILTER (
-                       WHERE r.status = 'FIN' AND a.id IS NOT NULL AND a.is_hidden IS NOT TRUE
-                         AND (a.employee_status IS NULL OR a.employee_status != 'not_employee')
+                       WHERE r.status = 'FIN' AND (
+                           (a.id IS NOT NULL AND a.is_hidden IS NOT TRUE
+                            AND (a.employee_status IS NULL OR a.employee_status != 'not_employee'))
+                           OR {TEAM_HAS_VISIBLE_MEMBER_SQL}
+                       )
                    ) AS sber_finishers
             FROM web_result r
             LEFT JOIN athlete a ON a.id = r.athlete_id
@@ -281,7 +296,7 @@ class EventsWebRepository(ReadRepository):
 
     async def athlete_result(self, race_id, athlete_id):
         return await self.row(
-            """
+            f"""
             SELECT
                 r.id AS result_id,
                 r.athlete_id,
@@ -297,12 +312,17 @@ class EventsWebRepository(ReadRepository):
                 r.chip_time_s,
                 r.gun_time_s,
                 r.status,
+                r.splits,
+                TRUE AS visible,
                 timing.official_time_s,
                 timing_race.place_by
             FROM web_result r JOIN result timing ON timing.id=r.id
             JOIN race timing_race ON timing_race.id=r.race_id
             LEFT JOIN athlete a ON a.id=r.athlete_id
-            WHERE r.race_id = :race_id AND r.athlete_id = :athlete_id AND r.duplicate_of IS NULL
+            WHERE r.race_id = :race_id AND r.duplicate_of IS NULL
+              AND (r.athlete_id = :athlete_id
+                   OR {ATHLETE_IS_MEMBER_SQL})
+            ORDER BY (r.athlete_id = :athlete_id) DESC NULLS LAST, r.id
             LIMIT 1
         """,
             {"race_id": race_id, "athlete_id": athlete_id},
@@ -311,9 +331,11 @@ class EventsWebRepository(ReadRepository):
     async def race(self, race_id):
         return await self.row(
             """
-            SELECT id, event_id, name_raw, norm_distance, distance_m, total_count
-            FROM web_race
-            WHERE id = :race_id
+            SELECT w.id, w.event_id, w.name_raw, w.norm_distance, w.distance_m, w.total_count,
+                   CASE WHEN COALESCE(ra.sport_type, c.sport_type, ra.sport) = 'triathlon'
+                        THEN COALESCE(ra.special, 'regular') END AS special
+            FROM web_race w JOIN race ra ON ra.id = w.id JOIN competition c ON c.id = ra.competition_id
+            WHERE w.id = :race_id
         """,
             {"race_id": race_id},
         )

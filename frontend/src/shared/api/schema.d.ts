@@ -1510,7 +1510,7 @@ export interface components {
              * Special
              * @default regular
              */
-            special: string | null;
+            special: ("regular" | "worlds" | "kona") | null;
             /**
              * Total Count
              * @default 0
@@ -1530,7 +1530,7 @@ export interface components {
             /** Sport */
             sport?: string | null;
             /** Special */
-            special?: string | null;
+            special?: ("regular" | "worlds" | "kona") | null;
         };
         /** AdminSettingItem */
         AdminSettingItem: {
@@ -1938,10 +1938,13 @@ export interface components {
             rating_points?: number | null;
             /** Rating Reason */
             rating_reason?: string | null;
-            /** Rating Breakdown */
-            rating_breakdown?: {
-                [key: string]: unknown;
-            } | null;
+            rating_breakdown?: components["schemas"]["RatingBreakdown"] | null;
+            /** Sport */
+            sport?: string | null;
+            /** Splits */
+            splits?: components["schemas"]["SplitItem"][] | null;
+            /** Team Name */
+            team_name?: string | null;
         };
         /** AthleteSummaryResponse */
         AthleteSummaryResponse: {
@@ -1953,6 +1956,8 @@ export interface components {
             /** Dynamics */
             dynamics: components["schemas"]["DynamicsPoint"][];
             rating: components["schemas"]["RatingPlaceholder"];
+            /** Sport Ratings */
+            sport_ratings?: components["schemas"]["SportRatingTotal"][];
             /**
              * Has Cached Assessment
              * @default false
@@ -2673,6 +2678,8 @@ export interface components {
             norm_distance?: string | null;
             /** Distance M */
             distance_m?: number | null;
+            /** Special */
+            special?: ("regular" | "worlds" | "kona") | null;
         };
         /** RaceItem */
         RaceItem: {
@@ -2759,6 +2766,10 @@ export interface components {
             status: string;
             /** Points */
             points?: number | null;
+            /** Splits */
+            splits?: components["schemas"]["SplitItem"][] | null;
+            /** Members */
+            members?: components["schemas"]["RelayMemberItem"][] | null;
         };
         /** RaceResolution */
         RaceResolution: {
@@ -2766,6 +2777,72 @@ export interface components {
             race_key: string;
             /** Protocol Key */
             protocol_key: string;
+        };
+        /**
+         * RatingBreakdown
+         * @description Разбивка баллов за результат; набор полей зависит от вида спорта.
+         */
+        RatingBreakdown: {
+            /** Sport */
+            sport?: string | null;
+            /** Formula */
+            formula?: string | null;
+            /** Formula Version */
+            formula_version?: string | null;
+            /** Points */
+            points?: number | null;
+            /** Reason */
+            reason?: string | null;
+            /** Gender */
+            gender?: string | null;
+            /** Group */
+            group?: string | null;
+            /** Group Size */
+            group_size?: number | null;
+            /** Time Kind */
+            time_kind?: string | null;
+            /** Time S */
+            time_s?: number | null;
+            /** Class */
+            class?: string | null;
+            /** Norm Value */
+            norm_value?: number | null;
+            /** Norm Unit */
+            norm_unit?: string | null;
+            /** Norm Year */
+            norm_year?: number | null;
+            /** Place */
+            place?: number | null;
+            /** Finishers Count */
+            finishers_count?: number | null;
+            /** R Max */
+            r_max?: number | null;
+            /** K */
+            k?: number | null;
+            /** B Med */
+            b_med?: number | null;
+            /** Bgr */
+            bgr?: number | null;
+            /** Kdist */
+            kdist?: number | null;
+            /** Leader Time S */
+            leader_time_s?: number | null;
+            /** Median Time S */
+            median_time_s?: number | null;
+            /** Distance Km */
+            distance_km?: number | null;
+            /** Elevation Gain M */
+            elevation_gain_m?: number | null;
+            /** Relay */
+            relay?: boolean | null;
+            /** Team Points */
+            team_points?: number | null;
+            /** Legs */
+            legs?: number | null;
+            /** Team Type */
+            team_type?: string | null;
+        } & {
+            [key: string]: unknown;
         };
         /** RatingFormulaResponse */
         RatingFormulaResponse: {
@@ -2932,6 +3009,21 @@ export interface components {
             message: string;
             /** User Id */
             user_id: number;
+        };
+        /** RelayMemberItem */
+        RelayMemberItem: {
+            /** Full Name Raw */
+            full_name_raw: string;
+            /** Legs */
+            legs: number;
+            /** Gender */
+            gender?: string | null;
+            /** Birth Year */
+            birth_year?: number | null;
+            /** Athlete Id */
+            athlete_id?: number | null;
+            /** Splits */
+            splits?: components["schemas"]["SplitItem"][] | null;
         };
         /** RepairAttempt */
         RepairAttempt: {
@@ -3236,6 +3328,39 @@ export interface components {
             automatic: boolean;
             /** Enabled */
             enabled: boolean;
+        };
+        /** SplitItem */
+        SplitItem: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "swim" | "t1" | "bike" | "t2" | "run";
+            /** Time S */
+            time_s?: number | null;
+        };
+        /** SportRatingTotal */
+        SportRatingTotal: {
+            /** Sport */
+            sport: string;
+            /** Points */
+            points: number;
+            /** Rank */
+            rank: number;
+            /** Starts Count */
+            starts_count: number;
+            /** Best Points */
+            best_points: number;
+            /** Period Start */
+            period_start: string;
+            /** Period End */
+            period_end: string;
+            /** Rl Points */
+            rl_points?: number | null;
+            /** Rl Divisor */
+            rl_divisor?: number | null;
+            /** Rl Contribution */
+            rl_contribution?: number | null;
         };
         /** StartRepair */
         StartRepair: {

@@ -27,3 +27,30 @@ async def test_collect_source_task_delegates_to_recipe_collector(monkeypatch):
     monkeypatch.setattr("app.worker.collect_source", collect)
     res = await collect_source_task(source_id=42)
     assert res == {"source_id": 42, "status": "no_recipe", "protocols": 0}
+
+
+def test_nightly_rating_task_is_periodic_and_publishes(monkeypatch):
+    from app.worker import nightly_rating_task
+
+    assert procrastinate_app.tasks["app.worker.nightly_rating_task"].queue == "rebuild"
+    periodic = [p for p in procrastinate_app.periodic_registry.periodic_tasks.values()
+                if p.task.name == "app.worker.nightly_rating_task"]
+    assert [p.cron for p in periodic] == ["30 2 * * *"]
+
+    class Conn:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    monkeypatch.setattr("psycopg.connect", lambda *a, **k: Conn())
+    monkeypatch.setattr(
+        "app.pipeline.rating_publication.publish_nightly",
+        lambda conn: {"published": {"run": 1}, "skipped": {"ski": "no rated athletes"}},
+    )
+    import asyncio
+
+    assert asyncio.run(nightly_rating_task(timestamp=0)) == {
+        "published": {"run": 1}, "skipped": {"ski": "no rated athletes"},
+    }

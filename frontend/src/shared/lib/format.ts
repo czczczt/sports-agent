@@ -73,13 +73,31 @@ export function countLabel(n: number, one: string, few: string, many: string): s
   return `${n} ${plural(n, one, few, many)}`;
 }
 
-export function fixed1(v: number): string {
-  return v.toFixed(1);
+const numberFormats = new Map<string, Intl.NumberFormat>();
+
+function numberFormat(minDigits: number, maxDigits: number): Intl.NumberFormat {
+  const key = `${minDigits}:${maxDigits}`;
+  let format = numberFormats.get(key);
+  if (!format) {
+    format = new Intl.NumberFormat('ru-RU', {
+      minimumFractionDigits: minDigits,
+      maximumFractionDigits: maxDigits,
+    });
+    numberFormats.set(key, format);
+  }
+  return format;
 }
 
-export function pyRound(v: number, digits: number): string {
-  const r = Number(v.toFixed(digits));
-  return Number.isInteger(r) ? `${r}.0` : String(r);
+export function fixed1(v: number): string {
+  return numberFormat(1, 1).format(v);
+}
+
+export function decimal(v: number, digits = 2): string {
+  return numberFormat(0, digits).format(v);
+}
+
+export function integer(v: number): string {
+  return numberFormat(0, 0).format(v);
 }
 
 export function athleteMeta(a: {

@@ -1,5 +1,5 @@
 import type { RacePage as RacePageData, RaceProtocolItem } from '@/shared/api';
-import { paths } from '@/shared/config';
+import { paths, TRIATHLON_SPLITS } from '@/shared/config';
 import { useAuth } from '@/shared/session';
 import { EmptyState } from '@/shared/ui';
 import { ProtocolListRow } from './ProtocolListRow';
@@ -17,7 +17,9 @@ export function RaceProtocol({ data, athleteId, search, onSearch }: RaceProtocol
   const { race, results, pinned_athlete_result: pinned } = data;
   const { user } = useAuth();
   const employeesOnlyView = user?.role !== 'admin' && user?.role !== 'captain';
-  const isMe = (r: RaceProtocolItem) => !!athleteId && r.athlete_id === athleteId;
+  const showSplits = [...results, ...(pinned ? [pinned] : [])].some((r) => r.splits?.length);
+  const isMe = (r: RaceProtocolItem) =>
+    !!athleteId && (r.athlete_id === athleteId || !!r.members?.some((m) => m.athlete_id === athleteId));
   return (
     <section className={['cols__main card card--clip', styles.protocol].join(' ')}>
       <div className="card__head">
@@ -32,16 +34,22 @@ export function RaceProtocol({ data, athleteId, search, onSearch }: RaceProtocol
 
       {results.length || pinned ? (
         <>
-          <div className="table-wrap only-desktop">
+          <div className={showSplits ? `table-wrap ${styles.wideOnly}` : 'table-wrap only-desktop'}>
             <table className={['table', styles.table].join(' ')}>
               <thead>
                 <tr>
                   <th scope="col">Место</th>
                   <th scope="col">Участник</th>
-                  <th scope="col">Пол / возраст</th>
+                  {!showSplits && <th scope="col">Пол / возраст</th>}
                   <th scope="col">Время в протоколе</th>
-                  <th scope="col">Пистолетное</th>
-                  <th scope="col">Темп</th>
+                  {!showSplits && <th scope="col">Пистолетное</th>}
+                  {!showSplits && <th scope="col">Темп</th>}
+                  {showSplits &&
+                    TRIATHLON_SPLITS.map((sp) => (
+                      <th key={sp.code} scope="col">
+                        {sp.label}
+                      </th>
+                    ))}
                   <th scope="col">Баллы</th>
                   <th scope="col">Статус</th>
                 </tr>
@@ -49,7 +57,7 @@ export function RaceProtocol({ data, athleteId, search, onSearch }: RaceProtocol
               <tbody>
                 {pinned && (
                   <>
-                    <ProtocolTableRow r={pinned} isMe />
+                    <ProtocolTableRow r={pinned} isMe showSplits={showSplits} />
                     <tr className="gap-row">
                       <td className="muted gap-row__dots">
                         &bull;
@@ -58,18 +66,18 @@ export function RaceProtocol({ data, athleteId, search, onSearch }: RaceProtocol
                         <br />
                         &bull;
                       </td>
-                      <td colSpan={7} className="gap-row__rest" />
+                      <td colSpan={showSplits ? 4 + TRIATHLON_SPLITS.length : 7} className="gap-row__rest" />
                     </tr>
                   </>
                 )}
                 {results.map((r) => (
-                  <ProtocolTableRow key={r.result_id} r={r} isMe={isMe(r)} />
+                  <ProtocolTableRow key={r.result_id} r={r} isMe={isMe(r)} showSplits={showSplits} />
                 ))}
               </tbody>
             </table>
           </div>
 
-          <div className="only-mobile">
+          <div className={showSplits ? styles.narrowOnly : 'only-mobile'}>
             {pinned && (
               <>
                 <ProtocolListRow r={pinned} isMe />

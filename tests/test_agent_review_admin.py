@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from app import agent_review
 from app.api.auth import get_current_user
 from app.main import app
-from app.models import UserOut
+from app.modules.auth.schemas import UserOut
 
 ENDPOINTS = [
     ("GET", "/api/agent-review/page", None),

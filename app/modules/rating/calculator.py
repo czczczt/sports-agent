@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from app.modules.rating.calculators import (
@@ -19,6 +20,36 @@ from app.modules.rating.calculators import (
 
 FORMULA_VERSION = RUN_FORMULA_VERSION
 RATING_PERIOD_DAYS = 365
+SPORT_FORMULA_VERSIONS = {
+    "run": RUN_FORMULA_VERSION,
+    "ski": SKI_FORMULA_VERSION,
+    "triathlon": TRIATHLON_FORMULA_VERSION,
+    "trail": TRAIL_FORMULA_VERSION,
+}
+RATING_SPORTS = tuple(SPORT_FORMULA_VERSIONS)
+_SPORT_GROUP_ALIASES = {"biathlon": "ski"}
+SPORT_SQL = "COALESCE(ra.sport_type, c.sport_type, ra.sport, 'run')"
+_SAFE_VERSION = re.compile(r"^[a-z0-9.-]+$")
+
+
+def _quoted(version: str) -> str:
+    if not _SAFE_VERSION.fullmatch(version):
+        raise ValueError(f"Unsafe formula version: {version!r}")
+    return f"'{version}'"
+
+
+def formula_version_sql(sport_expr: str, run_version_param: str | None = None) -> str:
+    """SQL CASE, сопоставляющий вид спорта с версией формулы; run_version_param — плейсхолдер версии бега."""
+    versions = {
+        **SPORT_FORMULA_VERSIONS,
+        **{alias: SPORT_FORMULA_VERSIONS[group] for alias, group in _SPORT_GROUP_ALIASES.items()},
+    }
+    arms = " ".join(
+        f"WHEN '{sport}' THEN {run_version_param if sport == 'run' and run_version_param else _quoted(version)}"
+        for sport, version in versions.items()
+    )
+    return f"CASE {sport_expr} {arms} END"
+
 
 _NORMS = DEFAULT_RUN_NORMS_2026
 _parse_date = parse_date
@@ -47,6 +78,9 @@ def _calculate_score(
     is_rl_series: bool = False,
     rl_points: float | None = None,
     discipline: str | None = None,
+    group: str | None = None,
+    group_size: int | None = None,
+    relay: bool = False,
     formula_version: str | None = None,
 ) -> tuple[float | None, str | None, dict[str, Any]]:
     """Диспетчер чистых калькуляторов по видам спорта (SPEC v1.3 §9)."""
@@ -80,6 +114,9 @@ def _calculate_score(
             leader_time_s=leader_time_s,
             median_time_s=median_time_s,
             special=special,
+            group=group,
+            group_size=group_size,
+            relay=relay,
             formula_version=ver,
         )
 
@@ -96,6 +133,8 @@ def _calculate_score(
             gun_time_s=gun_time_s,
             leader_time_s=leader_time_s,
             median_time_s=median_time_s,
+            group=group,
+            group_size=group_size,
             formula_version=ver,
         )
 

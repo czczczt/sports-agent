@@ -1,0 +1,15 @@
+.splits {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: var(--space-6px) var(--space-12px);
+  margin: 0;
+}
+
+.splits dt {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.splits dd {
+  margin: 0;
+}

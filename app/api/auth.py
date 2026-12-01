@@ -32,15 +32,6 @@ from app.config import (
     settings,
 )
 from app.core.email import send_password_reset_email
-from app.models import (
-    ChangePasswordRequest,
-    LoginRequest,
-    PasswordResetConfirm,
-    PasswordResetRequest,
-    RegisterRequest,
-    SessionOut,
-    UserOut,
-)
 from app.modules.auth.dependencies import AuthServiceDep
 from app.modules.auth.request_guard import (
     FailureRateLimiter,
@@ -48,6 +39,15 @@ from app.modules.auth.request_guard import (
     client_ip,
     is_origin_allowed,
     parse_networks,
+)
+from app.modules.auth.schemas import (
+    ChangePasswordRequest,
+    LoginRequest,
+    PasswordResetConfirm,
+    PasswordResetRequest,
+    RegisterRequest,
+    SessionOut,
+    UserOut,
 )
 from app.modules.auth.session_policy import (
     absolute_expiry,

@@ -77,11 +77,14 @@ def test_same_event_code_is_independent_and_ski_does_not_change_running_rating(
     assert pilot_client.post("/api/auth/login", json={"username": "admin", "password": "admin"}).status_code == 200
     runs = {source: queue(source) for source in ("timerman", "legkovrace", "pionercup")}
     asyncio.run(consume())
+    versions = {}
     for source, run_id in runs.items():
         status = pilot_client.get(f"/api/v1/runs/{run_id}").json()
         assert status["source"] == source
         assert status["status"] == "succeeded", status
-        assert bool(status["rating_version_id"]) == (source == "timerman")
+        versions[source] = status["rating_version_id"]
+    assert versions["timerman"]
+    assert all(versions[source] != versions["timerman"] for source in ("legkovrace", "pionercup"))
     assert seen == {"timerman.org", "results.legkovrace.ru", "results.pionercup.ru"}
     rows = pilot_client.get("/api/rating").json()["rows"]
     assert len(rows) == 1
@@ -89,6 +92,8 @@ def test_same_event_code_is_independent_and_ski_does_not_change_running_rating(
     assert rows[0]["starts_count"] == 1
     with psycopg.connect(migrated_url) as connection:
         assert connection.execute("SELECT count(*) FROM competition").fetchone()[0] == 3
+        assert connection.execute("SELECT sport FROM rating_version WHERE id=%s", (versions["timerman"],)).fetchone() == ("run",)
+        assert connection.execute("SELECT count(*) FROM rating_version WHERE sport='run'").fetchone() == (1,)
         assert connection.execute(
             """SELECT r.chip_time_s, r.official_time_s FROM result r JOIN race ra ON ra.id=r.race_id
                WHERE ra.source_discipline='ski-biathlon' ORDER BY r.position"""

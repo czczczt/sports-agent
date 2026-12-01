@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 
 from app import agent_review
+from app.modules.rating.recalculation import get_top_n_setting, recalculate_rating_sync
 from app.modules.rating.repository import RatingRepository
-from app.services.rating_service import get_top_n_setting, recalculate_rating_sync
 
 
 class _Scalar:

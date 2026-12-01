@@ -18,7 +18,7 @@ from app.api.auth import _HASHER, AdminDep
 from app.core.pagination import PAGE_HEADERS_RESPONSES, set_page_headers
 from app.core.postgres import SessionDep
 from app.core.repository import ReadRepository
-from app.models import AdminUserCreate, AdminUserOut, AdminUserUpdate
+from app.modules.auth.schemas import AdminUserCreate, AdminUserOut, AdminUserUpdate
 from app.modules.auth.service import revoke_user_sessions
 
 router = APIRouter(prefix="/admin/users", tags=["admin-users"])

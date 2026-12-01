@@ -10,7 +10,7 @@ from app.api import admin_races, manual_import
 from app.api.auth import get_current_user
 from app.core.postgres import get_session
 from app.main import app
-from app.models import UserOut
+from app.modules.auth.schemas import UserOut
 from app.modules.manual_import import parsing, service
 
 CSV = (

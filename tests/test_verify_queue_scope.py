@@ -7,8 +7,8 @@ from app.api import verify_queue
 from app.api.auth import get_current_user
 from app.core.postgres import get_session
 from app.main import app
-from app.models import UserOut
-from app.services import rating_service
+from app.modules.auth.schemas import UserOut
+from app.modules.rating import recalculation as rating_service
 
 
 def _user(role, sports=()):

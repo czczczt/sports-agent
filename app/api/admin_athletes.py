@@ -24,14 +24,9 @@ from app.core.names import norm_name
 from app.core.pagination import PAGE_HEADERS_RESPONSES, set_page_headers
 from app.core.postgres import SessionDep
 from app.core.repository import ReadRepository
-from app.models import (
-    AdminAthleteCreate,
-    AdminAthleteDetail,
-    AdminAthleteUpdate,
-    RosterImportResult,
-)
+from app.modules.athletes.schemas import AdminAthleteCreate, AdminAthleteDetail, AdminAthleteUpdate, RosterImportResult
 from app.modules.auth.service import revoke_user_sessions
-from app.services.privacy_service import not_employee_since_set, not_employee_transition_action
+from app.modules.privacy.service import not_employee_since_set, not_employee_transition_action
 from parser_running.normalize import format_display_name
 
 router = APIRouter(prefix="/admin/athletes", tags=["admin-athletes"])

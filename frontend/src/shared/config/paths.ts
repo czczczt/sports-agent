@@ -26,5 +26,7 @@ export const paths = {
   event: (id: number) => routes.event.replace(':eventId', String(id)),
   race: (id: number, athleteId?: number | null) =>
     routes.race.replace(':raceId', String(id)) + (athleteId ? '?athlete_id=' + athleteId : ''),
-  ratingFor: (athleteId: number) => routes.rating + '?athlete_id=' + athleteId,
+  ratingFor: (athleteId: number, sport?: string) =>
+    routes.rating + '?athlete_id=' + athleteId + (sport ? '&sport=' + sport : ''),
+  ratingFormulaFor: (sport: string) => routes.ratingFormula + '?sport=' + sport,
 };

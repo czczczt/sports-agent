@@ -17,7 +17,7 @@ from langgraph.types import Command
 
 from app.api.auth import get_current_user
 from app.config import Settings
-from app.models import UserOut
+from app.modules.auth.schemas import UserOut
 from app.recipe_agent.api import get_repository, router
 from app.recipe_agent.collection import collect_source
 from app.recipe_agent.contracts import (

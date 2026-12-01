@@ -153,7 +153,7 @@ def test_verify_queue_top_n_change_and_setting(client, imported_url, auth_header
 def test_get_top_n_setting_fallback_unit():
     import asyncio
 
-    from app.services.rating_service import get_top_n_setting
+    from app.modules.rating.recalculation import get_top_n_setting
 
     class MockSession:
         async def execute(self, query):

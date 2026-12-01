@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { dateRu, initials, plural, sportTitle } from './format';
+import { dateRu, decimal, fixed1, initials, integer, plural, sportTitle } from './format';
 import { parseId } from './parseId';
 
 it('форматирует пустые и заполненные данные спортсмена', () => {
@@ -22,4 +22,11 @@ it('возвращает названия видов спорта', () => {
 it('принимает положительный целый ID из URL', () => {
   expect(parseId('7')).toBe(7);
   for (const value of [null, '', 'abc', '-1', '1.5']) expect(parseId(value)).toBeNull();
+});
+
+it('форматирует числа по-русски с неразрывным разделителем тысяч', () => {
+  expect(fixed1(2800)).toBe('2 800,0');
+  expect(decimal(1.5)).toBe('1,5');
+  expect(decimal(1, 2)).toBe('1');
+  expect(integer(1234567)).toBe('1 234 567');
 });

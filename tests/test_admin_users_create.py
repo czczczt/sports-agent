@@ -7,7 +7,7 @@ from app.api import admin_users
 from app.api.auth import get_current_user, require_admin
 from app.core.postgres import get_session
 from app.main import app
-from app.models import UserOut
+from app.modules.auth.schemas import UserOut
 
 ADMIN = UserOut(username="root", role="admin", display_name="Root")
 VALID = {"username": "new_user", "password": "correct-horse-1", "email": "New@Example.test"}

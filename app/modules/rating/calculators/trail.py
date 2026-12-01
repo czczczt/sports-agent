@@ -24,6 +24,8 @@ def calculate_trail_score(
     gun_time_s: float | None = None,
     leader_time_s: float | None = None,
     median_time_s: float | None = None,
+    group: str | None = None,
+    group_size: int | None = None,
     formula_version: str = FORMULA_VERSION,
 ) -> ScoreBreakdown:
     """Pure calculator: result parameters -> ScoreBreakdown.
@@ -103,6 +105,9 @@ def calculate_trail_score(
     breakdown["leader_time_s"] = t_l
     breakdown["median_time_s"] = t_med
     breakdown["r_max"] = r_max
+    breakdown["k"] = 1.0
+    breakdown["group"] = group
+    breakdown["group_size"] = group_size
     breakdown["b_med"] = b_med
     breakdown["points"] = pts
     breakdown["formula"] = (

@@ -1,25 +1,29 @@
-import { sportTitle } from '@/shared/lib';
+import { TRIATHLON_STARTS } from '@/shared/config';
+import { integer, sportTitle } from '@/shared/lib';
 import { SelectField } from '@/shared/ui';
 import { useState, type FormEvent } from 'react';
 import { classChoices, classPayload, KEEP } from './classes';
 import { useUpdateRace } from './useAdminRaces';
 
 const keep = { value: '', label: 'Не менять' };
-const specialOptions = [
-  keep,
-  { value: 'regular', label: 'Обычный' },
-  { value: 'worlds', label: 'Чемпионат мира' },
-  { value: 'kona', label: 'Кона' },
-];
+const specialOptions = [keep, ...TRIATHLON_STARTS.map(({ value, label }) => ({ value, label }))];
+const specialLabel = (value?: string | null) =>
+  TRIATHLON_STARTS.find((s) => s.value === (value ?? 'regular'))?.label ?? value;
 const flagOptions = [keep, { value: 'true', label: 'Да' }, { value: 'false', label: 'Нет' }];
 
 interface RaceParamsFormProps {
   raceId: number;
   sports: readonly string[];
   currentSport?: string | null;
+  currentSpecial?: string | null;
 }
 
-export function RaceParamsForm({ raceId, sports, currentSport }: RaceParamsFormProps): React.JSX.Element {
+export function RaceParamsForm({
+  raceId,
+  sports,
+  currentSport,
+  currentSpecial,
+}: RaceParamsFormProps): React.JSX.Element {
   const [sport, setSport] = useState('');
   const [scoringClass, setScoringClass] = useState('');
   const [override, setOverride] = useState('');
@@ -28,6 +32,7 @@ export function RaceParamsForm({ raceId, sports, currentSport }: RaceParamsFormP
   const [special, setSpecial] = useState('');
   const mutation = useUpdateRace(raceId);
   const effectiveSport = sport || currentSport;
+  const isTriathlon = effectiveSport === 'triathlon';
   const classOptions = classChoices(effectiveSport);
   const changeSport = (next: string) => {
     const nextSport = next || currentSport;
@@ -46,7 +51,7 @@ export function RaceParamsForm({ raceId, sports, currentSport }: RaceParamsFormP
       distance_class_override: classPayload(override, effectiveSport),
       elevation_gain_m: elevation.trim() ? Number(elevation) : undefined,
       is_rl_series: rl ? rl === 'true' : undefined,
-      special: special || undefined,
+      special: isTriathlon ? TRIATHLON_STARTS.find((s) => s.value === special)?.value : undefined,
     });
   };
 
@@ -88,13 +93,20 @@ export function RaceParamsForm({ raceId, sports, currentSport }: RaceParamsFormP
           />
         </label>
         <SelectField label="Серия RL" name="race-rl" value={rl} onChange={setRl} options={flagOptions} />
-        <SelectField
-          label="Особый старт"
-          name="race-special"
-          value={special}
-          onChange={setSpecial}
-          options={specialOptions}
-        />
+        {isTriathlon && (
+          <div className="stack">
+            <SelectField
+              label="Статус старта"
+              name="race-special"
+              value={special}
+              onChange={setSpecial}
+              options={specialOptions}
+            />
+            <span className="small muted">
+              Сейчас: {specialLabel(mutation.data?.special ?? currentSpecial)}
+            </span>
+          </div>
+        )}
       </div>
       {mutation.error && (
         <div className="admin-notice" data-error role="alert">
@@ -104,8 +116,9 @@ export function RaceParamsForm({ raceId, sports, currentSport }: RaceParamsFormP
       {saved && (
         <div className="admin-notice" role="status">
           Сохранено: {sportTitle(saved.sport) || 'вид не указан'}, класс {saved.scoring_class ?? '—'}, набор{' '}
-          {saved.elevation_gain_m ?? '—'} м, серия RL: {saved.is_rl_series ? 'да' : 'нет'}, особый:{' '}
-          {saved.special ?? 'regular'}
+          {saved.elevation_gain_m != null ? integer(saved.elevation_gain_m) : '—'} м, серия RL:{' '}
+          {saved.is_rl_series ? 'да' : 'нет'}
+          {isTriathlon && `, статус старта: ${specialLabel(saved.special)}`}
         </div>
       )}
       <div className="admin-actions">

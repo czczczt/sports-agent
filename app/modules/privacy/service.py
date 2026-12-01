@@ -11,6 +11,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import NOT_EMPLOYEE_ANONYMIZE_GRACE_DAYS, RAW_TTL_DAYS
 from app.core.setting_specs import SETTING_SPECS
 from app.modules.auth.session_policy import CLEANUP_RETENTION
+from app.modules.relays.repository import (
+    RESULT_HAS_EMPLOYEE_MEMBER_SQL,
+    anonymize_athlete_members_sql,
+    anonymize_new_members_sql,
+    anonymize_non_employee_members_sql,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +40,7 @@ _ANONYMIZE_SET = """
 """
 
 
+
 async def anonymize_non_employee_results(session: AsyncSession) -> int:
     """Обезличивает строки протоколов, не привязанные ни к одному сотруднику."""
     query = text(
@@ -46,9 +53,11 @@ async def anonymize_non_employee_results(session: AsyncSession) -> int:
                 JOIN athlete a ON a.id = ra.athlete_id
                 WHERE ra.result_id = r.id AND a.employee_status != 'not_employee'
           )
+          AND NOT {RESULT_HAS_EMPLOYEE_MEMBER_SQL}
         """
     )
     res = await session.execute(query)
+    await session.execute(text(anonymize_non_employee_members_sql()))
     return res.rowcount or 0
 
 
@@ -66,7 +75,9 @@ async def anonymize_athlete_results(session: AsyncSession, athlete_id: int, acto
         {"athlete_id": athlete_id},
     )
     rows = res.rowcount or 0
-    if rows:
+    members = await session.execute(text(anonymize_athlete_members_sql()), {"athlete_id": athlete_id})
+    member_rows = members.rowcount or 0
+    if rows or member_rows:
         await session.execute(
             text(
                 """
@@ -75,7 +86,11 @@ async def anonymize_athlete_results(session: AsyncSession, athlete_id: int, acto
                         CAST(:diff AS jsonb), NOW())
                 """
             ),
-            {"user_id": actor_id, "athlete_id": athlete_id, "diff": json.dumps({"rows": rows})},
+            {
+                "user_id": actor_id,
+                "athlete_id": athlete_id,
+                "diff": json.dumps({"rows": rows, "relay_members": member_rows}),
+            },
         )
     return rows
 
@@ -278,8 +293,13 @@ async def _anonymize_new_rows(session: AsyncSession, athlete_id: int, window_sta
         ),
         {"athlete_id": athlete_id, "window_start": window_start, "since": since},
     )
+    members = await session.execute(
+        text(anonymize_new_members_sql()),
+        {"athlete_id": athlete_id, "window_start": window_start, "since": since},
+    )
+    member_rows = members.rowcount or 0
     rows = res.rowcount or 0
-    if rows:
+    if rows or member_rows:
         await session.execute(
             text(
                 """
@@ -287,7 +307,7 @@ async def _anonymize_new_rows(session: AsyncSession, athlete_id: int, window_sta
                 VALUES (NULL, 'anonymize_new_results', 'athlete', :athlete_id, CAST(:diff AS jsonb), NOW())
                 """
             ),
-            {"athlete_id": athlete_id, "diff": json.dumps({"rows": rows})},
+            {"athlete_id": athlete_id, "diff": json.dumps({"rows": rows, "relay_members": member_rows})},
         )
     return rows
 

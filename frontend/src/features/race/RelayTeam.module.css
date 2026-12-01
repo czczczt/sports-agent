@@ -1,0 +1,23 @@
+.members {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-10px);
+}
+
+.member {
+  display: grid;
+  gap: var(--space-4px);
+}
+
+.memberHead {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-8px);
+  flex-wrap: wrap;
+}
+
+.team {
+  min-width: 200px;
+}

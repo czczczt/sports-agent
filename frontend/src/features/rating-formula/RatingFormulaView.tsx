@@ -1,9 +1,8 @@
 import type { RatingNorm } from '@/shared/api';
-import { paths } from '@/shared/config';
-import { pyRound } from '@/shared/lib';
+import { parseRatingSport, paths, TRIATHLON_CLASSES, TRIATHLON_STARTS } from '@/shared/config';
+import { decimal, fixed1, integer } from '@/shared/lib';
 import { AsyncView, EmptyState } from '@/shared/ui';
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import layout from './RatingFormulaView.module.css';
 import { useRatingFormula } from './useRatingFormula';
 
@@ -24,10 +23,13 @@ const DISTANCE_TITLES: Record<string, string> = {
 };
 
 const distanceTitle = (cls: string) => DISTANCE_TITLES[cls] ?? cls.replace(/m/g, ' м');
-const normValue = (n: RatingNorm) => (n.unit === 's' ? pyRound(n.value, 1) : pyRound(n.value, 0));
+const normValue = (n: RatingNorm) => fixed1(n.unit === 's' ? n.value : Math.round(n.value));
 
 export function RatingFormulaView(): React.JSX.Element {
-  const [activeTab, setActiveTab] = useState<(typeof sportTabs)[number][0]>('all');
+  const [params, setParams] = useSearchParams();
+  const activeTab = parseRatingSport(params.get('sport')) ?? 'all';
+  const setActiveTab = (value: (typeof sportTabs)[number][0]) =>
+    setParams(value === 'all' ? {} : { sport: value }, { replace: true, preventScrollReset: true });
   const query = useRatingFormula();
   const data = query.data;
 
@@ -103,12 +105,27 @@ export function RatingFormulaView(): React.JSX.Element {
         {(activeTab === 'all' || activeTab === 'triathlon') && (
           <section className={layout.formulaSimpleCard} aria-labelledby="formula-triathlon-title">
             <span className={layout.formulaBadge}>Триатлон</span>
-            <h2 id="formula-triathlon-title">Триатлон (TriStats)</h2>
+            <h2 id="formula-triathlon-title">Триатлон</h2>
 
-            <div className={layout.formulaExpression}>баллы = (Rmax × (1 − (T − Tл) / Tл) + Bmed) × K</div>
+            <div className={layout.formulaExpression}>
+              баллы = max(0, (Rmax × (1 − (Tа − Tл) / Tл) + Bmed) × K)
+            </div>
+            <div className={layout.formulaExpression}>Bmed = 2 × max(0, Tмед − Tа), в минутах</div>
 
             <div className={layout.formulaSimpleNote}>
-              <p>Группа формируется по полу и возрасту внутри гонки (если возрастных групп нет — по полу).</p>
+              <p>
+                <strong>Tа</strong> — время спортсмена, <strong>Tл</strong> — лучшее время группы,{' '}
+                <strong>Tмед</strong> — медиана группы. Медленнее медианы Bmed = 0, отрицательный итог
+                округляется до 0.
+              </p>
+              <p>
+                <strong>Группа</strong> = возрастная группа + пол внутри гонки; если возрастных групп нет —
+                пол. Лидер и медиана считаются по всем строкам протокола, включая обезличенные.
+              </p>
+              <p>
+                <strong>Bgr</strong> и <strong>Kdist</strong> из TriStats не применяются и равны 1. Правило
+                «стартовал в PRO — исключён» не действует.
+              </p>
               <p>
                 <strong>Классы дистанций (Rmax):</strong>
               </p>
@@ -121,37 +138,45 @@ export function RatingFormulaView(): React.JSX.Element {
                   </tr>
                 </thead>
                 <tbody>
-                  <tr>
-                    <td>full</td>
-                    <td>Железная (226 км)</td>
-                    <td>10 000</td>
-                  </tr>
-                  <tr>
-                    <td>half</td>
-                    <td>Полужелезная (113 км)</td>
-                    <td>5 000</td>
-                  </tr>
-                  <tr>
-                    <td>olympic</td>
-                    <td>Олимпийская (51.5 км)</td>
-                    <td>2 500</td>
-                  </tr>
-                  <tr>
-                    <td>sprint</td>
-                    <td>Спринт (25.75 км)</td>
-                    <td>1 250</td>
-                  </tr>
-                  <tr>
-                    <td>supersprint / indoor</td>
-                    <td>Суперспринт / В манеже</td>
-                    <td>625</td>
-                  </tr>
+                  {TRIATHLON_CLASSES.filter((c) => c.value !== 'indoor').map((c) => (
+                    <tr key={c.value}>
+                      <td>{c.value === 'supersprint' ? 'supersprint / indoor' : c.value}</td>
+                      <td>
+                        {c.value === 'supersprint'
+                          ? 'Суперспринт / Индор'
+                          : `${c.label}${c.distance ? ` (${c.distance})` : ''}`}
+                      </td>
+                      <td>{integer(c.rmax)}</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
 
               <p>
-                <strong>Коэффициент старта (K):</strong> regular (обычный) = 1.0; worlds (чемпионат мира) =
-                1.10; kona (Кона) = 1.15.
+                <strong>Коэффициент статуса старта (K):</strong>
+              </p>
+              <table className={layout.formulaRmaxTable}>
+                <thead>
+                  <tr>
+                    <th scope="col">Статус</th>
+                    <th scope="col">Значение</th>
+                    <th scope="col">K</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {TRIATHLON_STARTS.map((st) => (
+                    <tr key={st.value}>
+                      <td>{st.value}</td>
+                      <td>{st.label}</td>
+                      <td>{decimal(st.k)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              <p>
+                <strong>Эстафеты:</strong> лидер и медиана считаются среди команд того же типа (мужская,
+                женская, смешанная). Участник получает <strong>баллы команды × этапы / 3</strong>.
               </p>
             </div>
           </section>
@@ -170,7 +195,12 @@ export function RatingFormulaView(): React.JSX.Element {
             <div className={layout.formulaSimpleNote}>
               <p>
                 Базовый максимум очков трейла пропорционален длине и набору:{' '}
-                <strong>Rmax = 10 × (км + D+ / 100)</strong>, коэффициент K = 1.0.
+                <strong>Rmax = 10 × (км + D+ / 100)</strong>, коэффициент K = 1.
+              </p>
+              <p>
+                <strong>Bmed</strong> и группа считаются так же, как в триатлоне: Bmed = 2 × max(0, Tмед − Tа)
+                в минутах, группа = возраст + пол (если возрастных групп нет — пол), лидер и медиана — по всем
+                строкам протокола. Отрицательный итог округляется до 0.
               </p>
               <p>
                 <strong>D+</strong> — суммарный набор высоты в метрах. Без подтверждённого набора высоты старт

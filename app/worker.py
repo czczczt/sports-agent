@@ -18,10 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app.config import DATABASE_URL, normalize_postgres_url
 from app.core.database import async_postgres_url
-from app.recipe_agent.collection import collect_source
-from app.recipe_agent.repository import RecipeRepository
-from app.recipe_agent.service import run_repair
-from app.services.privacy_service import (
+from app.modules.privacy.service import (
     anonymize_new_rows_of_not_employees,
     anonymize_overdue_not_employees,
     purge_expired_bulk_drafts,
@@ -29,7 +26,10 @@ from app.services.privacy_service import (
     purge_expired_raw_records,
     purge_stale_auth_sessions,
 )
-from app.services.rating_service import recalculate_rating_sync
+from app.modules.rating.recalculation import recalculate_rating_sync
+from app.recipe_agent.collection import collect_source
+from app.recipe_agent.repository import RecipeRepository
+from app.recipe_agent.service import run_repair
 
 logging.basicConfig(level=logging.INFO, format="[%(asctime)s] [%(name)s] %(levelname)s: %(message)s")
 logger = logging.getLogger("worker")
@@ -44,13 +44,34 @@ procrastinate_app = procrastinate.App(connector=connector)
     retry=procrastinate.RetryStrategy(max_attempts=3, wait=60),
 )
 async def rebuild_rating_task(as_of_iso: str | None = None) -> dict[str, Any]:
-    """Background task to recalculate ratings for running and multi-sport."""
+    """Background task to recalculate ratings for all sports."""
     logger.info("Starting rating recalculation background task (as_of=%s)...", as_of_iso)
     from datetime import date
     as_of = date.fromisoformat(as_of_iso) if as_of_iso else None
     loop = asyncio.get_running_loop()
     result = await loop.run_in_executor(None, lambda: recalculate_rating_sync(as_of=as_of))
     logger.info("Rating recalculation completed: %s", result)
+    return result
+
+
+@procrastinate_app.periodic(cron="30 2 * * *")
+@procrastinate_app.task(
+    name="app.worker.nightly_rating_task",
+    queue="rebuild",
+    retry=procrastinate.RetryStrategy(max_attempts=3, wait=300),
+)
+async def nightly_rating_task(timestamp: int) -> dict[str, Any]:
+    """Ночной пересчёт rolling-рейтинга всех видов со снимком и публикацией версий по видам."""
+    import psycopg
+
+    from app.pipeline.rating_publication import publish_nightly
+
+    def run() -> dict[str, Any]:
+        with psycopg.connect(normalize_postgres_url(DATABASE_URL)) as conn:
+            return publish_nightly(conn)
+
+    result = await asyncio.get_running_loop().run_in_executor(None, run)
+    logger.info("Nightly rating finished: %s", result)
     return result
 
 

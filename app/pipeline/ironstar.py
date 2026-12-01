@@ -34,13 +34,54 @@ def _distance(raw_race, options):
     return None
 
 
+LEG_CODES = {"swimming": "swim", "cycling": "bike", "running": "run"}
+SPLIT_ORDER = ("swim", "t1", "bike", "t2", "run")
+
+
+def _stage_codes(options):
+    transitions = iter(("t1", "t2"))
+    codes = {}
+    for stage in options.get("stagesInfo", []):
+        discipline = stage.get("disciplineCode")
+        code = LEG_CODES.get(discipline) if discipline else next(transitions, None)
+        if code and stage.get("id"):
+            codes[stage["id"]] = code
+    return codes
+
+
+def _splits(stages, id_key, codes):
+    found = {}
+    for stage in stages:
+        code = codes.get(stage.get(id_key))
+        if code:
+            found[code] = to_seconds(stage.get("individualResult"))
+    return [{"code": code, "time_s": found[code]} for code in SPLIT_ORDER if code in found] or None
+
+
+def _members(raw, codes, event_year):
+    stages = raw.get("stagesResults") or []
+    members = []
+    for person in raw.get("participants") or []:
+        mine = [stage for stage in stages if stage.get("participantId") == person.get("participantId")]
+        legs = sum(1 for stage in mine if codes.get(stage.get("stageId")) in LEG_CODES.values())
+        age = person.get("age")
+        if legs:
+            members.append({
+                "external_participant_id": person.get("participantId"), "full_name_raw": person.get("fullName"),
+                "gender": GENDER_RR.get(person.get("gender")), "club_raw": None, "legs": legs,
+                "birth_year": event_year - age if type(age) is int else None,
+                "splits": _splits(mine, "stageId", codes),
+            })
+    return members
+
+
 def _relay_results(client, event_id, race_id):
     rows = []
     total = None
     for skip in range(0, 10000, PAGE):
         data = client._call("POST", "/results/relay/get", {
             "eventId": event_id, "raceId": race_id, "page": {"skip": skip, "take": PAGE},
-            "filter": {}, "isStagesOn": False, "language": "ru",
+            "filter": {}, "isStagesOn": True, "language": "ru",
         })
         claimed, batch = data["totalCount"], data["results"]
         if (type(claimed) is not int or not 0 < claimed <= 10000
@@ -54,7 +95,7 @@ def _relay_results(client, event_id, race_id):
     raise PilotRejected("Oversized IRONSTAR relay protocol")
 
 
-def _row(raw, relay, place_by):
+def _row(raw, relay, place_by, codes, event_year):
     status = STATUS_RR.get(raw.get("status"))
     finishing = status == "FIN"
     group = raw.get("genderAgeNominationName") or None
@@ -71,6 +112,12 @@ def _row(raw, relay, place_by):
             or (finishing and (time is None or not math.isfinite(time) or time <= 0))):
         raise PilotRejected("Invalid IRONSTAR result")
     club = (raw.get("raceClub") or "").strip() or None
+    members = _members(raw, codes, event_year) if relay else None
+    if members and ((finishing and sum(member["legs"] for member in members) != 3)
+            or len({member["external_participant_id"] for member in members}) != len(members)
+            or not all(isinstance(member["full_name_raw"], str) and member["full_name_raw"].strip()
+                       and isinstance(member["external_participant_id"], str) for member in members)):
+        raise PilotRejected("Invalid IRONSTAR relay members")
     return {
         "external_participant_id": participant, "source_profile_id": None if relay else raw.get("profileId"),
         "full_name_raw": name, "gender": gender,
@@ -83,6 +130,8 @@ def _row(raw, relay, place_by):
         "age_group": group,
         "place_age_group": _position(group_rank) if finishing and group else None,
         "chip_time_s": chip, "gun_time_s": gun,
+        "splits": None if relay else _splits(raw.get("stageResults") or [], "raceStageId", codes),
+        **({"members": members} if members else {}),
     }
 
 
@@ -120,8 +169,10 @@ def fetch_event(event_code: str) -> dict:
                 continue
             place_by = "gun" if raw_race.get("resultsCalculationMethod") == 1 else "chip"
             raw_rows, count = (_relay_results(client, event["id"], race_id) if relay
-                               else client.individual_results(event["id"], race_id))
-            rows = [_row(row, relay, place_by) for row in raw_rows]
+                               else client.individual_results(event["id"], race_id, None, True))
+            codes = _stage_codes(options)
+            event_year = int(event["beginDate"][:4])
+            rows = [_row(row, relay, place_by, codes, event_year) for row in raw_rows]
             if not rows or count != len(rows) or len({row["external_participant_id"] for row in rows}) != count:
                 raise PilotRejected("Incomplete or duplicate IRONSTAR results")
             race = {"external_id": race_id, "name_raw": raw_race.get("name"), "sport": "triathlon",

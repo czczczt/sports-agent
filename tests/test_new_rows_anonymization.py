@@ -7,8 +7,8 @@ import psycopg
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
-from app.services import privacy_service
-from app.services.privacy_service import _window_days_from_setting, anonymize_new_rows_of_not_employees
+from app.modules.privacy import service as privacy_service
+from app.modules.privacy.service import _window_days_from_setting, anonymize_new_rows_of_not_employees
 
 NOW = datetime(2026, 12, 10, 4, 0, tzinfo=UTC)
 

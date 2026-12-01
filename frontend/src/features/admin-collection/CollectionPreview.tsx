@@ -1,5 +1,5 @@
 import { ApiError } from '@/shared/api';
-import { countLabel, dateRu, sportTitle } from '@/shared/lib';
+import { countLabel, dateRu, decimal, integer, sportTitle } from '@/shared/lib';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { collectionApi, type CollectionBatch, type CollectionProtocol, type CollectionRace } from './api';
@@ -17,8 +17,8 @@ function participants(count: number) {
 
 function distance(meters: number | null | undefined) {
   if (meters == null) return null;
-  if (meters < 1_000) return `${meters.toLocaleString('ru-RU')} м`;
-  return `${(meters / 1_000).toLocaleString('ru-RU')} км`;
+  if (meters < 1_000) return `${integer(meters)} м`;
+  return `${decimal(meters / 1_000, 3)} км`;
 }
 
 function ProtocolVersion({

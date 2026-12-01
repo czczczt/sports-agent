@@ -12,3 +12,5 @@ export * from './NotFound';
 export * from './SelectField';
 export * from './StatusChip';
 export * from './PageRange';
+export * from './Disclosure';
+export * from './SplitsList';

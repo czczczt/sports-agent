@@ -1,5 +1,5 @@
 import { paths } from '@/shared/config';
-import { dateTimeRu, formatFullName } from '@/shared/lib';
+import { dateTimeRu, formatFullName, integer } from '@/shared/lib';
 import { AdminOnly, AsyncView, EmptyState } from '@/shared/ui';
 import { Link } from 'react-router-dom';
 import styles from './AdminSummaryView.module.css';
@@ -42,7 +42,7 @@ function SummaryPanel(): React.JSX.Element {
                   to={tile.to}
                   className={`card ${styles.tile} ${tile.value > 0 ? styles.attention : ''}`}
                 >
-                  <span className={styles.value}>{tile.value}</span>
+                  <span className={styles.value}>{integer(tile.value)}</span>
                   <span className="small muted">{tile.label}</span>
                 </Link>
               ))}

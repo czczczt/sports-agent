@@ -12,11 +12,17 @@ from app.modules.rating.calculator import (
     _NORMS,
     FORMULA_VERSION,
     RATING_PERIOD_DAYS,
+    RATING_SPORTS,
+    SPORT_FORMULA_VERSIONS,
+    SPORT_SQL,
     _calculate_score,
     _parse_date,
+    formula_version_sql,
 )
+from app.modules.rating.group_stats import build_group_stats, pick_group_stats
 from app.modules.rating.periods import ski_season_label
 from app.modules.rating.repository import RatingRepository
+from app.modules.relays.repository import member_scores_union_sql, replace_member_scores
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +38,6 @@ __all__ = [
     "get_rating_page",
     "get_top_n_setting",
     "get_unverified_queue",
-    "recalculate_rating",
     "recalculate_rating_sync",
 ]
 
@@ -185,17 +190,12 @@ async def get_rating_norms(session: Any, year: int = 2026) -> dict[str, Any]:
     return await RatingRepository(session).get_rating_norms(year)
 
 
-async def recalculate_rating(session: Any, *, as_of: Any = None, formula_version: str = FORMULA_VERSION) -> dict[str, Any]:
-    return await RatingRepository(session).recalculate_rating(as_of=as_of, formula_version=formula_version)
-
-
 def recalculate_rating_sync(
     conn: Any = None, *, as_of: Any = None, formula_version: str = FORMULA_VERSION,
     commit: bool = True, affected_sports: set[str] | None = None,
 ) -> dict[str, Any]:
-    """Синхронный запуск пересчёта для CLI/фоновых скриптов через psycopg."""
+    """Синхронный пересчёт для CLI/фоновых скриптов через psycopg; affected_sports=None — все виды."""
     import json
-    import statistics
     from datetime import date, timedelta
 
     import psycopg
@@ -212,11 +212,11 @@ def recalculate_rating_sync(
         cur = conn.cursor()
         sport_definitions = [
             ("run", formula_version, ["run"]),
-            ("ski", "ski-v1", ["ski", "biathlon"]),
-            ("triathlon", "triathlon-v1", ["triathlon"]),
-            ("trail", "trail-v1", ["trail"]),
+            ("ski", SPORT_FORMULA_VERSIONS["ski"], ["ski", "biathlon"]),
+            ("triathlon", SPORT_FORMULA_VERSIONS["triathlon"], ["triathlon"]),
+            ("trail", SPORT_FORMULA_VERSIONS["trail"], ["trail"]),
         ]
-        scoring_groups = {"run"} if affected_sports is None else affected_sports
+        scoring_groups = set(RATING_SPORTS) if affected_sports is None else affected_sports
         scoring_sports = [
             sport for group, _, sports in sport_definitions if group in scoring_groups for sport in sports
         ]
@@ -227,16 +227,16 @@ def recalculate_rating_sync(
         end_str = end_date.isoformat()
 
         cur.execute("SELECT pg_advisory_xact_lock(hashtextextended('collection:publication', 0))")
-        cur.execute("""
+        cur.execute(f"""
             DELETE FROM rating_score s USING result r, race ra, competition c
             WHERE s.result_id=r.id AND r.race_id=ra.id AND ra.competition_id=c.id
               AND (
                   ra.superseded_by_race_id IS NOT NULL
                   OR (s.formula_version = ANY(%s) AND (
-                      r.collection_review OR ra.race_type = 'relay'
-                      OR s.formula_version <> CASE COALESCE(ra.sport_type, c.sport_type, ra.sport, 'run')
-                          WHEN 'run' THEN %s WHEN 'ski' THEN 'ski-v1' WHEN 'biathlon' THEN 'ski-v1'
-                          WHEN 'triathlon' THEN 'triathlon-v1' WHEN 'trail' THEN 'trail-v1' END
+                      r.collection_review
+                      OR (ra.race_type = 'relay'
+                          AND {SPORT_SQL} <> 'triathlon')
+                      OR s.formula_version <> {formula_version_sql(SPORT_SQL, "%s")}
                   ))
               )
         """, (
@@ -250,57 +250,52 @@ def recalculate_rating_sync(
             for row in cur.fetchall()
         }
 
-        cur.execute("""
+        cur.execute(f"""
             SELECT r.id, r.race_id, r.status, r.duplicate_of, r.gender, r.chip_time_s,
-                   CASE WHEN COALESCE(ra.sport_type, c.sport_type, ra.sport, 'run') <> 'run'
+                   CASE WHEN {SPORT_SQL} <> 'run'
                         THEN COALESCE(r.gun_time_s, r.official_time_s) ELSE r.gun_time_s END,
                    COALESCE(r.distance_km, ra.distance_km_raw), r.position, r.position_gender,
-                   ra.distance_type, ra.discipline, COALESCE(ra.sport_type, c.sport_type, ra.sport, 'run'),
-                   COALESCE(ra.scoring_class, ra.source_distance_class),
-                   ra.elevation_gain_m, ra.is_rl_series, ra.special, c.date_begin
+                   ra.distance_type, ra.discipline, {SPORT_SQL},
+                   CASE WHEN ra.class_source = 'manual' THEN ra.scoring_class
+                        ELSE COALESCE(ra.scoring_class, ra.source_distance_class) END,
+                   ra.elevation_gain_m, ra.is_rl_series, ra.special, c.date_begin, r.age_group,
+                   ra.race_type = 'relay'
             FROM result r
             JOIN race ra ON ra.id = r.race_id
             JOIN competition c ON c.id = ra.competition_id
-            WHERE COALESCE(ra.sport_type, c.sport_type, ra.sport, 'run') = ANY(%s)
-              AND NOT r.collection_review AND ra.race_type IS DISTINCT FROM 'relay'
+            WHERE {SPORT_SQL} = ANY(%s)
+              AND NOT r.collection_review
+              AND (ra.race_type IS DISTINCT FROM 'relay'
+                   OR {SPORT_SQL} = 'triathlon')
               AND ra.superseded_by_race_id IS NULL
         """, (scoring_sports,))
         rows = cur.fetchall()
 
-        # Group stats per (race_id, gender)
-        race_stats: dict[tuple[Any, Any], dict[str, Any]] = {}
-        for row in rows:
-            race_id, status, gender, chip_s, gun_s = row[1], row[2], row[4], row[5], row[6]
-            rk = (race_id, gender)
-            if rk not in race_stats:
-                race_stats[rk] = {"times": [], "count": 0}
-            if status == "FIN" and row[3] is None:
-                race_stats[rk]["count"] += 1
-                t_val = chip_s if chip_s is not None else gun_s
-                if isinstance(t_val, (int, float)) and t_val > 0:
-                    race_stats[rk]["times"].append(float(t_val))
-
-        for stats in race_stats.values():
-            times = stats["times"]
-            stats["leader_time_s"] = min(times) if times else None
-            stats["median_time_s"] = statistics.median(times) if times else None
-            stats["finishers_count"] = stats["count"]
+        group_stats = build_group_stats(
+            (row[1], row[4], None if row[19] else row[18], row[2], row[3], row[5] if row[5] is not None else row[6])
+            for row in rows
+        )
 
         score_rows = []
+        relay_scores: dict[int, tuple[str, float | None, str | None, dict[str, Any]]] = {}
         scored_count = 0
         for row in rows:
             (
                 rid, race_id, status, dup, gender, chip_s, gun_s, dist_km,
                 pos, pos_gender, dist_type, disc, sport, scoring_class,
-                elevation_m, is_rl_series, special, dbegin,
+                elevation_m, is_rl_series, special, dbegin, age_group, is_relay,
             ) = row
-            rk = (race_id, gender)
-            stats = race_stats.get(rk, {})
             sport_val = sport or "run"
-            dist_class = scoring_class or dist_type or (f"{int(dist_km)}km" if dist_km else None)
+            group_label, stats = pick_group_stats(
+                group_stats, sport_val, race_id, gender, age_group, relay=bool(is_relay),
+            )
+            dist_class = (
+                scoring_class if sport_val == "triathlon"
+                else scoring_class or dist_type or (f"{int(dist_km)}km" if dist_km else None)
+            )
             norm = norms.get((dist_class, gender))
             place = pos_gender or pos
-            finishers_count = stats.get("finishers_count")
+            finishers_count = group_stats.get((race_id, gender, None), {}).get("count")
             leader_time_s = stats.get("leader_time_s")
             median_time_s = stats.get("median_time_s")
 
@@ -325,11 +320,16 @@ def recalculate_rating_sync(
                 special=special or "regular",
                 is_rl_series=bool(is_rl_series),
                 discipline=disc,
+                group=group_label,
+                group_size=stats.get("group_size"),
+                relay=bool(is_relay),
                 formula_version=formula_version if sport_val == "run" else None,
             )
             f_ver = breakdown.get("formula_version") or formula_version
             breakdown_json = json.dumps(breakdown, ensure_ascii=False, allow_nan=False)
             score_rows.append((rid, f_ver, points, reason, breakdown_json))
+            if is_relay:
+                relay_scores[rid] = (f_ver, points, reason, breakdown)
             if points is not None:
                 scored_count += 1
 
@@ -342,7 +342,8 @@ def recalculate_rating_sync(
                 breakdown_json = EXCLUDED.breakdown_json
         """, score_rows)
 
-        # Aggregate each affected rating using its own formula.
+        if "triathlon" in scoring_groups:
+            replace_member_scores(cur, relay_scores)
 
         rl_map = {}
         cur.execute("SELECT to_regclass('rl_points') IS NOT NULL")
@@ -355,22 +356,23 @@ def recalculate_rating_sync(
         else:
             logger.warning("Таблица rl_points отсутствует, очки RL не учитываются")
 
-        run_aggregates = []
+        rated: dict[str, dict[str, Any]] = {}
         for sp, f_ver, sports in sport_definitions:
-            if affected_sports is not None and sp not in affected_sports:
+            if sp not in scoring_groups:
                 continue
-            cur.execute("""
+            cur.execute(f"""
                 SELECT a.id AS athlete_id, SUM(s.points) AS points,
                        MAX(s.points) AS best_points, COUNT(*) AS starts_count
                 FROM athlete a
-                JOIN result_athlete link ON link.athlete_id = a.id
-                JOIN rating_score s ON s.result_id = link.result_id
+                JOIN (
+                    {member_scores_union_sql(with_formula_version=True)}
+                ) s ON s.athlete_id = a.id
                 JOIN result r ON r.id = s.result_id
                 JOIN race ra ON ra.id = r.race_id
                 JOIN competition c ON c.id = ra.competition_id
                 WHERE s.points IS NOT NULL
                   AND c.date_begin BETWEEN %s AND %s
-                  AND COALESCE(ra.sport_type, c.sport_type, ra.sport, 'run') = ANY(%s)
+                  AND {SPORT_SQL} = ANY(%s)
                   AND ra.superseded_by_race_id IS NULL
                   AND s.formula_version = %s
                 GROUP BY a.id
@@ -389,8 +391,7 @@ def recalculate_rating_sync(
                 processed.append((aid, pts, b_pts, starts))
 
             processed.sort(key=lambda x: (x[1], x[2], x[3], -x[0]), reverse=True)
-            if sp == "run":
-                run_aggregates = processed
+            rated[sp] = {"formula_version": f_ver, "athletes_rated": len(processed)}
 
             cur.execute("""
                 DELETE FROM rating_entry
@@ -436,7 +437,8 @@ def recalculate_rating_sync(
             "period_start": start_str,
             "period_end": end_str,
             "results_scored": scored_count,
-            "athletes_rated": len(run_aggregates),
+            "athletes_rated": rated.get("run", {}).get("athletes_rated", 0),
+            "sports": rated,
         }
     finally:
         if should_close:

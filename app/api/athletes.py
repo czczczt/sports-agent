@@ -1,13 +1,9 @@
 from fastapi import APIRouter, HTTPException, Query
 
 from app.api.auth import OptionalUserDep
-from app.models import (
-    AssessmentResponse,
-    AthleteCandidate,
-    AthleteResultItem,
-    AthleteSummaryResponse,
-)
+from app.modules.analytics.schemas import AssessmentResponse
 from app.modules.athletes.dependencies import AthleteServiceDep
+from app.modules.athletes.schemas import AthleteCandidate, AthleteResultItem, AthleteSummaryResponse
 
 router = APIRouter(prefix="/athletes", tags=["athletes"])
 

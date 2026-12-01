@@ -33,7 +33,7 @@ def test_check_captain_sport_scope_unit():
     from fastapi import HTTPException
 
     from app.api.auth import check_captain_sport_scope
-    from app.models import UserOut
+    from app.modules.auth.schemas import UserOut
 
     admin = UserOut(
         username="admin",

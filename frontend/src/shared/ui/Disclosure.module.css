@@ -1,0 +1,20 @@
+.disclosure {
+  margin-top: var(--space-6px);
+  font-size: 13px;
+}
+
+.disclosure summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  min-height: 24px;
+}
+
+.body {
+  margin-top: var(--space-6px);
+  padding: var(--space-10px) var(--space-12px);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-7px);
+  display: grid;
+  gap: var(--space-8px);
+}

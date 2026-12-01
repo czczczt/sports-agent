@@ -1,15 +1,18 @@
 import type { RaceProtocolItem } from '@/shared/api';
+import { TRIATHLON_SPLITS } from '@/shared/config';
 import { fixed1, genderLabel, hms } from '@/shared/lib';
 import { StatusChip } from '@/shared/ui';
 import { ageText } from './ageText';
 import { AthleteName } from './AthleteName';
+import { RelayTeam } from './RelayTeam';
 
 interface ProtocolTableRowProps {
   r: RaceProtocolItem;
   isMe: boolean;
+  showSplits?: boolean;
 }
 
-export function ProtocolTableRow({ r, isMe }: ProtocolTableRowProps): React.JSX.Element {
+export function ProtocolTableRow({ r, isMe, showSplits }: ProtocolTableRowProps): React.JSX.Element {
   const age = ageText(r);
   return (
     <tr className={isMe ? 'me-row' : undefined}>
@@ -17,18 +20,34 @@ export function ProtocolTableRow({ r, isMe }: ProtocolTableRowProps): React.JSX.
       <td>
         <AthleteName r={r} className="cell-title" />
         <div className="cell-sub num">
-          {r.bib ? `№ ${r.bib}` : ''}
-          {r.bib && r.club_raw ? ' · ' : ''}
-          {r.club_raw || ''}
+          {[
+            r.bib ? `№ ${r.bib}` : null,
+            showSplits && r.gender ? `${genderLabel(r.gender)}${age ? ` ${age}` : ''}` : null,
+            r.club_raw,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </div>
+        <RelayTeam r={r} />
       </td>
-      <td className="muted num nowrap">
-        {genderLabel(r.gender) || '—'}
-        {age && ` · ${age}`}
-      </td>
+      {!showSplits && (
+        <td className="muted num nowrap">
+          {genderLabel(r.gender) || '—'}
+          {age && ` · ${age}`}
+        </td>
+      )}
       <td className="num strong nowrap">{r.time_formatted}</td>
-      <td className="num muted nowrap">{hms(r.gun_time_s)}</td>
-      <td className="num nowrap">{r.pace_formatted}</td>
+      {!showSplits && <td className="num muted nowrap">{hms(r.gun_time_s)}</td>}
+      {!showSplits && <td className="num nowrap">{r.pace_formatted}</td>}
+      {showSplits &&
+        TRIATHLON_SPLITS.map((sp) => {
+          const time = r.splits?.find((x) => x.code === sp.code)?.time_s;
+          return (
+            <td key={sp.code} className="num muted nowrap">
+              {hms(time)}
+            </td>
+          );
+        })}
       <td className="num strong nowrap" style={{ color: r.points ? 'var(--brand-text)' : undefined }}>
         {r.points != null ? fixed1(r.points) : '—'}
       </td>

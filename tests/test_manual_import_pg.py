@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app.core.database import async_postgres_url
 from app.modules.manual_import import service
-from app.services.privacy_service import purge_expired_manual_import_drafts
+from app.modules.privacy.service import purge_expired_manual_import_drafts
 
 HEADER = "Место;Номер;ФИО;Год рождения;Пол;Клуб;Результат\n"
 FULL = HEADER + (
@@ -21,7 +21,6 @@ def env(client, imported_url, monkeypatch, auth_headers):
     monkeypatch.setattr(service, "DATABASE_URL", imported_url)
     calls = []
     monkeypatch.setattr(service, "publish_rating", lambda conn, run_id, **kw: calls.append(("publish", kw)))
-    monkeypatch.setattr(service, "recalculate_rating_sync", lambda conn, **kw: calls.append(("recalc", kw)))
     with psycopg.connect(imported_url) as conn:
         conn.execute("DELETE FROM result WHERE race_id = 1")
         conn.execute("UPDATE race SET total_count = 0 WHERE id = 1")

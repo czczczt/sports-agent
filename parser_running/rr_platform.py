@@ -88,7 +88,8 @@ class RRClient:
     def race_options(self, race_id: str) -> dict:
         return self._call("GET", "/results/options/get", params={"RaceId": race_id, "Language": "ru"})
 
-    def individual_results(self, event_id: str, race_id: str, club_code: str | None = None) -> tuple[list[dict], int]:
+    def individual_results(self, event_id: str, race_id: str, club_code: str | None = None,
+                           stages: bool = False) -> tuple[list[dict], int]:
         """Все страницы протокола + totalCount, который заявляет площадка.
         club_code — фильтр по клубу (ключ `clubCode` из JS сайта): находит и тех, у кого в протоколе
         поле клуба пустое (E35)."""
@@ -98,7 +99,7 @@ class RRClient:
             # E5: page = {skip, take<=100}, поле search не передаём
             j = self._call("POST", "/results/individual/get",
                            {"eventId": event_id, "raceId": race_id, "page": {"skip": skip, "take": PAGE},
-                            "filter": flt, "isStagesOn": False, "language": "ru"})
+                            "filter": flt, "isStagesOn": stages, "language": "ru"})
             claimed = j["totalCount"]
             if isinstance(claimed, bool) or not isinstance(claimed, int) or claimed < 0:
                 raise ValueError("Invalid RR totalCount")

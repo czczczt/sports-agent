@@ -1,4 +1,5 @@
 import type { DistanceClass } from '@/shared/api';
+import { TRIATHLON_CLASSES } from '@/shared/config';
 
 interface ClassOption {
   value: DistanceClass;
@@ -23,14 +24,7 @@ const RUN: ClassOption[] = [
   { value: '24h', label: '24 часа' },
 ];
 
-const TRIATHLON: ClassOption[] = [
-  { value: 'full', label: 'Полное железное расстояние' },
-  { value: 'half', label: 'Половинная дистанция' },
-  { value: 'olympic', label: 'Олимпийская дистанция' },
-  { value: 'sprint', label: 'Спринт' },
-  { value: 'supersprint', label: 'Суперспринт' },
-  { value: 'indoor', label: 'Индор' },
-];
+const TRIATHLON: ClassOption[] = TRIATHLON_CLASSES.map(({ value, label }) => ({ value, label }));
 
 export const KEEP = '';
 export const CLEAR = '__clear__';

@@ -13,6 +13,7 @@ from psycopg.types.json import Jsonb
 from app.config import DATABASE_URL, normalize_postgres_url
 from app.core.names import norm_name
 from app.modules.manual_import.parsing import PID_PREFIX, build_event
+from app.modules.privacy.service import _ANONYMIZE_SET
 from app.modules.rating.calculator import RATING_PERIOD_DAYS
 from app.modules.runs.repository import complete
 from app.pipeline.collection_repository import save_race_rows
@@ -20,8 +21,6 @@ from app.pipeline.duplicates import reconcile_duplicates
 from app.pipeline.errors import PilotRejected
 from app.pipeline.rating_publication import publish_rating
 from app.pipeline.validation import validate_event
-from app.services.privacy_service import _ANONYMIZE_SET
-from app.services.rating_service import recalculate_rating_sync
 from parser_running.normalize import is_sber_club
 
 logger = logging.getLogger(__name__)
@@ -142,9 +141,6 @@ def _publish(conn: psycopg.Connection, ctx: dict[str, Any], race_id: int) -> tup
     event_date = date.fromisoformat(ctx["date_begin"][:10])
     if not today - timedelta(days=RATING_PERIOD_DAYS) <= event_date <= today:
         return False, None
-    if sport != "run":
-        recalculate_rating_sync(conn, as_of=today, commit=False, affected_sports={sport})
-        return True, None
     run_id = conn.execute(
         "INSERT INTO pilot_run(source_id,event_code,status,phase) VALUES (%s,%s,'succeeded','done') RETURNING id",
         (ctx["source_id"], f"manual:{race_id}"),

@@ -6,8 +6,8 @@ from fastapi.testclient import TestClient
 from app.api.auth import get_current_user
 from app.core.postgres import get_session
 from app.main import app
-from app.models import UserOut
 from app.modules.access_requests.repository import AccessRequestsRepository
+from app.modules.auth.schemas import UserOut
 
 URL = "/api/admin/access-requests/pending-count"
 

@@ -28,7 +28,7 @@ def test_ironstar_keeps_personal_and_relay_finish_and_category_separate(monkeypa
 
     def relay_request(method, path, body):
         assert method == "POST" and path == "/results/relay/get"
-        assert body["raceId"] == "relay" and body["isStagesOn"] is False
+        assert body["raceId"] == "relay" and body["isStagesOn"] is True
         return {"totalCount": 1, "results": [relay]}
 
     def options(_):
