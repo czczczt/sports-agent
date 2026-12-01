@@ -197,6 +197,25 @@ select {
   text-align: center;
   vertical-align: middle;
 }
+.app-header__right .btn,
+.app-header__right .user-badge,
+.app-header__right .mobile-menu > summary {
+  box-sizing: border-box;
+  height: 36px;
+  min-height: 36px;
+  padding-block: 0;
+  display: inline-flex;
+  align-items: center;
+}
+.app-header__right .user-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8px);
+}
+.theme-toggle svg {
+  width: 18px;
+  height: 18px;
+}
 .header-link {
   font-size: 14px;
   font-weight: 500;
@@ -205,8 +224,10 @@ select {
 
 .theme-toggle {
   display: flex;
-  width: 44px;
-  height: 44px;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
   border-radius: var(--radius-8px);
   border: 1px solid var(--border);
   background: var(--surface-2);
@@ -1021,23 +1042,6 @@ select {
 @media (max-width: 760px) {
 }
 
-.app-footer {
-  border-top: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text-muted);
-  font-size: 13px;
-}
-
-.app-footer__inner {
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: var(--space-16px) var(--space-24px);
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--space-8px);
-}
-
 /* ---------- Карточки ---------- */
 .card {
   background: var(--surface);
@@ -1739,9 +1743,6 @@ a.list-row:hover {
     display: block;
   }
   .only-desktop {
-    display: none;
-  }
-  .app-footer {
     display: none;
   }
   .rating-search {
