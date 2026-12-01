@@ -127,21 +127,89 @@ class AuthRepository(ReadRepository):
             },
         )
 
-    async def is_token_revoked(self, token_hash: str) -> bool:
-        val = await self.scalar(
-            "SELECT 1 FROM revoked_token WHERE token_hash = :token_hash AND expires_at > NOW()",
+    async def user_by_id(self, user_id: int):
+        return await self.row(
+            "SELECT id, username, role, status, display_name, athlete_id FROM app_user WHERE id = :user_id",
+            {"user_id": user_id},
+        )
+
+    async def create_session(self, user_id: int, token_hash: str, absolute_expires_at, user_agent, now):
+        return await self.row(
+            """
+            INSERT INTO auth_session (user_id, token_hash, created_at, last_seen_at, absolute_expires_at, user_agent)
+            VALUES (:user_id, :token_hash, :now, :now, :absolute_expires_at, :user_agent)
+            RETURNING id, public_id, created_at, last_seen_at, absolute_expires_at
+        """,
+            {
+                "user_id": user_id,
+                "token_hash": token_hash,
+                "now": now,
+                "absolute_expires_at": absolute_expires_at,
+                "user_agent": user_agent,
+            },
+        )
+
+    async def session_by_hash(self, token_hash: str):
+        return await self.row(
+            """
+            SELECT id, public_id, user_id, last_seen_at, absolute_expires_at, revoked_at
+            FROM auth_session
+            WHERE token_hash = :token_hash
+        """,
             {"token_hash": token_hash},
         )
-        return val is not None
 
-    async def revoke_token(self, token_hash: str, expires_at):
+    async def touch_session(self, session_id: int, now):
+        await self.execute(
+            "UPDATE auth_session SET last_seen_at = :now WHERE id = :session_id AND revoked_at IS NULL",
+            {"session_id": session_id, "now": now},
+        )
+
+    async def revoke_session_by_hash(self, token_hash: str, reason: str):
         await self.execute(
             """
-            INSERT INTO revoked_token (token_hash, expires_at)
-            VALUES (:token_hash, :expires_at)
-            ON CONFLICT (token_hash) DO NOTHING
+            UPDATE auth_session SET revoked_at = NOW(), revoked_reason = :reason
+            WHERE token_hash = :token_hash AND revoked_at IS NULL
         """,
-            {"token_hash": token_hash, "expires_at": expires_at},
+            {"token_hash": token_hash, "reason": reason},
+        )
+
+    async def revoke_own_session(self, user_id: int, public_id, reason: str) -> bool:
+        row = await self.row(
+            """
+            UPDATE auth_session SET revoked_at = NOW(), revoked_reason = :reason
+            WHERE user_id = :user_id AND public_id = :public_id AND revoked_at IS NULL
+            RETURNING id
+        """,
+            {"user_id": user_id, "public_id": str(public_id), "reason": reason},
+        )
+        return row is not None
+
+    async def revoke_user_sessions(self, user_id: int, reason: str, except_public_id=None) -> int:
+        result = await self.execute(
+            """
+            UPDATE auth_session SET revoked_at = NOW(), revoked_reason = :reason
+            WHERE user_id = :user_id AND revoked_at IS NULL
+              AND (CAST(:except_public_id AS uuid) IS NULL OR public_id <> CAST(:except_public_id AS uuid))
+        """,
+            {
+                "user_id": user_id,
+                "reason": reason,
+                "except_public_id": str(except_public_id) if except_public_id else None,
+            },
+        )
+        return result.rowcount or 0
+
+    async def list_active_sessions(self, user_id: int, now, idle_cutoff):
+        return await self.rows(
+            """
+            SELECT public_id, created_at, last_seen_at, absolute_expires_at, user_agent
+            FROM auth_session
+            WHERE user_id = :user_id AND revoked_at IS NULL
+              AND absolute_expires_at > :now AND last_seen_at > :idle_cutoff
+            ORDER BY last_seen_at DESC
+        """,
+            {"user_id": user_id, "now": now, "idle_cutoff": idle_cutoff},
         )
 
     async def user_by_email(self, email: str):

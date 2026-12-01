@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/logout-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Logout All */
+        post: operations["logout_all_api_auth_logout_all_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/me": {
         parameters: {
             query?: never;
@@ -50,6 +67,57 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Sessions */
+        get: operations["list_sessions_api_auth_sessions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/sessions/revoke-others": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke Other Sessions */
+        post: operations["revoke_other_sessions_api_auth_sessions_revoke_others_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/sessions/{public_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke Session */
+        delete: operations["revoke_session_api_auth_sessions__public_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1760,17 +1828,6 @@ export interface components {
              */
             has_cached_assessment: boolean;
         };
-        /** AuthResponse */
-        AuthResponse: {
-            /** Access Token */
-            access_token: string;
-            /**
-             * Token Type
-             * @default bearer
-             */
-            token_type: string;
-            user: components["schemas"]["UserOut"];
-        };
         /** BatchCreated */
         BatchCreated: {
             /** Id */
@@ -2782,6 +2839,13 @@ export interface components {
              */
             comment: string;
         };
+        /** RevokedResponse */
+        RevokedResponse: {
+            /** Status */
+            status: string;
+            /** Revoked */
+            revoked: number;
+        };
         /** RosterImportResult */
         RosterImportResult: {
             /** Total */
@@ -2868,6 +2932,33 @@ export interface components {
              * @default 1
              */
             similarity: number;
+        };
+        /** SessionOut */
+        SessionOut: {
+            /**
+             * Public Id
+             * Format: uuid
+             */
+            public_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Last Seen At
+             * Format: date-time
+             */
+            last_seen_at: string;
+            /**
+             * Absolute Expires At
+             * Format: date-time
+             */
+            absolute_expires_at: string;
+            /** User Agent */
+            user_agent?: string | null;
+            /** Current */
+            current: boolean;
         };
         /**
          * SourceCode
@@ -3049,7 +3140,9 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: never;
+            cookie?: {
+                sid?: string | null;
+            };
         };
         requestBody: {
             content: {
@@ -3063,7 +3156,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AuthResponse"];
+                    "application/json": components["schemas"]["UserOut"];
                 };
             };
             /** @description Validation Error */
@@ -3080,12 +3173,10 @@ export interface operations {
     logout_api_auth_logout_post: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -3110,15 +3201,44 @@ export interface operations {
             };
         };
     };
+    logout_all_api_auth_logout_all_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                sid?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevokedResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     me_api_auth_me_get: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -3130,6 +3250,101 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_sessions_api_auth_sessions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                sid?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_other_sessions_api_auth_sessions_revoke_others_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                sid?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevokedResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_session_api_auth_sessions__public_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                public_id: string;
+            };
+            cookie?: {
+                sid?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusResponse"];
                 };
             };
             /** @description Validation Error */
@@ -3251,12 +3466,10 @@ export interface operations {
                 birth_year?: number | null;
                 limit?: number;
             };
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -3284,14 +3497,12 @@ export interface operations {
     get_athlete_results_endpoint_api_athletes__athlete_id__results_get: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 athlete_id: number;
             };
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -3319,14 +3530,12 @@ export interface operations {
     get_athlete_summary_endpoint_api_athletes__athlete_id__summary_get: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 athlete_id: number;
             };
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -3354,14 +3563,12 @@ export interface operations {
     generate_athlete_assessment_endpoint_api_athletes__athlete_id__assessment_post: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 athlete_id: number;
             };
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -3404,12 +3611,10 @@ export interface operations {
                 limit?: number;
                 offset?: number;
             };
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -3437,14 +3642,12 @@ export interface operations {
     get_event_detail_endpoint_api_events__event_id__get: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 event_id: number;
             };
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -3479,14 +3682,12 @@ export interface operations {
                 /** @description Показывать только сотрудников Сбера (SPEC v1.3 §10.2) */
                 employees_only?: boolean;
             };
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 race_id: number;
             };
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -3521,14 +3722,12 @@ export interface operations {
                 /** @description Показывать только сотрудников Сбера (SPEC v1.3 §10.2) */
                 employees_only?: boolean;
             };
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 race_id: number;
             };
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -3559,14 +3758,12 @@ export interface operations {
                 /** @description ID спортсмена для подсветки в распределении */
                 athlete_id?: number | null;
             };
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 race_id: number;
             };
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -3610,12 +3807,10 @@ export interface operations {
                 period?: string;
                 limit?: number;
             };
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -3643,12 +3838,10 @@ export interface operations {
     get_rating_formula_endpoint_api_rating_formula_get: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -3678,12 +3871,10 @@ export interface operations {
             query?: {
                 status_filter?: string | null;
             };
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -3711,12 +3902,10 @@ export interface operations {
     create_report_api_reports_post: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody: {
@@ -3748,12 +3937,10 @@ export interface operations {
     list_my_reports_api_reports_my_get: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -3781,14 +3968,12 @@ export interface operations {
     decide_report_api_reports__report_id__decision_post: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 report_id: number;
             };
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody: {
@@ -3823,12 +4008,10 @@ export interface operations {
                 /** @description Статус заявки (pending, active, rejected) */
                 status_filter?: string | null;
             };
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -3856,14 +4039,12 @@ export interface operations {
     decide_access_request_api_admin_access_requests__user_id__decision_post: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 user_id: number;
             };
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody: {
@@ -3900,12 +4081,10 @@ export interface operations {
                 /** @description Фильтр по виду спорта */
                 sport?: string | null;
             };
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -3933,14 +4112,12 @@ export interface operations {
     decide_verify_queue_item_api_admin_verify_queue__athlete_id__decision_post: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 athlete_id: number;
             };
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody: {
@@ -3981,12 +4158,10 @@ export interface operations {
                 limit?: number;
                 offset?: number;
             };
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -4014,12 +4189,10 @@ export interface operations {
     create_admin_athlete_api_admin_athletes_post: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody: {
@@ -4051,14 +4224,12 @@ export interface operations {
     get_admin_athlete_api_admin_athletes__athlete_id__get: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 athlete_id: number;
             };
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -4086,14 +4257,12 @@ export interface operations {
     update_admin_athlete_api_admin_athletes__athlete_id__patch: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 athlete_id: number;
             };
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody: {
@@ -4125,12 +4294,10 @@ export interface operations {
     import_athletes_roster_api_admin_athletes_import_post: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody: {
@@ -4162,12 +4329,10 @@ export interface operations {
     create_planned_event_api_admin_events_planned_post: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody: {
@@ -4202,12 +4367,10 @@ export interface operations {
                 /** @description ID старта */
                 event_id: number;
             };
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -4235,14 +4398,12 @@ export interface operations {
     attach_event_to_series_api_admin_events__event_id__series_post: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 event_id: number;
             };
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody: {
@@ -4274,14 +4435,12 @@ export interface operations {
     get_event_duplicate_candidates_api_admin_events__event_id__duplicates_get: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 event_id: number;
             };
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -4309,12 +4468,10 @@ export interface operations {
     merge_events_api_admin_events_merge_post: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody: {
@@ -4346,14 +4503,12 @@ export interface operations {
     update_admin_race_api_admin_races__race_id__patch: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 race_id: number;
             };
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody: {
@@ -4385,14 +4540,12 @@ export interface operations {
     manual_upload_protocol_api_admin_races__race_id__manual_upload_post: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 race_id: number;
             };
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody: {
@@ -4424,14 +4577,12 @@ export interface operations {
     delete_race_protocol_api_admin_races__race_id__protocol_delete: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 race_id: number;
             };
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -4466,12 +4617,10 @@ export interface operations {
                 limit?: number;
                 offset?: number;
             };
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -4499,14 +4648,12 @@ export interface operations {
     get_admin_user_api_admin_users__user_id__get: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 user_id: number;
             };
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -4534,14 +4681,12 @@ export interface operations {
     update_admin_user_api_admin_users__user_id__patch: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 user_id: number;
             };
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody: {
@@ -4573,12 +4718,10 @@ export interface operations {
     list_admin_settings_api_admin_settings_get: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -4606,12 +4749,10 @@ export interface operations {
     update_admin_setting_api_admin_settings_patch: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody: {
@@ -4643,12 +4784,10 @@ export interface operations {
     list_admin_sources_api_admin_sources_get: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -4676,14 +4815,12 @@ export interface operations {
     update_admin_source_api_admin_sources__source_id__patch: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 source_id: number;
             };
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody: {
@@ -4715,12 +4852,10 @@ export interface operations {
     get_admin_summary_api_admin_summary_get: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -4748,12 +4883,10 @@ export interface operations {
     get_sources_api_admin_collection_sources_get: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -4781,12 +4914,10 @@ export interface operations {
     get_batches_api_admin_collection_batches_get: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -4814,12 +4945,10 @@ export interface operations {
     start_batch_api_admin_collection_batches_post: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody: {
@@ -4851,14 +4980,12 @@ export interface operations {
     get_batch_api_admin_collection_batches__batch_id__get: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 batch_id: number;
             };
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -4886,14 +5013,12 @@ export interface operations {
     approve_batch_api_admin_collection_batches__batch_id__approve_post: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 batch_id: number;
             };
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody: {
@@ -4925,12 +5050,10 @@ export interface operations {
     get_system_status_api_status_get: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -4958,12 +5081,10 @@ export interface operations {
     create_run_api_v1_runs_post: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody: {
@@ -4995,14 +5116,12 @@ export interface operations {
     get_run_api_v1_runs__run_id__get: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 run_id: number;
             };
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -5033,12 +5152,10 @@ export interface operations {
                 status?: string;
                 source?: string | null;
             };
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -5069,12 +5186,10 @@ export interface operations {
                 status?: string;
                 source?: string | null;
             };
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -5102,14 +5217,12 @@ export interface operations {
     api_decide_api_agent_review__issue_id__decide_post: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 issue_id: number;
             };
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody: {
@@ -5141,14 +5254,12 @@ export interface operations {
     api_reset_api_agent_review__issue_id__reset_post: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 issue_id: number;
             };
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -5176,12 +5287,10 @@ export interface operations {
     api_clear_all_api_agent_review_clear_all_delete: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -5209,14 +5318,12 @@ export interface operations {
     api_delete_issue_api_agent_review__issue_id__delete: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 issue_id: number;
             };
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -5244,14 +5351,12 @@ export interface operations {
     api_apply_api_agent_review__issue_id__apply_post: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 issue_id: number;
             };
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody: {
@@ -5283,12 +5388,10 @@ export interface operations {
     list_repairs_api_agent_review_recipes_get: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -5316,12 +5419,10 @@ export interface operations {
     start_repair_api_agent_review_recipes_post: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody: {
@@ -5353,14 +5454,12 @@ export interface operations {
     get_repair_api_agent_review_recipes__repair_id__get: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 repair_id: number;
             };
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -5388,14 +5487,12 @@ export interface operations {
     replace_golden_api_agent_review_recipes_sources__source_id__golden_put: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 source_id: number;
             };
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody: {
@@ -5429,14 +5526,12 @@ export interface operations {
     queue_collection_api_agent_review_recipes_sources__source_id__collect_post: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 source_id: number;
             };
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;
@@ -5466,14 +5561,12 @@ export interface operations {
     decide_api_agent_review_recipes__repair_id__decision_post: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 repair_id: number;
             };
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody: {
@@ -5505,14 +5598,12 @@ export interface operations {
     retry_api_agent_review_recipes__repair_id__retry_post: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 repair_id: number;
             };
             cookie?: {
-                auth_token?: string | null;
+                sid?: string | null;
             };
         };
         requestBody?: never;

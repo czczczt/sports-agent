@@ -63,6 +63,9 @@ services:
       SMTP_USE_TLS: ${SMTP_USE_TLS:-true}
       FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-https://${APP_DOMAIN:-localhost}}
       RAW_TTL_DAYS: ${RAW_TTL_DAYS:-90}
+      SESSION_IDLE_HOURS: ${SESSION_IDLE_HOURS:-12}
+      SESSION_ABSOLUTE_DAYS: ${SESSION_ABSOLUTE_DAYS:-30}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
       RECIPE_RAW_ROOT: /raw
     volumes:
       - ${RECIPE_RAW_HOST_DIR:-./parser_running/data/raw}:/raw:ro

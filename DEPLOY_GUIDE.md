@@ -71,8 +71,14 @@ RUNNING_DB_PATH=running.db
 # PostgreSQL
 DATABASE_URL=postgresql://agent:change-me@127.0.0.1:5432/sports_agent
 
-# Обязательно: без него приложение не стартует (минимум 32 символа)
+# Обязательно: без него приложение не стартует (минимум 32 символа).
+# Это перец хешей токенов сессий: смена ключа разлогинивает всех пользователей.
 AUTH_SECRET_KEY=<СЛУЧАЙНАЯ_СТРОКА_32+_СИМВОЛОВ>
+
+# Сессии: idle-таймаут (часы), абсолютный потолок (дни); COOKIE_SECURE=false только для http-разработки
+SESSION_IDLE_HOURS=12
+SESSION_ABSOLUTE_DAYS=30
+COOKIE_SECURE=true
 
 # Default author for agent review decisions
 DEFAULT_AUTHOR=cz

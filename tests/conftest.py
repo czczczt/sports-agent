@@ -1,5 +1,6 @@
 import asyncio
 import os
+import secrets
 import sqlite3
 import subprocess
 import sys
@@ -19,6 +20,7 @@ os.environ.setdefault(
 )
 
 os.environ.setdefault("AUTH_SECRET_KEY", "test-only-secret-key-0123456789abcdef")
+os.environ.setdefault("COOKIE_SECURE", "false")
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -61,9 +63,9 @@ def postgres_url():
             )
 
 
-def alembic(url, revision="head"):
+def alembic(url, revision="head", action=None):
     environment = os.environ | {"DATABASE_URL": url}
-    action = "downgrade" if revision == "base" else "upgrade"
+    action = action or ("downgrade" if revision == "base" else "upgrade")
     subprocess.run(
         [sys.executable, "-m", "alembic", action, revision],
         cwd=ROOT,
@@ -187,6 +189,40 @@ def empty_client(migrated_url, monkeypatch):
         yield value
 
 
+def cookie_headers(sid, csrf):
+    return {"Cookie": f"sid={sid}; csrf_token={csrf}", "X-CSRF-Token": csrf}
+
+
+def issue_session_headers(url, username, last_seen_ago="0 seconds", absolute_in="30 days"):
+    from app.config import AUTH_SECRET_KEY
+    from app.modules.auth.session_policy import hash_session_token, new_session_token
+
+    sid = new_session_token()
+    with psycopg.connect(url) as connection:
+        row = connection.execute(
+            """
+            INSERT INTO auth_session (user_id, token_hash, last_seen_at, absolute_expires_at)
+            SELECT id, %s, now() - %s::interval, now() + %s::interval FROM app_user WHERE username = %s
+            RETURNING public_id
+            """,
+            (hash_session_token(sid, AUTH_SECRET_KEY), last_seen_ago, absolute_in, username),
+        ).fetchone()
+    assert row, username
+    headers = cookie_headers(sid, secrets.token_urlsafe(32))
+    headers["X-Session-Public-Id"] = str(row[0])
+    return headers
+
+
+@pytest.fixture
+def session_headers(client, imported_url):
+    def issue(username="user", **kwargs):
+        headers = issue_session_headers(imported_url, username, **kwargs)
+        headers.pop("X-Session-Public-Id")
+        return headers
+
+    return issue
+
+
 @pytest.fixture
 def auth_headers(client):
     def login(username="user"):
@@ -195,8 +231,9 @@ def auth_headers(client):
             "/api/auth/login", json={"username": username, "password": username}
         )
         assert response.status_code == 200, response.text
+        headers = cookie_headers(client.cookies.get("sid"), client.cookies.get("csrf_token"))
         client.cookies.clear()
-        return {"Authorization": "Bearer " + response.json()["access_token"]}
+        return headers
 
     return login
 
@@ -215,7 +252,7 @@ def pilot_client(migrated_url, monkeypatch):
         conn.execute("INSERT INTO source(name,base_url,platform) VALUES ('russiarunning','https://russiarunning.com','russiarunning') ON CONFLICT(name) DO NOTHING")
     with TestClient(main.app) as client:
         def attach_csrf(request):
-            if request.method not in ("GET", "HEAD", "OPTIONS") and "authorization" not in request.headers:
+            if request.method not in ("GET", "HEAD", "OPTIONS"):
                 csrf = client.cookies.get("csrf_token")
                 if csrf and "x-csrf-token" not in request.headers:
                     request.headers["X-CSRF-Token"] = csrf

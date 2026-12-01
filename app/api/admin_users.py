@@ -16,6 +16,7 @@ from app.api.auth import AdminDep
 from app.core.postgres import SessionDep
 from app.core.repository import ReadRepository
 from app.models import AdminUserOut, AdminUserUpdate
+from app.modules.auth.service import revoke_user_sessions
 
 router = APIRouter(prefix="/admin/users", tags=["admin-users"])
 
@@ -176,6 +177,11 @@ async def update_admin_user(
 
     if updates:
         await repo.update_user(user_id, updates)
+
+    if "role" in updates and updates["role"] != existing["role"]:
+        await revoke_user_sessions(session, user_id, "role_changed")
+    if "status" in updates and updates["status"] != "active":
+        await revoke_user_sessions(session, user_id, "status_changed")
 
     if "captain_sports" in raw_data and raw_data["captain_sports"] is not None:
         await repo.set_captain_sports(user_id, raw_data["captain_sports"])

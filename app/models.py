@@ -1,5 +1,6 @@
 from datetime import datetime
 from typing import Any
+from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 from typing_extensions import NotRequired, TypedDict
@@ -262,10 +263,13 @@ class LoginRequest(BaseModel):
     password: str
 
 
-class AuthResponse(BaseModel):
-    access_token: str
-    token_type: str = "bearer"
-    user: UserOut
+class SessionOut(BaseModel):
+    public_id: UUID
+    created_at: datetime
+    last_seen_at: datetime
+    absolute_expires_at: datetime
+    user_agent: str | None = None
+    current: bool
 
 
 class RatingRow(BaseModel):

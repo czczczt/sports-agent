@@ -28,6 +28,7 @@ from app.models import (
     AdminAthleteUpdate,
     RosterImportResult,
 )
+from app.modules.auth.service import revoke_user_sessions
 from parser_running.normalize import format_display_name
 
 router = APIRouter(prefix="/admin/athletes", tags=["admin-athletes"])
@@ -191,6 +192,7 @@ class AdminAthletesRepository(ReadRepository):
             "UPDATE app_user SET status = 'blocked', updated_at = NOW() WHERE id = :user_id",
             {"user_id": user_id},
         )
+        await revoke_user_sessions(self.session, user_id, "not_employee")
 
     async def log_audit(self, user_id: int, action: str, entity: str, entity_id: int, diff: dict) -> None:
         await self.execute(

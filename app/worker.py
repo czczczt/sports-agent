@@ -21,7 +21,11 @@ from app.core.database import async_postgres_url
 from app.recipe_agent.collection import collect_source
 from app.recipe_agent.repository import RecipeRepository
 from app.recipe_agent.service import run_repair
-from app.services.privacy_service import purge_expired_bulk_drafts, purge_expired_raw_records
+from app.services.privacy_service import (
+    purge_expired_bulk_drafts,
+    purge_expired_raw_records,
+    purge_stale_auth_sessions,
+)
 from app.services.rating_service import recalculate_rating_sync
 
 logging.basicConfig(level=logging.INFO, format="[%(asctime)s] [%(name)s] %(levelname)s: %(message)s")
@@ -138,8 +142,13 @@ async def daily_cleanup_raw_task() -> dict[str, Any]:
                 purged = await purge_expired_raw_records(session)
             async with session.begin():
                 purged_drafts = await purge_expired_bulk_drafts(session)
-        logger.info("Daily cleanup finished. Purged %d raw records and %d draft payloads.", purged, purged_drafts)
-        return {"purged": purged, "purged_drafts": purged_drafts}
+            async with session.begin():
+                purged_sessions = await purge_stale_auth_sessions(session)
+        logger.info(
+            "Daily cleanup finished. Purged %d raw records, %d draft payloads, %d auth sessions.",
+            purged, purged_drafts, purged_sessions,
+        )
+        return {"purged": purged, "purged_drafts": purged_drafts, "purged_sessions": purged_sessions}
     finally:
         await engine.dispose()
 

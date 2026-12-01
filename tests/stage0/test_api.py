@@ -22,7 +22,10 @@ def headers(client):
         "/api/auth/login", json={"username": "user", "password": "user"}
     )
     assert response.status_code == 200
-    return {"Authorization": "Bearer " + response.json()["access_token"]}
+    csrf = client.cookies.get("csrf_token")
+    headers = {"Cookie": f"sid={client.cookies.get('sid')}; csrf_token={csrf}", "X-CSRF-Token": csrf}
+    client.cookies.clear()
+    return headers
 
 
 def test_every_domain_route_requires_auth():
@@ -65,7 +68,10 @@ def test_login_profiles_events_protocol_and_rating(client, migrated_url, sqlite_
     admin_response = client.post(
         "/api/auth/login", json={"username": "admin", "password": "admin"}
     )
-    auth = {"Authorization": "Bearer " + admin_response.json()["access_token"]}
+    assert admin_response.status_code == 200
+    admin_csrf = client.cookies.get("csrf_token")
+    auth = {"Cookie": f"sid={client.cookies.get('sid')}; csrf_token={admin_csrf}", "X-CSRF-Token": admin_csrf}
+    client.cookies.clear()
     for spelling in ("федоров", "ФЁДОРОВ"):
         response = client.get(
             "/api/athletes/search", params={"last_name": spelling}, headers=auth

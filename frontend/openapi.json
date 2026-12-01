@@ -13,15 +13,33 @@
         ],
         "summary": "Login",
         "operationId": "login_api_auth_login_post",
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sid"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/LoginRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -29,7 +47,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AuthResponse"
+                  "$ref": "#/components/schemas/UserOut"
                 }
               }
             }
@@ -56,23 +74,7 @@
         "operationId": "logout_api_auth_logout_post",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -84,7 +86,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -112,32 +114,16 @@
         }
       }
     },
-    "/api/auth/me": {
-      "get": {
+    "/api/auth/logout-all": {
+      "post": {
         "tags": [
           "auth"
         ],
-        "summary": "Me",
-        "operationId": "me_api_auth_me_get",
+        "summary": "Logout All",
+        "operationId": "logout_all_api_auth_logout_all_post",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -149,7 +135,56 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokedResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Me",
+        "operationId": "me_api_auth_me_get",
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sid"
             }
           }
         ],
@@ -160,6 +195,167 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/sessions": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "List Sessions",
+        "operationId": "list_sessions_api_auth_sessions_get",
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SessionOut"
+                  },
+                  "title": "Response List Sessions Api Auth Sessions Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/sessions/revoke-others": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Revoke Other Sessions",
+        "operationId": "revoke_other_sessions_api_auth_sessions_revoke_others_post",
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokedResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/sessions/{public_id}": {
+      "delete": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Revoke Session",
+        "operationId": "revoke_session_api_auth_sessions__public_id__delete",
+        "parameters": [
+          {
+            "name": "public_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Public Id"
+            }
+          },
+          {
+            "name": "sid",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusResponse"
                 }
               }
             }
@@ -350,23 +546,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -378,7 +558,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -428,23 +608,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -456,7 +620,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -506,23 +670,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -534,7 +682,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -580,23 +728,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -608,7 +740,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -776,23 +908,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -804,7 +920,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -854,23 +970,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -882,7 +982,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -976,23 +1076,7 @@
             "description": "Показывать только сотрудников Сбера (SPEC v1.3 §10.2)"
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -1004,7 +1088,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -1103,23 +1187,7 @@
             "description": "Показывать только сотрудников Сбера (SPEC v1.3 §10.2)"
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -1131,7 +1199,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -1199,23 +1267,7 @@
             "description": "ID спортсмена для подсветки в распределении"
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -1227,7 +1279,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -1391,23 +1443,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -1419,7 +1455,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -1456,23 +1492,7 @@
         "operationId": "get_rating_formula_endpoint_api_rating_formula_get",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -1484,7 +1504,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -1522,23 +1542,7 @@
         "operationId": "create_report_api_reports_post",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -1550,7 +1554,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -1612,23 +1616,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -1640,7 +1628,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -1682,23 +1670,7 @@
         "operationId": "list_my_reports_api_reports_my_get",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -1710,7 +1682,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -1761,23 +1733,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -1789,7 +1745,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -1856,23 +1812,7 @@
             "description": "Статус заявки (pending, active, rejected)"
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -1884,7 +1824,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -1935,23 +1875,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -1963,7 +1887,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -2049,23 +1973,7 @@
             "description": "Фильтр по виду спорта"
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -2077,7 +1985,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -2128,23 +2036,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -2156,7 +2048,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -2281,23 +2173,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -2309,7 +2185,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -2349,23 +2225,7 @@
         "operationId": "create_admin_athlete_api_admin_athletes_post",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -2377,7 +2237,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -2434,23 +2294,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -2462,7 +2306,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -2507,23 +2351,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -2535,7 +2363,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -2583,23 +2411,7 @@
         "operationId": "import_athletes_roster_api_admin_athletes_import_post",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -2611,7 +2423,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -2659,23 +2471,7 @@
         "operationId": "create_planned_event_api_admin_events_planned_post",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -2687,7 +2483,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -2746,23 +2542,7 @@
             "description": "ID старта"
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -2774,7 +2554,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -2825,23 +2605,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -2853,7 +2617,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -2908,23 +2672,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -2936,7 +2684,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -2978,23 +2726,7 @@
         "operationId": "merge_events_api_admin_events_merge_post",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -3006,7 +2738,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -3061,23 +2793,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -3089,7 +2805,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -3146,23 +2862,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -3174,7 +2874,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -3231,23 +2931,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -3259,7 +2943,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -3356,23 +3040,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -3384,7 +3052,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -3435,23 +3103,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -3463,7 +3115,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -3508,23 +3160,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -3536,7 +3172,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -3584,23 +3220,7 @@
         "operationId": "list_admin_settings_api_admin_settings_get",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -3612,7 +3232,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -3652,23 +3272,7 @@
         "operationId": "update_admin_setting_api_admin_settings_patch",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -3680,7 +3284,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -3728,23 +3332,7 @@
         "operationId": "list_admin_sources_api_admin_sources_get",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -3756,7 +3344,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -3807,23 +3395,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -3835,7 +3407,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -3883,23 +3455,7 @@
         "operationId": "get_admin_summary_api_admin_summary_get",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -3911,7 +3467,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -3948,23 +3504,7 @@
         "operationId": "get_sources_api_admin_collection_sources_get",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -3976,7 +3516,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -4017,23 +3557,7 @@
         "operationId": "start_batch_api_admin_collection_batches_post",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -4045,7 +3569,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -4090,23 +3614,7 @@
         "operationId": "get_batches_api_admin_collection_batches_get",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -4118,7 +3626,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -4168,23 +3676,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -4196,7 +3688,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -4242,23 +3734,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -4270,7 +3746,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -4317,23 +3793,7 @@
         "operationId": "get_system_status_api_status_get",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -4345,7 +3805,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -4382,23 +3842,7 @@
         "operationId": "create_run_api_v1_runs_post",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -4410,7 +3854,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -4466,23 +3910,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -4494,7 +3922,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -4558,23 +3986,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -4586,7 +3998,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -4649,23 +4061,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -4677,7 +4073,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -4727,23 +4123,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -4755,7 +4135,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -4811,23 +4191,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -4839,7 +4203,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -4876,23 +4240,7 @@
         "operationId": "api_clear_all_api_agent_review_clear_all_delete",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -4904,7 +4252,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -4950,23 +4298,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -4978,7 +4310,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -5024,23 +4356,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -5052,7 +4368,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -5099,23 +4415,7 @@
         "operationId": "list_repairs_api_agent_review_recipes_get",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -5127,7 +4427,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -5166,23 +4466,7 @@
         "operationId": "start_repair_api_agent_review_recipes_post",
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -5194,7 +4478,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -5251,23 +4535,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -5279,7 +4547,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -5326,23 +4594,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -5354,7 +4606,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -5421,23 +4673,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -5449,7 +4685,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -5500,23 +4736,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -5528,7 +4748,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -5585,23 +4805,7 @@
             }
           },
           {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "auth_token",
+            "name": "sid",
             "in": "cookie",
             "required": false,
             "schema": {
@@ -5613,7 +4817,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Auth Token"
+              "title": "Sid"
             }
           }
         ],
@@ -7795,28 +6999,6 @@
           "rating"
         ],
         "title": "AthleteSummaryResponse"
-      },
-      "AuthResponse": {
-        "properties": {
-          "access_token": {
-            "type": "string",
-            "title": "Access Token"
-          },
-          "token_type": {
-            "type": "string",
-            "title": "Token Type",
-            "default": "bearer"
-          },
-          "user": {
-            "$ref": "#/components/schemas/UserOut"
-          }
-        },
-        "type": "object",
-        "required": [
-          "access_token",
-          "user"
-        ],
-        "title": "AuthResponse"
       },
       "BatchCreated": {
         "properties": {
@@ -11250,6 +10432,24 @@
         ],
         "title": "ReviewDecision"
       },
+      "RevokedResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "revoked": {
+            "type": "integer",
+            "title": "Revoked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "revoked"
+        ],
+        "title": "RevokedResponse"
+      },
       "RosterImportResult": {
         "properties": {
           "total": {
@@ -11452,6 +10652,54 @@
           "series_name"
         ],
         "title": "SeriesSuggestItem"
+      },
+      "SessionOut": {
+        "properties": {
+          "public_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Public Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "last_seen_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Last Seen At"
+          },
+          "absolute_expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Absolute Expires At"
+          },
+          "user_agent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Agent"
+          },
+          "current": {
+            "type": "boolean",
+            "title": "Current"
+          }
+        },
+        "type": "object",
+        "required": [
+          "public_id",
+          "created_at",
+          "last_seen_at",
+          "absolute_expires_at",
+          "current"
+        ],
+        "title": "SessionOut"
       },
       "SourceCode": {
         "type": "string",

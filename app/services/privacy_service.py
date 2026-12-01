@@ -5,6 +5,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import RAW_TTL_DAYS
+from app.modules.auth.session_policy import CLEANUP_RETENTION
 
 
 async def anonymize_non_employee_results(session: AsyncSession) -> int:
@@ -69,6 +70,18 @@ async def purge_expired_raw_records(
         """
     )
     res = await session.execute(update_query, {"cutoff": cutoff_time})
+    return res.rowcount or 0
+
+
+async def purge_stale_auth_sessions(session: AsyncSession, now: datetime | None = None) -> int:
+    cutoff = (now or datetime.now(UTC)) - CLEANUP_RETENTION
+    res = await session.execute(
+        text("""
+            DELETE FROM auth_session
+            WHERE absolute_expires_at < :cutoff OR revoked_at < :cutoff
+        """),
+        {"cutoff": cutoff},
+    )
     return res.rowcount or 0
 
 

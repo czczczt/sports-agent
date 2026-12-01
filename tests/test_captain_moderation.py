@@ -14,25 +14,19 @@ import psycopg
 import pytest
 
 
-def auth_headers(username: str, role: str = "captain", display_name: str = "Капитан") -> dict[str, str]:
-    from app.api.auth import _create_token
-    token = _create_token(username, role, display_name)
-    return {"Authorization": f"Bearer {token}"}
+@pytest.fixture
+def captain_run_headers(session_headers):
+    return session_headers("captain")
 
 
 @pytest.fixture
-def captain_run_headers():
-    return auth_headers("captain", "captain", "Капитан Бега")
+def admin_headers(session_headers):
+    return session_headers("admin")
 
 
 @pytest.fixture
-def admin_headers():
-    return auth_headers("admin", "admin", "Администратор")
-
-
-@pytest.fixture
-def user_headers():
-    return auth_headers("user", "user", "Пользователь")
+def user_headers(session_headers):
+    return session_headers("user")
 
 
 def test_check_captain_sport_scope_unit():
