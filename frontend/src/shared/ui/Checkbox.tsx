@@ -1,5 +1,5 @@
 import type { InputHTMLAttributes, ReactNode } from 'react';
-import { useEffect, useRef } from 'react';
+import { forwardRef, useEffect, useRef } from 'react';
 import styles from './Checkbox.module.css';
 import { Icon } from './Icon';
 
@@ -8,8 +8,17 @@ interface CheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'typ
   children?: ReactNode;
 }
 
-export function Checkbox({ indeterminate = false, children, className, disabled, ...rest }: CheckboxProps) {
-  const ref = useRef<HTMLInputElement>(null);
+export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Checkbox(
+  { indeterminate = false, children, className, disabled, ...rest },
+  forwarded,
+) {
+  const ref = useRef<HTMLInputElement | null>(null);
+
+  const setRef = (el: HTMLInputElement | null) => {
+    ref.current = el;
+    if (typeof forwarded === 'function') forwarded(el);
+    else if (forwarded) forwarded.current = el;
+  };
 
   useEffect(() => {
     if (ref.current) ref.current.indeterminate = indeterminate;
@@ -20,7 +29,7 @@ export function Checkbox({ indeterminate = false, children, className, disabled,
       className={className ? `${styles.root} ${className}` : styles.root}
       data-disabled={disabled || undefined}
     >
-      <input ref={ref} type="checkbox" className={styles.input} disabled={disabled} {...rest} />
+      <input ref={setRef} type="checkbox" className={styles.input} disabled={disabled} {...rest} />
       <span className={styles.box} aria-hidden="true">
         <Icon name="check" className="icon-sm" />
         <span className={styles.dash} />
@@ -28,4 +37,4 @@ export function Checkbox({ indeterminate = false, children, className, disabled,
       {children}
     </label>
   );
-}
+});

@@ -1,5 +1,6 @@
 import { authErrorMessage } from '@/shared/api';
 import { authApi } from '@/shared/session';
+import { Checkbox } from '@/shared/ui';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -116,10 +117,9 @@ export function RegistrationForm({ switchMode }: AuthFormProps): React.JSX.Eleme
               ))}
             </div>
           ))}
-          <label className={layout.authCheckbox}>
-            <input type="checkbox" {...register('consent')} disabled={submitting} required />
+          <Checkbox className={layout.authCheckbox} {...register('consent')} disabled={submitting} required>
             <span>Я даю согласие на обработку персональных данных в соответствии с 152-ФЗ *</span>
-          </label>
+          </Checkbox>
 
           {error && (
             <div id="registration-error" className="auth-error" role="alert">
