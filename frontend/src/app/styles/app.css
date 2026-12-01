@@ -132,10 +132,10 @@ a.chip--run:hover {
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
     scroll-snap-type: x proximity;
-    scroll-padding-inline: var(--space-16px);
+    scroll-padding-inline: var(--page-pad-x);
     /* Лента на всю ширину экрана, чтобы пилюли уходили за край, а не обрезались внутри отступов. */
-    margin-inline: -16px;
-    padding-inline: var(--space-16px);
+    margin-inline: calc(var(--page-pad-x) * -1);
+    padding-inline: var(--page-pad-x);
   }
   .pills::-webkit-scrollbar {
     display: none;
@@ -331,7 +331,7 @@ a.chip--run:hover {
   white-space: nowrap;
 }
 .btn--sm {
-  min-height: 36px;
+  min-height: var(--control-h-sm);
   padding: 0 var(--space-12px);
   font-size: 13px;
 }

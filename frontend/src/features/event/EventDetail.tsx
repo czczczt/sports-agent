@@ -69,8 +69,6 @@ export function EventDetail({ event }: EventDetailProps): React.JSX.Element {
         </div>
       </section>
 
-      <div className="track-divider" />
-
       {Boolean(event.past_edition) && (
         <section className="card card--clip">
           <div className="card__head">
@@ -94,8 +92,6 @@ export function EventDetail({ event }: EventDetailProps): React.JSX.Element {
           </div>
         </section>
       )}
-
-      <div className="track-divider" />
 
       <section className="card card--clip">
         <div className="card__head">

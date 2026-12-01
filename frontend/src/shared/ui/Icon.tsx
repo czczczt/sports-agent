@@ -60,6 +60,7 @@ const ICONS = {
     </>
   ),
   close: <path d="M18 6L6 18M6 6l12 12" />,
+  upload: <path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICONS;

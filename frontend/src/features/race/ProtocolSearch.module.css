@@ -3,6 +3,10 @@
   justify-content: flex-end;
 }
 
+.form :global(.input) {
+  min-height: var(--control-h, 44px);
+}
+
 .button {
-  min-height: 40px;
+  min-height: var(--control-h, 44px);
 }

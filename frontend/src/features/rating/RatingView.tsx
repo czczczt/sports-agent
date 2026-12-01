@@ -64,9 +64,9 @@ export function RatingView(): React.JSX.Element {
   return (
     <div className={layout.ratingPage}>
       <header className={layout.ratingPageHead}>
-        <div>
-          <h1 className={layout.ratingPageTitle}>Рейтинг</h1>
-          <p className={layout.ratingPageSubtitle}>
+        <h1 className="h1">Рейтинг</h1>
+        <div className={layout.ratingPageSubtitles}>
+          <p>
             {period ? (
               <>Период {data ? `${dateRu(data.period_start)} — ${dateRu(data.period_end)}` : '…'}</>
             ) : asOf ? (
@@ -78,26 +78,27 @@ export function RatingView(): React.JSX.Element {
               <>Последние 365 дней · обновлён {data ? dateRu(data.period_end) : '…'}</>
             )}
           </p>
-          <p className={layout.ratingPageSubtitle}>{SPORT_FORMULA_HINTS[sport]}</p>
+          <p>{SPORT_FORMULA_HINTS[sport]}</p>
         </div>
-        <nav className={layout.ratingSports} aria-label="Виды спорта">
-          {RATING_SPORTS.map((s) => (
-            <Link
-              key={s.id}
-              className={[layout.ratingSport, sport === s.id ? layout.ratingSportActive : ''].join(' ')}
-              to={sportLink(s.id)}
-              preventScrollReset
-            >
-              {s.label}
-            </Link>
-          ))}
-        </nav>
       </header>
 
+      <nav className={layout.ratingSports} aria-label="Виды спорта">
+        {RATING_SPORTS.map((s) => (
+          <Link
+            key={s.id}
+            className={[layout.ratingSport, sport === s.id ? layout.ratingSportActive : ''].join(' ')}
+            to={sportLink(s.id)}
+            preventScrollReset
+          >
+            {s.label}
+          </Link>
+        ))}
+      </nav>
+
       <div className={layout.ratingFilters}>
-        <div className={layout.ratingFilter}>
+        <div className={[layout.ratingFilter, layout.ratingFilterGender].join(' ')}>
           <span>Пол</span>
-          <div className="rating-segment">
+          <div className={['rating-segment', layout.segment].join(' ')}>
             {GENDERS.map((g) => (
               <Link
                 key={g.label}
@@ -129,7 +130,7 @@ export function RatingView(): React.JSX.Element {
         />
 
         {isCaptainOrAdmin && (
-          <div className={layout.asOfFilter}>
+          <div className={[layout.ratingFilter, layout.ratingFilterWide].join(' ')}>
             <label htmlFor="as-of-input">Срез на дату</label>
             <DateInput
               id="as-of-input"
@@ -139,15 +140,19 @@ export function RatingView(): React.JSX.Element {
               disabled={Boolean(period)}
               title={period ? ARCHIVE_AS_OF_HINT : undefined}
             />
-            {period && <span className="small muted">{ARCHIVE_AS_OF_HINT}</span>}
-            {asOf && (
-              <button
-                type="button"
-                className="btn btn--sm btn--ghost"
-                onClick={() => updateParam('as_of', null)}
-              >
-                Сбросить
-              </button>
+            {(period || asOf) && (
+              <div className={layout.asOfRow}>
+                {period && <span className={layout.asOfHint}>{ARCHIVE_AS_OF_HINT}</span>}
+                {asOf && (
+                  <button
+                    type="button"
+                    className="btn btn--sm btn--ghost"
+                    onClick={() => updateParam('as_of', null)}
+                  >
+                    Сбросить
+                  </button>
+                )}
+              </div>
             )}
           </div>
         )}

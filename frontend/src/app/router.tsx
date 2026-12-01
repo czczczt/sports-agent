@@ -96,7 +96,7 @@ export const routes: RouteObject[] = [
       {
         path: routePaths.accountSessions,
         lazy: () => import('@/pages/sessions'),
-        handle: handle({ section: 'search', pageClass: 'page--narrow' }),
+        handle: handle({ section: 'account', pageClass: 'page--narrow' }),
       },
       { path: '*', element: <NotFound />, handle: handle({ section: 'search' }) },
     ],

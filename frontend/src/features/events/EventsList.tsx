@@ -91,7 +91,7 @@ export function EventsList({ events }: EventsListProps): React.JSX.Element {
                     <td>
                       <span className="chip chip--sm">{sourceName(ev.source_name)}</span>
                     </td>
-                    <td className="muted">{ev.place || ev.address || '—'}</td>
+                    <td className={['muted', styles.place].join(' ')}>{ev.place || ev.address || '—'}</td>
                     <td className="num right strong">{ev.races.length}</td>
                   </tr>
                 </Fragment>
@@ -129,7 +129,7 @@ export function EventsList({ events }: EventsListProps): React.JSX.Element {
                   {(ev.place || ev.address) && ` · ${ev.place || ev.address}`}
                 </div>
               </div>
-              <div className="list-row__end">
+              <div className={['list-row__end', styles.end].join(' ')}>
                 <span className="chip chip--sm">{sourceName(ev.source_name)}</span>
                 <div className="list-row__meta num">
                   {ev.races.length} {plural(ev.races.length, 'дистанция', 'дистанции', 'дистанций')}

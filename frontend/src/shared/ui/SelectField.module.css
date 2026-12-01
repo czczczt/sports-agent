@@ -35,7 +35,6 @@
   border-radius: var(--radius);
   background: var(--surface);
   box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
-  scrollbar-width: thin;
 }
 .list button {
   display: flex;
@@ -70,8 +69,7 @@
   }
 }
 @media (max-width: 760px), (pointer: coarse) {
-  .trigger,
   .list button {
-    min-height: 44px;
+    min-height: var(--control-h);
   }
 }

@@ -4,6 +4,7 @@ import { NAV_ITEMS, paths, type Section } from '@/shared/config';
 import { useAuth } from '@/shared/session';
 import { Icon, Loader } from '@/shared/ui';
 import { Link, Outlet, ScrollRestoration, useMatches } from 'react-router-dom';
+import { AdminMenu } from './AdminMenu';
 import { AuthControls } from './AuthControls';
 import { MobileMenu } from './MobileMenu';
 import { NavBadge } from './NavBadge';
@@ -34,6 +35,9 @@ export function AppLayout(): React.JSX.Element {
     if (item.section === 'admin' || item.section === 'manage') return isAdmin || user?.role === 'captain';
     return true;
   }).map((item) => (item.captainTo && !isAdmin ? { ...item, to: item.captainTo } : item));
+
+  const topItems = visibleNavItems.filter((item) => !item.group);
+  const groupItems = visibleNavItems.filter((item) => item.group);
 
   if (isLoading) {
     return (
@@ -91,12 +95,21 @@ export function AppLayout(): React.JSX.Element {
           </Link>
           {user && (
             <nav className="top-nav" aria-label="Разделы">
-              {visibleNavItems.map((item) => (
+              {topItems.map((item) => (
                 <Link key={item.section} to={item.to} aria-current={current(item.section)}>
                   {item.label}
                   <NavBadge count={badgeFor(item.section)} />
                 </Link>
               ))}
+              {groupItems.length === 1 && groupItems[0] && (
+                <Link to={groupItems[0].to} aria-current={current(groupItems[0].section)}>
+                  {groupItems[0].label}
+                  <NavBadge count={badgeFor(groupItems[0].section)} />
+                </Link>
+              )}
+              {groupItems.length > 1 && (
+                <AdminMenu items={groupItems} section={section} badgeFor={badgeFor} />
+              )}
             </nav>
           )}
           <div className="app-header__right">
@@ -130,7 +143,7 @@ export function AppLayout(): React.JSX.Element {
             .map((item) => (
               <Link key={item.section} to={item.to} aria-current={current(item.section)}>
                 <Icon name={item.icon} />
-                {item.label}
+                <span>{item.shortLabel ?? item.label}</span>
               </Link>
             ))}
         </nav>

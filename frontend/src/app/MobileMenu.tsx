@@ -1,6 +1,7 @@
 import { type NavItem, type Section } from '@/shared/config';
 import { Icon } from '@/shared/ui';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import { AuthControls } from './AuthControls';
 import { NavBadge } from './NavBadge';
@@ -11,60 +12,103 @@ interface MobileMenuProps {
   badgeFor: (section: Section) => number;
 }
 
-export function MobileMenu({ items, section, badgeFor }: MobileMenuProps) {
-  const menu = useRef<HTMLDetailsElement>(null);
+const FOCUSABLE = 'a[href], button:not([disabled])';
+
+export function MobileMenu({ items, section, badgeFor }: MobileMenuProps): React.JSX.Element {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
   const location = useLocation();
 
+  useEffect(() => setOpen(false), [location.key]);
+
   useEffect(() => {
-    const details = menu.current;
-    if (!details) return;
-    details.open = false;
-    const closeOutside = (event: PointerEvent) => {
-      if (event.target instanceof Node && !details.contains(event.target)) details.open = false;
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && details.open) {
-        details.open = false;
-        details.querySelector('summary')?.focus();
+    if (!open) return;
+    const button = trigger.current;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    sheet.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen(false);
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const nodes = Array.from(sheet.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []);
+      const first = nodes[0];
+      const last = nodes[nodes.length - 1];
+      if (!first || !last) return;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
       }
     };
-    document.addEventListener('pointerdown', closeOutside);
-    document.addEventListener('keydown', closeOnEscape);
+    document.addEventListener('keydown', onKeyDown);
     return () => {
-      document.removeEventListener('pointerdown', closeOutside);
-      document.removeEventListener('keydown', closeOnEscape);
+      document.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = previousOverflow;
+      button?.focus();
     };
-  }, [location.key]);
+  }, [open]);
 
   return (
-    <details
-      className="mobile-menu"
-      ref={menu}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
-      }}
-    >
-      <summary
-        className="btn btn--ghost"
-        data-active={items.some((item) => item.section === section) || undefined}
+    <>
+      <button
+        ref={trigger}
+        type="button"
+        className="btn btn--ghost mobile-menu"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        data-open={open || undefined}
+        onClick={() => setOpen((value) => !value)}
       >
         <Icon name="menu" /> Меню
-      </summary>
-      <div className="mobile-menu__panel">
-        <nav aria-label="Дополнительные разделы">
-          {items.map((item) => (
-            <Link
-              key={item.section}
-              to={item.to}
-              aria-current={item.section === section ? 'page' : undefined}
-            >
-              <Icon name={item.icon} /> {item.label}
-              <NavBadge count={badgeFor(item.section)} />
-            </Link>
-          ))}
-        </nav>
-        <AuthControls />
-      </div>
-    </details>
+      </button>
+      {open &&
+        createPortal(
+          <div className="sheet" role="presentation">
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label="Закрыть меню"
+              className="sheet__scrim"
+              onClick={() => setOpen(false)}
+            />
+            <div className="sheet__panel" ref={sheet} role="dialog" aria-modal="true" aria-label="Меню">
+              <div className="sheet__head">
+                <span className="sheet__title">Меню</span>
+                <button
+                  type="button"
+                  className="sheet__close"
+                  aria-label="Закрыть меню"
+                  onClick={() => setOpen(false)}
+                >
+                  <Icon name="close" />
+                </button>
+              </div>
+              <nav className="sheet__nav" aria-label="Дополнительные разделы">
+                {items.map((item) => (
+                  <Link
+                    key={item.section}
+                    to={item.to}
+                    aria-current={item.section === section ? 'page' : undefined}
+                  >
+                    <Icon name={item.icon} />
+                    <span className="sheet__label">{item.label}</span>
+                    <NavBadge count={badgeFor(item.section)} />
+                  </Link>
+                ))}
+              </nav>
+              <div className="sheet__account">
+                <AuthControls />
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+    </>
   );
 }

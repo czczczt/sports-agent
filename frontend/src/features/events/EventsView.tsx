@@ -2,6 +2,7 @@ import { plural } from '@/shared/lib';
 import { useAuth } from '@/shared/session';
 import { AsyncView, EmptyState } from '@/shared/ui';
 import { useState } from 'react';
+import styles from './EventsView.module.css';
 import { EventFiltersForm } from './EventFiltersForm';
 import { EventsList } from './EventsList';
 import type { EventFilters } from './filters';
@@ -37,7 +38,11 @@ export function EventsView({ filters, onApply, onReset }: EventsViewProps): Reac
         </div>
         {(isAdmin || isCaptain) && (
           <div className="page-head__actions">
-            <button type="button" className="btn btn--primary" onClick={() => setIsPlanModalOpen(true)}>
+            <button
+              type="button"
+              className={['btn btn--primary', styles.plan].join(' ')}
+              onClick={() => setIsPlanModalOpen(true)}
+            >
               Запланировать старт
             </button>
           </div>

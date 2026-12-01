@@ -123,10 +123,10 @@ export function DateRangePicker({ from, to, onChange }: Props): React.JSX.Elemen
       <div className="date-field__box">
         <input
           ref={inputRef}
-          className="input input--sm"
+          className="input"
           type="text"
           id="date_range_picker"
-          placeholder="01.01.2000"
+          placeholder="дд.мм.гггг"
           readOnly
           autoComplete="off"
         />

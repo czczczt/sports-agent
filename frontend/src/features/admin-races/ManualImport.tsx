@@ -1,7 +1,8 @@
 import { ApiError } from '@/shared/api';
 import type { components } from '@/shared/api';
 import { hms } from '@/shared/lib';
-import { useRef, useState } from 'react';
+import { useId, useState } from 'react';
+import { FileInput } from '@/shared/ui';
 import { useConfirmImport, usePreviewImport } from './useAdminRaces';
 
 type Preview = components['schemas']['ManualImportPreview'];
@@ -78,7 +79,8 @@ function ResultView({ result }: { result: Result }) {
 }
 
 export function ManualImport({ raceId }: { raceId: number }): React.JSX.Element {
-  const input = useRef<HTMLInputElement>(null);
+  const hintId = useId();
+  const [resetKey, setResetKey] = useState(0);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [mapping, setMapping] = useState<Record<string, string>>({});
@@ -92,7 +94,7 @@ export function ManualImport({ raceId }: { raceId: number }): React.JSX.Element 
     setPreview(null);
     setMapping({});
     setNotice(message);
-    if (input.current) input.current.value = '';
+    setResetKey((k) => k + 1);
   };
 
   const runPreview = (next: File, nextMapping?: Record<string, string>) => {
@@ -133,23 +135,19 @@ export function ManualImport({ raceId }: { raceId: number }): React.JSX.Element 
   return (
     <section className="stack" aria-label="Импорт протокола из файла">
       <h3 className="strong">Импорт протокола из файла</h3>
-      <p className="small muted">
+      <p id={hintId} className="small muted">
         Файл CSV или XLSX до 5 МБ. Загруженный протокол заменит ручные результаты дистанции.
       </p>
       <div className="admin-actions">
-        <label className="field">
-          Файл протокола
-          <input
-            ref={input}
-            type="file"
-            accept=".csv,.xlsx"
-            className="input input--sm"
-            onChange={(e) => {
-              const picked = e.target.files?.[0];
-              if (picked) runPreview(picked);
-            }}
-          />
-        </label>
+        <FileInput
+          key={resetKey}
+          label="Файл протокола"
+          accept=".csv,.xlsx"
+          describedBy={hintId}
+          onChange={(picked) => {
+            if (picked) runPreview(picked);
+          }}
+        />
       </div>
       {notice && (
         <div className="admin-notice" role="status">

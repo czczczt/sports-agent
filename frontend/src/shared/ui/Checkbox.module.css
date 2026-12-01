@@ -1,0 +1,84 @@
+.root {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-10px);
+  cursor: pointer;
+  min-width: 0;
+}
+.root[data-disabled] {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.box {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-6px);
+  background: var(--surface);
+  color: var(--brand-on-fill);
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.box svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 3;
+  opacity: 0;
+  transform: scale(0.6);
+  transition:
+    opacity 0.12s ease,
+    transform 0.12s ease;
+}
+.dash {
+  width: 10px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  opacity: 0;
+}
+.input:checked + .box,
+.input:indeterminate + .box {
+  background: var(--brand-fill);
+  border-color: var(--brand-fill);
+}
+.input:checked + .box svg {
+  opacity: 1;
+  transform: scale(1);
+}
+.input:indeterminate + .box .dash {
+  opacity: 1;
+}
+.input:focus-visible + .box {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .root:not([data-disabled]):hover .input:not(:checked):not(:indeterminate) + .box {
+    border-color: var(--brand);
+  }
+  .root:not([data-disabled]):hover .input:checked + .box,
+  .root:not([data-disabled]):hover .input:indeterminate + .box {
+    background: var(--brand-fill-hover);
+    border-color: var(--brand-fill-hover);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .box,
+  .box svg {
+    transition: none;
+  }
+}
