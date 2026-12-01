@@ -7,6 +7,29 @@
 html {
   -webkit-text-size-adjust: 100%;
 }
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border: 2px solid transparent;
+  border-radius: var(--radius-9999px);
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+  background-clip: padding-box;
+  border: 2px solid transparent;
+}
 body {
   margin: 0;
   min-height: 100vh;
@@ -292,9 +315,9 @@ select {
 .page {
   flex: 1;
   width: 100%;
-  max-width: 1440px;
+  max-width: var(--page-max);
   margin: 0 auto;
-  padding: var(--space-24px) var(--space-24px) var(--space-48px);
+  padding: var(--space-24px) var(--page-pad-x) var(--space-48px);
   display: flex;
   flex-direction: column;
   gap: var(--space-20px);
@@ -1159,7 +1182,7 @@ select {
   align-items: center;
   justify-content: center;
   gap: var(--space-8px);
-  min-height: 44px;
+  min-height: var(--control-h);
   padding: 0 var(--space-18px);
   border-radius: var(--radius-sm);
   border: none;
@@ -1189,7 +1212,7 @@ select {
   font-weight: 500;
 }
 .btn--lg {
-  min-height: 48px;
+  min-height: calc(var(--control-h) + 4px);
   font-size: 16px;
   padding: 0 var(--space-28px);
 }
@@ -1228,7 +1251,7 @@ select {
 }
 .input {
   width: 100%;
-  min-height: 48px;
+  min-height: var(--control-h);
   padding: 0 var(--space-14px);
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
@@ -1237,7 +1260,7 @@ select {
   font-size: 16px;
 }
 .input--sm {
-  min-height: 40px;
+  min-height: var(--control-h-sm);
   font-size: 15px;
 }
 .input:focus {
@@ -1342,7 +1365,7 @@ a.chip:hover {
   flex: none;
   display: inline-flex;
   align-items: center;
-  min-height: 40px;
+  min-height: var(--control-h-sm);
   padding: 0 var(--space-14px);
   border-radius: var(--radius-9999px);
   border: 1px solid var(--border);
@@ -1495,15 +1518,36 @@ a.list-row:hover {
 
 /* Пустое состояние */
 .empty {
-  padding: var(--space-32px) var(--space-20px);
+  padding: var(--space-40px) var(--space-20px);
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: var(--space-8px);
+  min-height: 160px;
+}
+.empty > * {
+  margin: 0;
 }
 .empty__icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-9999px);
+  background: var(--surface-2);
   color: var(--text-muted);
+}
+.empty__icon svg {
+  width: 20px;
+  height: 20px;
+}
+.empty .spinner {
+  margin-bottom: var(--space-4px);
+}
+.empty .btn {
+  margin-top: var(--space-8px);
 }
 
 /* Блок ИИ-оценки */
@@ -1682,7 +1726,7 @@ a.list-row:hover {
   }
 
   .page {
-    padding: var(--space-12px) var(--space-16px) var(--space-24px);
+    padding: var(--space-12px) var(--page-pad-x) var(--space-24px);
     gap: var(--space-16px);
   }
   .page--narrow {

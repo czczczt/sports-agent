@@ -95,7 +95,7 @@ export function DateInput({ id, calendarLabel, value, onChange, required, disabl
         ref={inputRef}
         id={id}
         type="text"
-        className="input input--sm"
+        className="input"
         defaultValue={value ? dateRu(value) : ''}
         placeholder="дд.мм.гггг"
         autoComplete="off"

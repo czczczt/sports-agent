@@ -152,7 +152,7 @@ export function SelectField({ label, name, options, value, onChange }: SelectFie
         id={id}
         type="button"
         role="combobox"
-        className={`input input--sm ${styles.trigger}`}
+        className={`input ${styles.trigger}`}
         aria-labelledby={`${id}-label`}
         aria-haspopup="listbox"
         aria-expanded={open}

@@ -54,6 +54,16 @@
   --radius: 12px;
   --radius-sm: 8px;
   --bottom-nav-h: 64px;
+  --control-h: 44px;
+  --control-h-sm: 36px;
+  --page-pad-x: 24px;
+  --page-max: 1440px;
+  --tab-active: var(--brand);
+}
+@media (max-width: 760px) {
+  :root {
+    --page-pad-x: 16px;
+  }
 }
 
 /* ---------- Токены: тёмная тема (система или явный выбор) ---------- */
