@@ -44,11 +44,12 @@ const triathlon: AthleteResultItem = {
 };
 
 const render = (r: AthleteResultItem) =>
-  renderAs('user', (
+  renderAs(
+    'user',
     <ul>
       <ResultCard result={r} athleteId={1} />
-    </ul>
-  ));
+    </ul>,
+  );
 
 it('карточка показывает плитки, место «из N» и только известные темпы этапов', async () => {
   render(triathlon);
@@ -89,7 +90,7 @@ it('«Как посчитано» раскрывает четыре шага т�
   expect(screen.queryByText(/Коэффициент старта/)).toBeNull();
   expect(screen.queryByText(/Bgr|Kdist/)).toBeNull();
   expect(screen.getByRole('region', { name: 'Этапы' })).toBeTruthy();
-  const group = screen.getByRole('region', { name: 'Группа M 30-34, 45 человек' });
+  const group = screen.getByRole('region', { name: 'Группа М 30–34, 45 человек' });
   expect(within(group).getByText('1:01:14')).toBeTruthy();
 });
 

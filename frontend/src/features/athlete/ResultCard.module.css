@@ -180,6 +180,8 @@ a.title:hover {
 }
 
 .chevron {
+  display: inline-flex;
+  align-items: center;
   transition: transform 0.15s ease;
 }
 

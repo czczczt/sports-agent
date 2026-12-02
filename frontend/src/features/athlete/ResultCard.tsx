@@ -79,7 +79,7 @@ export function ResultCard({ result: r, athleteId }: ResultCardProps): React.JSX
           >
             {hasBreakdown ? 'Как посчитано' : 'Сплиты'}
             <span className={styles.chevron}>
-              <Icon name="chevron" className="icon-sm" />
+              <Icon name="chevron" className="icon" />
             </span>
           </button>
         )}

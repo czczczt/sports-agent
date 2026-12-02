@@ -1,6 +1,6 @@
 import type { RatingBreakdown } from '@/shared/api';
 import { TEAM_TYPES } from '@/shared/config';
-import { decimal, fixed1, hms, integer, minutesSeconds } from './format';
+import { decimal, fixed1, formatGroup, hms, integer, minutesSeconds } from './format';
 
 export interface BreakdownView {
   formula: string | null;
@@ -20,7 +20,8 @@ function timeOf(v?: number | null): string | null {
 
 function groupOf(b: RatingBreakdown): string | null {
   if (!b.group) return null;
-  return b.group_size ? `${b.group}, ${b.group_size} чел.` : b.group;
+  const group = formatGroup(b.group);
+  return b.group_size ? `${group}, ${b.group_size} чел.` : group;
 }
 
 function normOf(b: RatingBreakdown): string | null {
@@ -198,7 +199,13 @@ export function describeSteps(
   if (kind === 'triathlon') {
     const total = b.relay ? (b.team_points ?? points) : points;
     if (b.r_max == null || total == null) return null;
-    const view = relativeSteps(b, b.r_max, 'Максимум за дистанцию', 'Столько получил бы лидер группы.', total);
+    const view = relativeSteps(
+      b,
+      b.r_max,
+      'Максимум за дистанцию',
+      'Столько получил бы лидер группы.',
+      total,
+    );
     if (!view || !b.relay) return view;
     const last = view.steps[3];
     if (last && b.legs != null && points != null) {

@@ -20,8 +20,7 @@ export interface PaceGroup {
   series: PaceSeries[];
 }
 
-const isTri = (p: DynamicsPoint) =>
-  p.swim_s_per_100m != null || p.bike_kmh != null || p.run_s_per_km != null;
+const isTri = (p: DynamicsPoint) => p.swim_s_per_100m != null || p.bike_kmh != null || p.run_s_per_km != null;
 
 const positive = (v?: number | null) => (v && v > 0 ? v : null);
 
@@ -92,4 +91,28 @@ export function buildPaceGroups(data: DynamicsPoint[]): PaceGroup[] {
   if (tri.length) groups.push({ id: 'tri', label: 'Триатлон', series: triSeries(tri) });
   if (run.length) groups.push({ id: 'run', label: 'Бег', series: runSeries(run) });
   return groups;
+}
+
+export const hasValues = (s: PaceSeries) => s.points.some((p) => s.value(p) != null);
+
+export function buildInlineSeries(data: DynamicsPoint[]): { options: PaceSeries[]; initial: string } {
+  const sorted = [...data].sort((a, b) => a.date.localeCompare(b.date));
+  const tri = sorted.filter(isTri);
+  const run = sorted.filter((p) => !isTri(p));
+  const options = tri.length ? triSeries(tri).filter(hasValues) : [];
+  const races: PaceSeries = {
+    id: 'races',
+    label: options.length ? 'Забеги' : 'Бег',
+    valueLabel: 'Темп',
+    axisTitle: 'Темп, мин/км',
+    points: run,
+    value: (p) => positive(p.pace_s_per_km),
+    tick: paceMs,
+    format: (v) => `${paceMs(v)} /км`,
+    reverse: true,
+  };
+  if (hasValues(races)) options.push(races);
+  const triRun = options.find((s) => s.id === 'run');
+  const initial = (hasValues(races) && run.length >= tri.length ? races : (triRun ?? options[0]))?.id ?? '';
+  return { options, initial };
 }

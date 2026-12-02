@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest';
-import { dateRu, decimal, fixed1, initials, integer, plural, sportTitle } from './format';
+import { describe, expect, it } from 'vitest';
+import { dateRu, decimal, fixed1, formatGroup, initials, integer, plural, sportTitle } from './format';
 import { parseId } from './parseId';
 
 it('форматирует пустые и заполненные данные спортсмена', () => {
@@ -29,4 +29,23 @@ it('форматирует числа по-русски с неразрывны�
   expect(decimal(1.5)).toBe('1,5');
   expect(decimal(1, 2)).toBe('1');
   expect(integer(1234567)).toBe('1 234 567');
+});
+
+describe('formatGroup', () => {
+  it('приводит бэкендовые метки к виду «М 40–44»', () => {
+    expect(formatGroup('M/male 40-44')).toBe('М 40–44');
+    expect(formatGroup('F/female 35-39')).toBe('Ж 35–39');
+    expect(formatGroup('M 30-34')).toBe('М 30–34');
+    expect(formatGroup('M 60+')).toBe('М 60+');
+  });
+
+  it('без возраста оставляет только пол', () => {
+    expect(formatGroup('M')).toBe('М');
+    expect(formatGroup('F/female')).toBe('Ж');
+  });
+
+  it('непонятную строку возвращает как есть', () => {
+    expect(formatGroup('Абсолют')).toBe('Абсолют');
+    expect(formatGroup(null)).toBe('');
+  });
 });

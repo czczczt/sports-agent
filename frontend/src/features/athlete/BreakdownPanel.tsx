@@ -1,6 +1,13 @@
 import type { AthleteResultItem, SplitItem } from '@/shared/api';
 import { TRIATHLON_SPLITS } from '@/shared/config';
-import { describeBreakdown, describeSteps, disciplineColor, hms, type StepsView } from '@/shared/lib';
+import {
+  describeBreakdown,
+  describeSteps,
+  disciplineColor,
+  formatGroup,
+  hms,
+  type StepsView,
+} from '@/shared/lib';
 import { SplitsList } from '@/shared/ui';
 import { useState } from 'react';
 import styles from './BreakdownPanel.module.css';
@@ -9,7 +16,7 @@ function Steps({ view }: { view: StepsView }) {
   return (
     <>
       <h4 className={styles.heading}>{view.heading}</h4>
-      <ol className={styles.steps} style={{ ['--cols' as string]: Math.min(view.steps.length, 4) }}>
+      <ol className={styles.steps}>
         {view.steps.map((s, i) => (
           <li key={s.title} className={styles.step} data-tone={s.tone}>
             <span className={styles.badge} aria-hidden="true">
@@ -121,7 +128,11 @@ function Stages({ splits }: { splits: SplitItem[] }) {
       <ul className={styles.legend}>
         {items.map((s) => (
           <li key={s.code}>
-            <span className={styles.dotSm} style={{ background: disciplineColor(s.code) }} aria-hidden="true" />
+            <span
+              className={styles.dotSm}
+              style={{ background: disciplineColor(s.code) }}
+              aria-hidden="true"
+            />
             {s.label} <span className="num strong">{hms(s.time)}</span>
           </li>
         ))}
@@ -162,7 +173,7 @@ export function BreakdownPanel({ result }: { result: AthleteResultItem }): React
           {steps?.group && breakdown && (
             <GroupTrack
               group={steps.group}
-              label={breakdown.group ?? null}
+              label={breakdown.group ? formatGroup(breakdown.group) : null}
               size={breakdown.group_size ?? null}
             />
           )}

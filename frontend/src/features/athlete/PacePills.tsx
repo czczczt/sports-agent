@@ -14,7 +14,12 @@ function pillsOf(r: AthleteResultItem): Pill[] {
     const d = r.discipline_pace;
     const pills: Pill[] = [];
     if (d?.swim_s_per_100m) {
-      pills.push({ key: 'swim', label: 'Плавание', value: `${paceMs(d.swim_s_per_100m)} /100 м`, code: 'swim' });
+      pills.push({
+        key: 'swim',
+        label: 'Плавание',
+        value: `${paceMs(d.swim_s_per_100m)} /100 м`,
+        code: 'swim',
+      });
     }
     if (d?.bike_kmh) {
       pills.push({ key: 'bike', label: 'Вело', value: `${fixed1(d.bike_kmh)} км/ч`, code: 'bike' });

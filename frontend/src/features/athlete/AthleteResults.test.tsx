@@ -40,7 +40,7 @@ it('показывает вид спорта результата и раскр�
   expect(screen.getByText('Олимпийская')).toBeTruthy();
   await userEvent.click(toggle);
   expect(screen.getByText('Как посчитаны баллы: четыре шага')).toBeTruthy();
-  expect(screen.getByRole('region', { name: 'Группа M 30-34, 45 человек' })).toBeTruthy();
+  expect(screen.getByRole('region', { name: 'Группа М 30–34, 45 человек' })).toBeTruthy();
 });
 
 it('без баллов разбивка не показывается', async () => {
