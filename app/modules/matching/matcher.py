@@ -14,6 +14,7 @@ WEIGHTS = {"surname": 0.40, "first_name": 0.25, "patronymic": 0.05, "birth": 0.2
 DEFAULT_AUTO_THRESHOLD = 0.90
 DEFAULT_REVIEW_THRESHOLD = 0.75
 MAX_CANDIDATES = 5
+SWAP_MIN_SIMILARITY = 0.8
 
 _DIGRAPHS = (
     ("shch", "щ"), ("sch", "щ"), ("zh", "ж"), ("kh", "х"), ("ts", "ц"), ("ch", "ч"), ("sh", "ш"),
@@ -50,14 +51,21 @@ def name_tokens(full_name: str | None) -> list[str]:
     return re.findall(r"[a-zа-яё0-9'-]+", (full_name or "").lower())
 
 
-def name_variants(tokens: list[str]) -> list[tuple[str, str | None, str | None]]:
-    """Варианты (фамилия, имя, отчество): порядок слов в протоколах не гарантирован."""
+NameVariant = tuple[str, str | None, str | None]
+
+
+def _tagged_variants(tokens: list[str]) -> list[tuple[NameVariant, bool]]:
     if not tokens:
         return []
     if len(tokens) == 1:
-        return [(tokens[0], None, None)]
+        return [((tokens[0], None, None), False)]
     rest = " ".join(tokens[2:]) or None
-    return [(tokens[0], tokens[1], rest), (tokens[1], tokens[0], rest)]
+    return [((tokens[0], tokens[1], rest), False), ((tokens[1], tokens[0], rest), True)]
+
+
+def name_variants(tokens: list[str]) -> list[NameVariant]:
+    """Варианты (фамилия, имя, отчество): порядок слов в протоколах не гарантирован."""
+    return [variant for variant, _ in _tagged_variants(tokens)]
 
 
 def search_keys(full_name: str | None) -> list[str]:
@@ -113,14 +121,18 @@ class Candidate:
     def year(self) -> int | None:
         return self.birth_date.year if self.birth_date is not None else self.birth_year
 
-    def variants(self) -> list[tuple[str, str | None, str | None]]:
-        result: list[tuple[str, str | None, str | None]] = []
+    def tagged_variants(self) -> list[tuple[NameVariant, bool]]:
+        """Варианты имени кандидата с признаком перестановки фамилии и имени."""
+        result: list[tuple[NameVariant, bool]] = []
         if self.last_name and self.first_name:
             middle = (self.middle_name or "").lower() or None
-            result.append((self.last_name.lower(), self.first_name.lower(), middle))
+            result.append(((self.last_name.lower(), self.first_name.lower(), middle), False))
         for full_name in (self.display_name, *self.aliases):
-            result.extend(name_variants(name_tokens(full_name)))
+            result.extend(_tagged_variants(name_tokens(full_name)))
         return result
+
+    def variants(self) -> list[NameVariant]:
+        return [variant for variant, _ in self.tagged_variants()]
 
 
 @dataclass(frozen=True)
@@ -165,12 +177,16 @@ def row_info(row: dict[str, Any], event_year: int | None, sber: bool) -> RowInfo
 
 def _best_name_parts(row: RowInfo, candidate: Candidate) -> dict[str, float] | None:
     best: tuple[float, dict[str, float]] | None = None
-    for r_sur, r_first, r_pat in name_variants(name_tokens(row.name)):
-        for c_sur, c_first, c_pat in candidate.variants():
+    for (r_sur, r_first, r_pat), r_swapped in _tagged_variants(name_tokens(row.name)):
+        for (c_sur, c_first, c_pat), c_swapped in candidate.tagged_variants():
             parts = {"surname": name_similarity(r_sur, c_sur), "first_name": name_similarity(r_first, c_first),
                      "patronymic": name_similarity(r_pat, c_pat)}
             present = {key: value for key, value in parts.items() if value is not None}
             if not present:
+                continue
+            if (r_swapped or c_swapped) and any(
+                value < SWAP_MIN_SIMILARITY for key, value in present.items() if key != "patronymic"
+            ):
                 continue
             weight = sum(WEIGHTS[key] for key in present)
             total = sum(WEIGHTS[key] * value for key, value in present.items()) / weight

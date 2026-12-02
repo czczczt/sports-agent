@@ -191,3 +191,20 @@ def test_candidate_without_birth_data_never_gets_auto_even_when_row_has_birth_da
     scores = rank_candidates(info, [athlete(birth_year=None)])
     assert scores[0].score == 1.0 and "birth" not in scores[0].breakdown
     assert decide(info, scores).action == "pending"
+
+
+def test_different_surnames_with_same_first_name_are_not_swapped():
+    result = score_candidate(row("Крюков Максим"), athlete(name="Мижаков Максим"))
+    assert result is not None
+    assert result.breakdown["first_name"] == 1.0
+    assert result.breakdown["surname"] == pytest.approx(name_similarity("крюков", "мижаков"), abs=1e-3)
+    assert result.breakdown["surname"] < 0.8
+    assert result.score < 0.75
+
+
+def test_genuine_word_swap_still_matches_fully():
+    result = score_candidate(row("Максим Мижаков"), athlete(name="Мижаков Максим"))
+    assert result is not None
+    assert result.breakdown["surname"] == 1.0
+    assert result.breakdown["first_name"] == 1.0
+    assert result.score == 1.0
