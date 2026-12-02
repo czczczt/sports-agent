@@ -79,7 +79,7 @@ it('итоги по видам спорта переключаются, у лы�
   expect(screen.getByText('417,7')).toBeTruthy();
   expect(screen.getByText(/Очки Russialoppet 1 524 ÷ 7 = 217,7/)).toBeTruthy();
   const formula = screen.getByText('417,7').closest('a');
-  expect(formula?.getAttribute('href')).toBe('/rating-formula?sport=ski');
+  expect(formula?.getAttribute('href')).toBe('/rating/formula?sport=ski');
 });
 
 it('рекорды: подпись «за всё время · только подтверждённые» и выбор периода', async () => {

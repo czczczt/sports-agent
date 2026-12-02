@@ -56,7 +56,7 @@ for (const width of [390, 1280]) {
         })),
       });
       await page.route('**/api/rating?*', (route) => route.fulfill({ json: rating('Участник') }));
-      await page.goto('/rating-view');
+      await page.goto('/rating');
       await expect(page.getByRole('link', { name: 'Участник 1', exact: true })).toBeVisible();
       const filter = page.getByRole('link', { name: 'Женщины' });
       const before = await switchWhileScrolled(page, filter, '**/api/rating?*gender=F*', rating('Участница'));
@@ -82,7 +82,7 @@ for (const width of [390, 1280]) {
         })),
       });
       await page.route('**/api/races/11?*', (route) => route.fulfill({ json: protocol(races[0]) }));
-      await page.goto('/races-view/11');
+      await page.goto('/races/11');
       const pill = page
         .getByRole('navigation', { name: 'Дистанции старта' })
         .getByRole('link', { name: '1 миля' });

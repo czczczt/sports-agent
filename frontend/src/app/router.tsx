@@ -1,6 +1,13 @@
 import { routes as routePaths } from '@/shared/config';
 import { ErrorState, Loader, NotFound } from '@/shared/ui';
-import { createBrowserRouter, useRouteError, type RouteObject } from 'react-router-dom';
+import {
+  createBrowserRouter,
+  Navigate,
+  useLocation,
+  useParams,
+  useRouteError,
+  type RouteObject,
+} from 'react-router-dom';
 import { AdminLayout } from './AdminLayout';
 import { AppLayout, type RouteHandle } from './AppLayout';
 
@@ -17,6 +24,22 @@ function RouteError(): React.JSX.Element {
 }
 
 const handle = (h: RouteHandle) => h;
+
+function LegacyRedirect({ to }: { to: string }): React.JSX.Element {
+  const params = useParams();
+  const { search, hash } = useLocation();
+  const target = to.replace(/:(\w+)/g, (_, key: string) => params[key] ?? '');
+  return <Navigate to={target + search + hash} replace />;
+}
+
+const legacyRedirects: RouteObject[] = [
+  { path: '/rating-view', element: <LegacyRedirect to="/rating" /> },
+  { path: '/rating-formula', element: <LegacyRedirect to="/rating/formula" /> },
+  { path: '/events-view', element: <LegacyRedirect to="/events" /> },
+  { path: '/events-view/:eventId', element: <LegacyRedirect to="/events/:eventId" /> },
+  { path: '/races-view/:raceId', element: <LegacyRedirect to="/races/:raceId" /> },
+  { path: '/athletes-view/:athleteId', element: <LegacyRedirect to="/athletes/:athleteId" /> },
+];
 
 export const routes: RouteObject[] = [
   {
@@ -98,6 +121,7 @@ export const routes: RouteObject[] = [
         lazy: () => import('@/pages/sessions'),
         handle: handle({ section: 'account' }),
       },
+      ...legacyRedirects,
       { path: '*', element: <NotFound />, handle: handle({ section: 'search' }) },
     ],
   },

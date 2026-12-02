@@ -154,7 +154,7 @@ test('запускает сбор, восстанавливает предпро
     });
   });
 
-  await page.goto('/events-view');
+  await page.goto('/events');
   await page.getByRole('link', { name: 'Обновление данных' }).click();
   await expect(page.getByRole('checkbox', { name: 'RussiaRunning' })).toBeChecked();
   await expect(page.getByRole('checkbox', { name: 'Results.Zone' })).toBeChecked();

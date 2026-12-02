@@ -218,10 +218,10 @@ test.beforeEach(async ({ page }) => {
 });
 
 const shots = [
-  { file: 'race-protocol', path: '/races-view/5?athlete_id=7' },
-  { file: 'athlete-card', path: '/athletes-view/7' },
-  { file: 'rating-triathlon', path: '/rating-view?sport=triathlon' },
-  { file: 'formula-triathlon', path: '/rating-formula?sport=triathlon' },
+  { file: 'race-protocol', path: '/races/5?athlete_id=7' },
+  { file: 'athlete-card', path: '/athletes/7' },
+  { file: 'rating-triathlon', path: '/rating?sport=triathlon' },
+  { file: 'formula-triathlon', path: '/rating/formula?sport=triathlon' },
 ];
 
 for (const size of sizes) {

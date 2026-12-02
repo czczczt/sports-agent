@@ -20,7 +20,7 @@ async function checkFitsScreen(page: Page, list: Locator) {
 }
 
 test('фильтр площадки поддерживает клавиатуру, применение и сброс', async ({ page }) => {
-  await page.goto('/events-view');
+  await page.goto('/events');
   const field = page.getByRole('combobox', { name: 'Площадка' });
   const list = page.getByRole('listbox', { name: 'Площадка' });
   await field.focus();
@@ -47,7 +47,7 @@ test('фильтр площадки поддерживает клавиатур�
 
 test('выбор спорта работает внутри диалога на коротком и узком экране', async ({ page }) => {
   await page.setViewportSize({ width: 568, height: 320 });
-  await page.goto('/events-view');
+  await page.goto('/events');
   await page.getByRole('button', { name: 'Запланировать старт' }).click();
   const dialog = page.getByRole('dialog');
   const sport = dialog.getByRole('combobox', { name: 'Вид спорта' });

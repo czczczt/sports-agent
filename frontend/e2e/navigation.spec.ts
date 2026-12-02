@@ -62,7 +62,7 @@ test('вход, поиск спортсмена, открытие профиля
   await page.getByLabel('Год рождения').fill('1990');
   await page.getByRole('button', { name: 'Найти', exact: true }).click();
   await expect(page.getByText('Иван Иванов')).toBeVisible();
-  await page.locator('a[href="/athletes-view/7"]').click();
+  await page.locator('a[href="/athletes/7"]').click();
   await expect(page.getByRole('heading', { name: 'Иван Иванов' })).toBeVisible();
   await page.getByRole('button', { name: 'Выйти' }).click();
   await expect(page.getByRole('heading', { name: 'Вход в систему' })).toBeVisible();
@@ -70,7 +70,7 @@ test('вход, поиск спортсмена, открытие профиля
 
 test('фильтр рейтинга переживает обновление и возврат со страницы формулы', async ({ page }) => {
   signedIn = true;
-  await page.goto('/rating-view');
+  await page.goto('/rating');
   await page.getByRole('link', { name: 'Женщины' }).click();
   await expect(page).toHaveURL(/gender=F/);
   await page.reload();
@@ -91,7 +91,7 @@ test('фильтр рейтинга переживает обновление и
 test('каталог на телефоне сохраняет фильтры и показывает пустой результат', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   signedIn = true;
-  await page.goto('/events-view');
+  await page.goto('/events');
   await page.getByLabel('Название забега').fill('Марафон');
   await expect(page.getByText('Стартов не найдено')).toBeVisible();
   await page.reload();
@@ -145,7 +145,7 @@ test('все разделы администратора доступны при
 
 test('календарь среза синхронизируется с URL, выбором дня и сбросом', async ({ page }) => {
   signedIn = true;
-  await page.goto('/rating-view?as_of=2026-11-10&gender=F');
+  await page.goto('/rating?as_of=2026-11-10&gender=F');
   const date = page.getByLabel('Срез на дату');
   await expect(date).toHaveValue('10.11.2026');
   await page.getByRole('button', { name: 'Открыть календарь среза' }).click();
@@ -181,7 +181,7 @@ test('форма старта на телефоне принимает даты 
   await page.setViewportSize({ width: 320, height: 568 });
   signedIn = true;
   await page.route('**/api/admin/events/planned', (route) => route.fulfill({ json: { id: 8 } }));
-  await page.goto('/events-view');
+  await page.goto('/events');
   await page.getByRole('button', { name: 'Запланировать старт' }).click();
   const dialog = page.getByRole('dialog', { name: 'Запланировать старт' });
   await dialog.getByLabel('Название старта').fill('Осенний марафон');

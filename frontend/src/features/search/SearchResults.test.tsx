@@ -46,5 +46,5 @@ it('объясняет ошибку валидации и повторяет п�
   );
   await userEvent.click(screen.getByRole('button', { name: 'Повторить' }));
   expect(await screen.findByText('Иван Иванов')).toBeTruthy();
-  expect(screen.getByRole('link').getAttribute('href')).toBe('/athletes-view/7');
+  expect(screen.getByRole('link').getAttribute('href')).toBe('/athletes/7');
 });

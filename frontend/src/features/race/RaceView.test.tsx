@@ -28,7 +28,7 @@ const page = (over: Partial<RacePage>): RacePage => ({
   ...over,
 });
 
-function open(role: Role, data: RacePage, route = '/races-view/5') {
+function open(role: Role, data: RacePage, route = '/races/5') {
   const queries: URLSearchParams[] = [];
   server.use(
     http.get(`${API}/api/races/5`, ({ request }) => {
@@ -46,7 +46,7 @@ it('user: счётчики, только сотрудники и без клуб
     page({ results: [row({}), row({ result_id: 2, athlete_id: 11, full_name_raw: 'Петров Пётр' })] }),
   );
   expect((await screen.findAllByText('Иванов Иван'))[0]?.closest('a')?.getAttribute('href')).toBe(
-    '/athletes-view/10',
+    '/athletes/10',
   );
   expect(screen.getByText('120')).toBeTruthy();
   expect(screen.getByText('Всего финишировало')).toBeTruthy();
@@ -113,7 +113,7 @@ it('три места: абс, пол, возраст с группой; про�
 });
 
 it('pinned_athlete_result и athlete_result равны null: страница без ошибки и подсветки', async () => {
-  open('user', page({ results: [row({})], pinned_athlete_result: null }), '/races-view/5?athlete_id=99');
+  open('user', page({ results: [row({})], pinned_athlete_result: null }), '/races/5?athlete_id=99');
   await screen.findAllByText('Иванов Иван');
   expect(document.querySelector('.me-row')).toBeNull();
   expect(screen.queryByRole('alert')).toBeNull();
@@ -177,7 +177,7 @@ it('эстафетная команда спортсмена подсвечив�
         }),
       ],
     }),
-    '/races-view/5?athlete_id=10',
+    '/races/5?athlete_id=10',
   );
   const names = await screen.findAllByText('Команда Бета');
   expect(names[0]?.closest('tr')?.className).toContain('me-row');
