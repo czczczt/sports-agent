@@ -52,3 +52,20 @@ def test_name_and_kilometres_in_different_classes_stay_unclassified():
 
 def test_several_name_classes_fall_back_to_kilometres():
     assert classify_triathlon("Спринт и олимпийка", 25.75) == "sprint"
+
+
+@pytest.mark.parametrize("name,expected", [
+    ("Полужелезная дистанция", "half"),
+    ("Полу-железная дистанция", "half"),
+    ("Железная дистанция", "full"),
+    ("Полная железная дистанция", "full"),
+    ("Олимпийская дистанция", "olympic"),
+    ("ЛИГА ТРИАТЛОНА & IRONSTAR МОСКВА 113", "half"),
+    ("IRONSTAR OLYMPIC EGYPT 2026", "olympic"),
+    ("Спринт", "sprint"),
+    ("Супер спринт", "supersprint"),
+    ("Супер-спринт", "supersprint"),
+    ("Эстафета Лига Триатлона Полужелезная", "half"),
+])
+def test_real_names_and_russian_morphology(name, expected):
+    assert classify_triathlon(name) == expected
