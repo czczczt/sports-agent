@@ -48,6 +48,14 @@
   --medal-bronze-edge: #9a5a26;
   --medal-on-fill: #0b0f0e;
   --track-lane: #d08a4c;
+  --disc-swim: #6d28d9;
+  --disc-bike: #0369a1;
+  --disc-run: #15803d;
+  --disc-transition: #8b9693;
+  --points-green: #0f7a37;
+  --points-green-soft: #21a0491f;
+  --bonus-amber: #b45309;
+  --bonus-amber-soft: #b453091f;
 
   --font-display: 'Unbounded', system-ui, sans-serif;
   --font-body: 'Golos Text', system-ui, sans-serif;
@@ -105,6 +113,14 @@
     --medal-silver-edge: #b4bec4;
     --medal-bronze-edge: #d08a4c;
     --track-lane: #9a5a26;
+    --disc-swim: #a78bfa;
+    --disc-bike: #38bdf8;
+    --disc-run: #2fbf5f;
+    --disc-transition: #6b7673;
+    --points-green: #2fbf5f;
+    --points-green-soft: #21a04929;
+    --bonus-amber: #f59e0b;
+    --bonus-amber-soft: #f59e0b29;
   }
 }
 :root[data-theme='dark'] {
@@ -142,6 +158,14 @@
   --medal-silver-edge: #b4bec4;
   --medal-bronze-edge: #d08a4c;
   --track-lane: #9a5a26;
+  --disc-swim: #a78bfa;
+  --disc-bike: #38bdf8;
+  --disc-run: #2fbf5f;
+  --disc-transition: #6b7673;
+  --points-green: #2fbf5f;
+  --points-green-soft: #21a04929;
+  --bonus-amber: #f59e0b;
+  --bonus-amber-soft: #f59e0b29;
 }
 
 :root {

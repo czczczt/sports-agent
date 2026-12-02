@@ -61,6 +61,7 @@ const ICONS = {
       <path d="M20 20l-3.5-3.5M8.5 11h5" />
     </>
   ),
+  expand: <path d="M15 4h5v5M9 20H4v-5M20 4l-6 6M4 20l6-6" />,
   close: <path d="M18 6L6 18M6 6l12 12" />,
   upload: <path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />,
   edit: <path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" />,

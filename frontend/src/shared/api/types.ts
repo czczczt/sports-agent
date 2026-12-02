@@ -55,3 +55,4 @@ export type LinkProposal = Schemas['LinkProposalOut'];
 export type LinkCandidate = Schemas['CandidateOut'];
 export type LinkDecisionPayload = Schemas['LinkDecision'];
 export type LinkGroupDecisionPayload = Schemas['LinkGroupDecision'];
+export type PersonalBestItem = Schemas['PersonalBestItem'];

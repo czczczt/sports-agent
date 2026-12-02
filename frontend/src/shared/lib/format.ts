@@ -166,3 +166,16 @@ export function formatFullName(name?: string | null): string {
     )
     .join(' ');
 }
+
+export function paceMs(seconds: number): string {
+  const t = Math.round(seconds);
+  return `${Math.floor(t / 60)}:${pad2(t % 60)}`;
+}
+
+export function minutesSeconds(seconds: number): string {
+  const t = Math.round(seconds);
+  if (t >= 3600) return hms(t);
+  const m = Math.floor(t / 60);
+  const s = t % 60;
+  return m > 0 ? `${m} мин ${s} с` : `${s} с`;
+}

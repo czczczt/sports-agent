@@ -29,7 +29,7 @@ it('лыжи: строка Russialoppet для серии RL', () => {
   expect(view.params).toEqual([]);
 });
 
-it('триатлон: все компоненты, Bgr и Kdist по умолчанию 1', () => {
+it('триатлон: все компоненты, Bgr и Kdist скрыты при значении 1', () => {
   const view = describeBreakdown('triathlon', {
     sport: 'triathlon',
     r_max: 2500,
@@ -41,7 +41,7 @@ it('триатлон: все компоненты, Bgr и Kdist по умолч�
     group: 'M 30-34',
     group_size: 45,
   });
-  expect(view.formula).toBe('(Rmax × (1 − (Tа − Tл) / Tл) + Bmed) × K');
+  expect(view.formula).toBe('max(0, (Rmax × (1 − (Tа − Tл) / Tл) + Bmed) × K)');
   expect(labels(view)).toEqual({
     Rmax: '2\u00a0500',
     Tа: '2:00:00',
@@ -49,8 +49,6 @@ it('триатлон: все компоненты, Bgr и Kdist по умолч�
     Tмед: '2:10:00',
     Bmed: '20',
     K: '1,1',
-    Bgr: '1',
-    Kdist: '1',
     Группа: 'M 30-34, 45 чел.',
   });
 });

@@ -18,10 +18,10 @@ const NORM_SHORT: Record<string, string> = {
   '200m': '200 м',
   '100m': '100 м',
   '60m': '60 м',
-  '100k': '100 км',
+  '100km': '100 км',
 };
 
-function shortDistance(d: DynamicsPoint): string {
+export function shortDistance(d: DynamicsPoint): string {
   const short = d.norm_distance && NORM_SHORT[d.norm_distance];
   if (short) return short;
   if (d.distance_name) {
@@ -33,7 +33,7 @@ function shortDistance(d: DynamicsPoint): string {
   return d.distance_name || '';
 }
 
-function dayMonth(date: string): string {
+export function dayMonth(date: string): string {
   const parts = date ? date.split(/[-T :]/) : [];
   return parts[2] && parts[1] ? `${parts[2].padStart(2, '0')}.${parts[1].padStart(2, '0')}` : date || '';
 }

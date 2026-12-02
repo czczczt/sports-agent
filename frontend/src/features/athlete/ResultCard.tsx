@@ -1,0 +1,92 @@
+import type { AthleteResultItem } from '@/shared/api';
+import { paths } from '@/shared/config';
+import { dateRu, fixed1, hms, sourceName, sportAccent, sportTitle } from '@/shared/lib';
+import { Icon } from '@/shared/ui';
+import { useId, useState, type CSSProperties } from 'react';
+import { Link } from 'react-router-dom';
+import { BreakdownPanel } from './BreakdownPanel';
+import { PacePills } from './PacePills';
+import styles from './ResultCard.module.css';
+
+interface ResultCardProps {
+  result: AthleteResultItem;
+  athleteId: number;
+}
+
+export function ResultCard({ result: r, athleteId }: ResultCardProps): React.JSX.Element {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const accent = sportAccent(r.sport);
+  const hasBreakdown = r.rating_points != null && Boolean(r.rating_breakdown);
+  const hasDetails = hasBreakdown || Boolean(r.splits?.length);
+  const style = { '--accent': accent.color, '--accent-soft': accent.soft } as CSSProperties;
+
+  return (
+    <li className={styles.card} style={style}>
+      <div className={styles.main}>
+        <div className={styles.top}>
+          <div className={styles.head}>
+            <Link to={paths.race(r.race_id, athleteId)} className={styles.title}>
+              {r.event_title}
+            </Link>
+            <div className={styles.chips}>
+              <span className="muted num">{dateRu(r.event_date)}</span>
+              <span className={styles.chipSport}>{sportTitle(r.sport)}</span>
+              {r.team_name && <span className={styles.chipLine}>Эстафета «{r.team_name}»</span>}
+              <span className={styles.chipLine}>{r.distance_name}</span>
+              {r.source_name && <span className={styles.chipLine}>{sourceName(r.source_name)}</span>}
+            </div>
+          </div>
+          <dl className={styles.tiles}>
+            <div className={styles.tile}>
+              <dt>Время</dt>
+              <dd className="num">
+                {r.time_formatted}
+                {!!r.gun_time_s && <div className={styles.sub}>пист. {hms(r.gun_time_s)}</div>}
+              </dd>
+            </div>
+            <div className={[styles.tile, styles.tilePoints].join(' ')}>
+              <dt>Баллы</dt>
+              <dd className="num">
+                {r.rating_points != null ? (
+                  fixed1(r.rating_points)
+                ) : (
+                  <span className="muted" title={r.rating_reason || 'не в зачёте'}>
+                    —
+                  </span>
+                )}
+              </dd>
+            </div>
+            <div className={styles.tile}>
+              <dt>Место</dt>
+              <dd className="num">
+                {r.place_abs || '—'}
+                {!!r.place_abs && !!r.total_participants && (
+                  <span className={styles.of}> из {r.total_participants}</span>
+                )}
+              </dd>
+            </div>
+          </dl>
+        </div>
+        <PacePills result={r} />
+        {hasDetails && (
+          <button
+            type="button"
+            className={styles.toggle}
+            aria-expanded={open}
+            aria-controls={panelId}
+            onClick={() => setOpen((v) => !v)}
+          >
+            {hasBreakdown ? 'Как посчитано' : 'Сплиты'}
+            <span className={styles.chevron}>
+              <Icon name="chevron" className="icon-sm" />
+            </span>
+          </button>
+        )}
+      </div>
+      <div id={panelId} hidden={!open}>
+        {open && hasDetails && <BreakdownPanel result={r} />}
+      </div>
+    </li>
+  );
+}

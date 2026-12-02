@@ -23,3 +23,4 @@ export * from './PageHeader';
 export * from './FormField';
 export * from './Toolbar';
 export * from './Hint';
+export * from './Modal';

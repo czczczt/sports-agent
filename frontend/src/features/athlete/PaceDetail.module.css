@@ -1,0 +1,39 @@
+.detail {
+  display: grid;
+  gap: var(--space-16px);
+}
+
+.switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8px) var(--space-12px);
+}
+
+.chart {
+  position: relative;
+  width: 100%;
+  height: 360px;
+}
+
+.tableWrap {
+  max-height: 260px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.table {
+  width: 100%;
+}
+
+.table th {
+  position: sticky;
+  top: 0;
+  background: var(--surface-2);
+}
+
+@media (max-width: 560px) {
+  .chart {
+    height: 280px;
+  }
+}

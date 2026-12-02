@@ -1,6 +1,6 @@
 import type { LinkCandidate, LinkDecisionPayload, LinkProposal } from '@/shared/api';
 import { Button, Checkbox } from '@/shared/ui';
-import { dateRu, formatFullName, genderLabel, hms, safeHref, sportTitle } from '@/shared/lib';
+import { dateRu, formatFullName, genderLabel, hms, plural, safeHref, sportTitle } from '@/shared/lib';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import styles from './AdminRequestsView.module.css';
 
@@ -26,6 +26,17 @@ function Breakdown({ candidate }: { candidate: LinkCandidate }) {
         </span>
       ))}
     </div>
+  );
+}
+
+function ScoreCaption({ candidate }: { candidate: LinkCandidate }) {
+  const used = candidate.fields_used ?? Object.keys(candidate.breakdown ?? {}).length;
+  if (used <= 0) return null;
+  return (
+    <>
+      <span className={styles.scoreCaption}>{`по ${used} ${plural(used, 'полю', 'полям', 'полям')}`}</span>
+      {used <= 2 && <span className={styles.scoreCaption}>Год и город не сравнивались</span>}
+    </>
   );
 }
 
@@ -133,9 +144,12 @@ export function LinkProposalCard({
                     {[candidate.birth_year ?? 'год не указан', candidate.city].filter(Boolean).join(' · ')}
                   </div>
                 </div>
-                <span className={`chip ${scoreTone(candidate.score)} ${styles.score}`}>
-                  {Math.round(candidate.score * 100)}%
-                </span>
+                <div className={styles.scoreBox}>
+                  <span className={`chip ${scoreTone(candidate.score)} ${styles.score}`}>
+                    {Math.round(candidate.score * 100)}%
+                  </span>
+                  <ScoreCaption candidate={candidate} />
+                </div>
               </div>
               <Breakdown candidate={candidate} />
               <div className={styles.actions}>
