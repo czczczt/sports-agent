@@ -1,4 +1,5 @@
 import { useAuth } from '@/shared/session';
+import { Button } from './Button';
 import { Icon } from './Icon';
 
 interface AccessDeniedProps {
@@ -16,9 +17,9 @@ export function AccessDenied({ title, text }: AccessDeniedProps): React.JSX.Elem
       <div className="strong">{title}</div>
       <p className="small muted">{text}</p>
       {!user && (
-        <button type="button" className="btn btn--primary" onClick={openAuthModal}>
+        <Button variant="primary" onClick={openAuthModal}>
           Войти
-        </button>
+        </Button>
       )}
     </div>
   );

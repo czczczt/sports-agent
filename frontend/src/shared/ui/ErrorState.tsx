@@ -1,3 +1,4 @@
+import { Button } from './Button';
 import { Icon } from './Icon';
 
 interface ErrorStateProps {
@@ -14,9 +15,9 @@ export function ErrorState({ error, onRetry }: ErrorStateProps): React.JSX.Eleme
       <div className="strong">Не удалось загрузить данные</div>
       <p className="small muted">{error.message}</p>
       {onRetry && (
-        <button type="button" className="btn btn--ghost" onClick={onRetry}>
+        <Button variant="ghost" onClick={onRetry}>
           Повторить
-        </button>
+        </Button>
       )}
     </div>
   );

@@ -1,7 +1,7 @@
 import { ApiError, authErrorMessage } from '@/shared/api';
 import { paths } from '@/shared/config';
 import { authApi } from '@/shared/session';
-import { Icon } from '@/shared/ui';
+import { Button, Icon } from '@/shared/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -67,21 +67,17 @@ export function ResetPasswordView(): React.JSX.Element {
           <div className="auth-success" role="status">
             <p className={styles.successTitle}>Пароль успешно изменён!</p>
             <p className={styles.message}>Теперь вы можете войти в систему с новым паролем.</p>
-            <button
-              type="button"
-              className="btn btn--primary btn--block"
-              onClick={() => navigate(paths.search)}
-            >
+            <Button variant="primary" block onClick={() => navigate(paths.search)}>
               Перейти ко входу
-            </button>
+            </Button>
           </div>
         ) : !token ? (
           <div className="auth-error" role="alert">
             Неверная ссылка для сброса пароля. В URL отсутствует токен.
             <div className={styles.actions}>
-              <Link to={paths.search} className="btn btn--secondary btn--block">
+              <Button to={paths.search} block>
                 На главную
-              </Link>
+              </Button>
             </div>
           </div>
         ) : (
@@ -121,9 +117,9 @@ export function ResetPasswordView(): React.JSX.Element {
               </div>
             )}
 
-            <button type="submit" className="btn btn--primary btn--block" disabled={submitting}>
+            <Button type="submit" variant="primary" block disabled={submitting}>
               {submitting ? 'Сохранение…' : 'Установить пароль'}
-            </button>
+            </Button>
 
             <div className={['auth-links', styles.links].join(' ')}>
               <Link to={paths.search} className="auth-link-btn">

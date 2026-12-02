@@ -1,6 +1,6 @@
 import type { AgentReviewPage as AgentReviewData } from '@/shared/api';
 import { sourceName } from '@/shared/lib';
-import { SelectField } from '@/shared/ui';
+import { Button, SelectField } from '@/shared/ui';
 import { useState, type FormEvent } from 'react';
 import layout from './AgentReviewView.module.css';
 
@@ -38,7 +38,9 @@ export function ReviewFilters({ data, status, source, onApply }: ReviewFiltersPr
           ...(data?.sources ?? []).map((value) => ({ value, label: sourceName(value) })),
         ]}
       />
-      <button className="btn btn--primary">Показать</button>
+      <Button type="submit" variant="primary">
+        Показать
+      </Button>
     </form>
   );
 }
