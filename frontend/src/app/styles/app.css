@@ -167,6 +167,9 @@ a.chip--run:hover {
   position: relative;
 }
 .date-field__box .input {
+  height: var(--btn-h-md);
+  min-height: var(--btn-h-md);
+  font-size: 15px;
   cursor: pointer;
   padding-right: var(--space-32px);
 }

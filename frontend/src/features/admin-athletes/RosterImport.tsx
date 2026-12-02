@@ -1,5 +1,6 @@
 import { useId, useRef } from 'react';
 import { Button, FileInput } from '@/shared/ui';
+import styles from './RosterImport.module.css';
 import { useImportRoster } from './useAdminAthletes';
 
 export function RosterImport(): React.JSX.Element {
@@ -14,7 +15,7 @@ export function RosterImport(): React.JSX.Element {
       <p id={hintId} className="small muted">
         Файл CSV или XLSX со списком спортсменов.
       </p>
-      <div className="admin-actions">
+      <div className={styles.row}>
         <FileInput ref={input} label="Файл ростера" accept=".csv,.xlsx" describedBy={hintId} />
         <Button
           variant="primary"

@@ -1,0 +1,10 @@
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-8px);
+}
+
+.row > :first-child {
+  flex: 1 1 320px;
+}

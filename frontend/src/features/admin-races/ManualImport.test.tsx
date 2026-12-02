@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, expect, it, vi } from 'vitest';
-import { API, renderAs } from '../../../tests/renderAs';
+import { API, choose, renderAs } from '../../../tests/renderAs';
 import { server } from '../../../tests/server';
 import { AdminRaceTools } from './AdminRaceTools';
 
@@ -125,7 +125,7 @@ it('смена сопоставления отправляет mapping с тем
   await pickFile();
   expect((await screen.findByRole('alert')).textContent).toContain('Место');
   expect(sent.map(([name]) => name)).toEqual(['file']);
-  await userEvent.selectOptions(screen.getByLabelText('Поле для колонки Время'), 'place');
+  await choose(screen.getByRole('combobox', { name: 'Поле для колонки Время' }), 'Место');
   await userEvent.click(screen.getByRole('button', { name: 'Обновить предпросмотр' }));
   await screen.findByText('Колонки заданы вручную');
   expect(sent.map(([name]) => name)).toEqual(['file', 'file', 'mapping']);

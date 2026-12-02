@@ -1,5 +1,5 @@
 import type { AdminAthlete } from '@/shared/api';
-import { Checkbox, SelectField } from '@/shared/ui';
+import { Checkbox, DateInput, SelectField } from '@/shared/ui';
 import { useState, type FormEvent } from 'react';
 import { employeeStatusOptions, genderOptions } from './options';
 import { useCreateAthlete, useUpdateAthlete } from './useAdminAthletes';
@@ -86,15 +86,15 @@ export function AthleteForm({ athlete, onClose, onSaved }: AthleteFormProps): Re
         {text('Фамилия', lastName, setLastName, true)}
         {text('Имя', firstName, setFirstName, true)}
         {text('Отчество', middleName, setMiddleName)}
-        <label className="field">
-          Дата рождения
-          <input
-            type="date"
-            className="input input--sm"
+        <div className="field">
+          <label htmlFor="athlete-birth-date">Дата рождения</label>
+          <DateInput
+            id="athlete-birth-date"
+            calendarLabel="Открыть календарь: дата рождения"
             value={birthDate}
-            onChange={(e) => setBirthDate(e.target.value)}
+            onChange={setBirthDate}
           />
-        </label>
+        </div>
         <SelectField label="Пол" name="gender" value={gender} onChange={setGender} options={genderOptions} />
         {text('Город', city, setCity)}
         {text('Клуб', club, setClub)}
@@ -105,24 +105,24 @@ export function AthleteForm({ athlete, onClose, onSaved }: AthleteFormProps): Re
           onChange={setStatus}
           options={employeeStatusOptions}
         />
-        <label className="field">
-          Сотрудник с
-          <input
-            type="date"
-            className="input input--sm"
+        <div className="field">
+          <label htmlFor="athlete-since">Сотрудник с</label>
+          <DateInput
+            id="athlete-since"
+            calendarLabel="Открыть календарь: сотрудник с"
             value={since}
-            onChange={(e) => setSince(e.target.value)}
+            onChange={setSince}
           />
-        </label>
-        <label className="field">
-          Сотрудник до
-          <input
-            type="date"
-            className="input input--sm"
+        </div>
+        <div className="field">
+          <label htmlFor="athlete-until">Сотрудник до</label>
+          <DateInput
+            id="athlete-until"
+            calendarLabel="Открыть календарь: сотрудник до"
             value={until}
-            onChange={(e) => setUntil(e.target.value)}
+            onChange={setUntil}
           />
-        </label>
+        </div>
       </div>
       <Checkbox className="admin-check" checked={hidden} onChange={(e) => setHidden(e.target.checked)}>
         Скрыть из рейтинга

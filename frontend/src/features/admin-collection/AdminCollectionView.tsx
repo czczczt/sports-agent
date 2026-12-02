@@ -1,6 +1,6 @@
 import { dateTimeRu, parseId, sourceName } from '@/shared/lib';
 import { useAuth } from '@/shared/session';
-import { Button, EmptyState, ErrorState, Loader, PageHeader } from '@/shared/ui';
+import { Button, EmptyState, ErrorState, Loader, PageHeader, SelectField } from '@/shared/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { collectionApi } from './api';
@@ -73,23 +73,22 @@ function CollectionDashboard(): React.JSX.Element {
           </h2>
           <div className={`${styles.actions} form-md`}>
             {history.data && (history.data.length > 0 || batchId !== null) && (
-              <label className={`field ${styles.inlineField} ${styles.history}`}>
-                Запуск
-                <select
-                  className="input"
-                  value={batchId ?? ''}
-                  onChange={({ target }) => setSearch({ batch: target.value })}
-                >
-                  {batchId !== null && !history.data.some(({ id }) => id === batchId) && (
-                    <option value={batchId}>№ {batchId}</option>
-                  )}
-                  {history.data.map(({ id, created_at }) => (
-                    <option key={id} value={id}>
-                      № {id} · {dateTimeRu(created_at)}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <SelectField
+                inline
+                className={styles.history}
+                label="Запуск"
+                value={batchId === null ? '' : String(batchId)}
+                onChange={(value) => setSearch({ batch: value })}
+                options={[
+                  ...(batchId !== null && !history.data.some(({ id }) => id === batchId)
+                    ? [{ value: String(batchId), label: `№ ${batchId}` }]
+                    : []),
+                  ...history.data.map(({ id, created_at }) => ({
+                    value: String(id),
+                    label: `№ ${id} · ${dateTimeRu(created_at)}`,
+                  })),
+                ]}
+              />
             )}
             {batchId !== null && (
               <Button icon="refresh" disabled={batch.isFetching} onClick={() => void batch.refetch()}>

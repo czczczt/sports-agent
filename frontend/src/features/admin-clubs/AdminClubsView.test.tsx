@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { expect, it } from 'vitest';
-import { API, renderAs } from '../../../tests/renderAs';
+import { API, choose, renderAs } from '../../../tests/renderAs';
 import { server } from '../../../tests/server';
 import { AdminClubsView } from './AdminClubsView';
 
@@ -80,8 +80,8 @@ it('добавляет и удаляет паттерн, показывает о
   );
   renderAs('admin', <AdminClubsView />);
   const form = await screen.findByRole('form', { name: 'Новый паттерн' });
-  await userEvent.selectOptions(within(form).getByLabelText('Тип'), 'exclude');
-  await userEvent.selectOptions(within(form).getByLabelText('Совпадение'), 'word');
+  await choose(within(form).getByRole('combobox', { name: 'Тип' }), 'Стоп');
+  await choose(within(form).getByRole('combobox', { name: 'Совпадение' }), 'Целое');
   await userEvent.type(within(form).getByLabelText('Паттерн'), 'Лёд');
   await userEvent.click(within(form).getByRole('button', { name: 'Добавить' }));
   expect((await screen.findAllByRole('alert'))[0]?.textContent).toContain('Такой паттерн уже есть');

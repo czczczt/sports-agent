@@ -1,8 +1,18 @@
-import { AsyncView, Button, EmptyState, FormField, FormRow } from '@/shared/ui';
+import { AsyncView, Button, EmptyState, FormField, FormRow, SelectField } from '@/shared/ui';
 import { useState, type FormEvent } from 'react';
 import type { ClubPattern } from './api';
 import styles from './AdminClubs.module.css';
 import { useAddPattern, useClubPatterns, useRemovePattern } from './useAdminClubs';
+
+const KIND_OPTIONS = [
+  { value: 'include', label: 'Считать клубом Сбера' },
+  { value: 'exclude', label: 'Стоп-лист' },
+] as const;
+
+const MATCH_OPTIONS = [
+  { value: 'substring', label: 'Подстрока' },
+  { value: 'word', label: 'Целое слово' },
+] as const;
 
 const matchTitle = { substring: 'подстрока', word: 'целое слово' } as const;
 
@@ -56,32 +66,18 @@ function AddForm() {
   return (
     <form className="stack" onSubmit={submit} aria-label="Новый паттерн">
       <FormRow className="form-md">
-        <FormField label="Тип">
-          {(field) => (
-            <select
-              {...field}
-              className="input"
-              value={kind}
-              onChange={(e) => setKind(e.target.value as typeof kind)}
-            >
-              <option value="include">Считать клубом Сбера</option>
-              <option value="exclude">Стоп-лист</option>
-            </select>
-          )}
-        </FormField>
-        <FormField label="Совпадение">
-          {(field) => (
-            <select
-              {...field}
-              className="input"
-              value={match}
-              onChange={(e) => setMatch(e.target.value as typeof match)}
-            >
-              <option value="substring">Подстрока</option>
-              <option value="word">Целое слово</option>
-            </select>
-          )}
-        </FormField>
+        <SelectField
+          label="Тип"
+          value={kind}
+          onChange={(value) => setKind(value as typeof kind)}
+          options={KIND_OPTIONS}
+        />
+        <SelectField
+          label="Совпадение"
+          value={match}
+          onChange={(value) => setMatch(value as typeof match)}
+          options={MATCH_OPTIONS}
+        />
         <FormField label="Паттерн">
           {(field) => (
             <input
