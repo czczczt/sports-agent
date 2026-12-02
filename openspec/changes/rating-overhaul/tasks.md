@@ -5,14 +5,14 @@
 
 ## 1. Track A — Backend (`app/`, `migrations/`, `tests/`)
 
-- [ ] 1.1 Миграция `20261202_30`: `athlete.excluded_at/excluded_by`, `not_employee→former` + `excluded_at`, пересоздание `web_result` (+`place_gender`, `age_group`, `place_age_group`), downgrade
-- [ ] 1.2 Статусы: enum `former`, переходы, отзыв сессий, блок входа; убрать 404 для `former`; `excluded` — 404 для обычных
-- [ ] 1.3 Эндпоинты `POST /api/admin/athletes/{id}/exclude` и `/restore` (только admin), аудит автора
-- [ ] 1.4 Рейтинг: `age_from/age_to`, `date_from/date_to`, `employee`, `club`, `employee_status` в трёх путях; удалить `age_group`; 422-валидации
-- [ ] 1.5 Privacy-воркер: grace от `excluded_at`
-- [ ] 1.6 Рекорды: `confirmed`-only + период, единая функция для `analytics`
-- [ ] 1.7 Места в схемах событий и спортсмена
-- [ ] 1.8 Тесты по каждому пункту, дописать в `stage0.yml`, `ruff`, `generate_types --check`
+- [x] 1.1 Миграция `20261202_30`: `athlete.excluded_at/excluded_by`, `not_employee→former` + `excluded_at`, пересоздание `web_result` (+`place_gender`, `age_group`, `place_age_group`), downgrade
+- [x] 1.2 Статусы: enum `former`, переходы, отзыв сессий, блок входа; убрать 404 для `former`; `excluded` — 404 для обычных
+- [x] 1.3 Эндпоинты `POST /api/admin/athletes/{id}/exclude` и `/restore` (только admin), аудит автора
+- [x] 1.4 Рейтинг: `age_from/age_to`, `date_from/date_to`, `employee`, `club`, `employee_status` в трёх путях; удалить `age_group`; 422-валидации
+- [x] 1.5 Privacy-воркер: grace от `excluded_at`
+- [x] 1.6 Рекорды: `confirmed`-only + период, единая функция для `analytics`
+- [x] 1.7 Места в схемах событий и спортсмена
+- [x] 1.8 Тесты по каждому пункту, дописать в `stage0.yml`, `ruff`, `generate_types --check`
 
 ## 2. Track B — Frontend: рейтинг (`features/rating`, `pages/rating`)
 
