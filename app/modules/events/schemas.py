@@ -118,6 +118,8 @@ class RaceProtocolItem(BaseModel):
     club_raw: str | None = None
     place_abs: int | None = None
     place_gender: int | None = None
+    place_age: int | None = None
+    age_group: str | None = None
     chip_time_s: float | None = None
     gun_time_s: float | None = None
     official_time_s: float | None = None

@@ -1,4 +1,4 @@
-"""P5: ночная задача сразу обезличивает новые строки not_employee в окне match_window_days."""
+"""P5: ночная задача сразу обезличивает новые строки исключённых из рейтинга в окне match_window_days."""
 
 import asyncio
 from datetime import UTC, datetime, timedelta
@@ -149,7 +149,7 @@ def test_postgres_new_rows_after_verdict_are_anonymized_old_and_outside_window_a
         )
         con.execute("INSERT INTO result_athlete(result_id, athlete_id) VALUES (10, 2), (11, 2), (12, 2)")
         con.execute(
-            "UPDATE athlete SET employee_status='not_employee', not_employee_since = now() - interval '5 days' "
+            "UPDATE athlete SET employee_status='former', excluded_at = now() - interval '5 days' "
             "WHERE id=2"
         )
         con.execute("UPDATE result SET created_at = now() - interval '6 days' WHERE id=2")

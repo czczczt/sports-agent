@@ -23,7 +23,7 @@ AUTOMATIC_SOURCE = SourceCode.russiarunning
 DISCOVERY_WINDOW = timedelta(days=30)
 LABELS = {
     "russiarunning": "RussiaRunning", "timerman": "Timerman", "legkovrace": "Гонка Легкова",
-    "pionercup": "Pioner Cup", "probeg": "ПроБЕГ", "ironstar": "IRONSTAR", "grom": "Grom",
+    "pionercup": "Pioner Cup", "probeg": "ПроБЕГ", "ironstar": "IRONSTAR", "ironstarsite": "IRONSTAR (iron-star.com)", "grom": "Grom",
     "russialoppet": "Russialoppet", "myrunstats": "MyRunStats", "resultszone": "Results.zone",
     "myfinish": "MyFinish", "toplist": "TopList", "tristats": "TriStats",
     "orgeo": "Orgeo", "racetime": "RaceTime",

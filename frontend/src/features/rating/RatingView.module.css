@@ -7,6 +7,7 @@
   flex-direction: column;
   gap: var(--space-20px);
   min-width: 0;
+  padding-bottom: calc(var(--btn-h-md) + var(--space-32px));
   color: var(--text-primary);
 }
 .ratingPageHead {
@@ -15,25 +16,38 @@
   gap: var(--space-8px);
   min-width: 0;
 }
-.ratingPageSubtitles {
-  display: grid;
-  gap: var(--space-4px);
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4px) var(--space-16px);
+}
+.ratingHint {
+  max-width: 64ch;
   color: var(--rating-muted);
   font-size: 14px;
   line-height: 1.45;
 }
-.ratingPageSubtitles p:last-child {
-  font-size: 13px;
-}
 .ratingSports {
   display: flex;
   gap: var(--space-24px);
+  margin-top: var(--space-8px);
   border-bottom: 1px solid var(--rating-line);
   overflow-x: auto;
   scrollbar-width: none;
 }
 .ratingSports::-webkit-scrollbar {
   display: none;
+}
+.formulaLink {
+  color: var(--brand-text);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.formulaLink:hover {
+  text-decoration: underline;
 }
 .ratingSport {
   display: inline-flex;
@@ -58,61 +72,10 @@
   font-weight: 600;
   border-bottom-color: var(--tab-active, var(--brand));
 }
-.ratingFilters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-12px) var(--space-16px);
-}
-.ratingFilters > :global(.field),
-.ratingFilter {
+.ratingLayout {
   display: flex;
   flex-direction: column;
-  gap: var(--space-6px);
-  min-width: 0;
-  flex: 0 1 220px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--rating-muted);
-}
-.ratingFilters > .ratingFilterGender {
-  flex: 0 0 auto;
-}
-.ratingFilters :global(.input) {
-  min-height: var(--control-h, 44px);
-  font-size: 15px;
-}
-.ratingFilters .segment {
-  display: flex;
-  width: 100%;
-  height: var(--control-h, 44px);
-  padding: var(--space-3px);
-}
-.ratingFilters .segment a {
-  display: inline-flex;
-  flex: 1 1 auto;
-  align-items: center;
-  justify-content: center;
-  padding: 0 var(--space-14px);
-}
-.asOfRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-8px);
-}
-.asOfRow :global(.btn) {
-  min-height: var(--control-h-sm, 36px);
-}
-.asOfHint {
-  font-size: 12px;
-  font-weight: 400;
-}
-.ratingLayout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 216px;
   gap: var(--space-16px);
-  align-items: start;
 }
 .ratingLayout[aria-busy='true'] {
   opacity: 0.65;
@@ -174,30 +137,22 @@
   text-decoration: none;
   overflow-wrap: anywhere;
 }
-.ratingBirth {
-  display: block;
-  margin-top: var(--space-2px);
-  color: var(--rating-muted);
-  font-size: 12px;
-}
 .ratingBoardFooter {
   padding: var(--space-12px) var(--space-16px);
   border-top: 1px solid var(--rating-line);
   color: var(--rating-muted);
   font-size: 12px;
 }
-.ratingSidebar {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-12px);
-}
 .ratingSideCard {
-  padding: var(--space-16px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4px) var(--space-16px);
+  padding: var(--space-12px) var(--space-16px);
 }
 .ratingSideCardRank {
   display: block;
-  font: 700 42px var(--font-display);
-  margin: var(--space-6px) 0;
+  font: 700 32px var(--font-display);
 }
 .ratingSideCardMuted,
 .ratingSideCard p {
@@ -213,18 +168,6 @@
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;
-}
-.ratingSideCardTitleLink {
-  display: block;
-  color: var(--text-primary);
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.4;
-  text-decoration: none;
-  transition: color 0.15s ease;
-}
-.ratingSideCardTitleLink:hover {
-  color: var(--brand-text);
 }
 .ratingTable tbody tr:global(.me-row),
 .ratingTable tbody tr:global(.me-row):hover {
@@ -249,6 +192,108 @@
   color: var(--rating-muted);
   font-weight: 500;
 }
+.filterBar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16px);
+  padding: var(--space-16px);
+  background: var(--rating-surface);
+  border: 1px solid var(--rating-line);
+  border-radius: var(--radius);
+}
+.filterRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-12px) var(--space-24px);
+}
+.ratingFilter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6px);
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--rating-muted);
+}
+.filterRow > :global(.field) {
+  min-width: 0;
+  flex: 0 1 200px;
+}
+.filterBar :global(.input) {
+  min-height: var(--btn-h-md);
+  font-size: 15px;
+}
+.ageGroup {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8px);
+}
+.ageField {
+  width: 72px;
+}
+.ageGroup input[aria-invalid='true'] {
+  border-color: var(--status-error);
+}
+.fieldError {
+  color: var(--status-error);
+  font-size: 12px;
+  font-weight: 500;
+}
+.resetButton {
+  margin-left: auto;
+}
+.periodCaption {
+  color: var(--rating-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.athleteCell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4px) var(--space-8px);
+}
+.mobileMeta {
+  display: none;
+  margin-top: var(--space-2px);
+  color: var(--rating-muted);
+  font-size: 12px;
+}
+.formerRow td {
+  opacity: 0.55;
+}
+.formerRow td:nth-child(5),
+.formerRow td:nth-child(1) {
+  opacity: 0.8;
+}
+.formerRow .ratingAthlete {
+  color: var(--text-muted);
+}
+.formerBadge {
+  flex: none;
+  padding: 1px var(--space-6px);
+  border: 1px solid var(--rating-line);
+  border-radius: 999px;
+  color: var(--rating-muted);
+  background: var(--surface-2);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.formerRow .formerBadge {
+  opacity: 1;
+}
+.ratingTable td:nth-child(5) {
+  font-size: 16px;
+}
+.ratingTable tbody tr:global(.me-row) .ratingAthlete {
+  color: var(--text-primary);
+}
+.colClub {
+  color: var(--rating-muted);
+  overflow-wrap: anywhere;
+}
 @media (max-width: 760px) {
   .ratingPage {
     gap: var(--space-16px);
@@ -256,31 +301,27 @@
   .ratingSports {
     gap: var(--space-20px);
   }
-  .ratingFilters {
+  .filterBar {
+    padding: var(--space-12px);
+  }
+  .filterRow {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-12px);
   }
-  .ratingFilters > :global(.field),
-  .ratingFilter {
-    flex: none;
-  }
-  .ratingFilters > .ratingFilterGender,
-  .ratingFilters > .ratingFilterWide {
-    grid-column: 1 / -1;
-  }
-  .ratingLayout {
-    display: block;
-  }
-  .ratingSidebar {
-    margin-top: var(--space-12px);
+  .resetButton {
+    margin-left: 0;
+    justify-self: start;
   }
   .ratingTable th,
   .ratingTable td {
     padding: var(--space-10px) var(--space-12px);
   }
-  .ratingTable th:nth-child(4),
-  .ratingTable td:nth-child(4) {
+  .colBirth,
+  .colClub {
     display: none;
+  }
+  .mobileMeta {
+    display: block;
   }
 }

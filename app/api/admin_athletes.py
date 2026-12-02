@@ -4,7 +4,7 @@
 - Просмотр и детальная карточка спортсмена со всеми ПДн и статусами;
 - Ручное создание спортсмена;
 - Редактирование карточки спортсмена (ФИО, ДР, статус сотрудника, hidden, даты работы);
-- При переводе в not_employee: установка employee_until и авто-блокировка связанной учётки;
+- При переводе в former: установка employee_until и авто-блокировка связанной учётки;
 - Импорт спортсменов из CSV / XLSX списков с сопоставлением.
 """
 
@@ -19,7 +19,7 @@ from typing import Any
 
 from fastapi import APIRouter, File, HTTPException, Query, Response, UploadFile, status
 
-from app.api.auth import CaptainOrAdminDep
+from app.api.auth import AdminDep, CaptainOrAdminDep
 from app.core.names import norm_name
 from app.core.pagination import PAGE_HEADERS_RESPONSES, set_page_headers
 from app.core.postgres import SessionDep
@@ -28,14 +28,16 @@ from app.modules.athletes.schemas import (
     AdminAthleteCreate,
     AdminAthleteDetail,
     AdminAthleteUpdate,
+    AthleteExclusionResponse,
     RosterAmbiguous,
     RosterImportResult,
 )
+from app.modules.athletes.web_repository import EXCLUDED_AT_ISO_SQL
 from app.modules.auth.service import revoke_user_sessions
 from app.modules.matching.jobs import enqueue_relink
 from app.modules.matching.matcher import RowInfo
 from app.modules.matching.roster import load_thresholds, match_roster_row
-from app.modules.privacy.service import not_employee_since_set, not_employee_transition_action
+from app.modules.privacy.service import not_employee_transition_action
 from app.modules.rating.calculator import SPORT_SQL
 from parser_running.normalize import format_display_name
 
@@ -96,6 +98,7 @@ class AdminAthletesRepository(ReadRepository):
                    a.employee_since::text AS employee_since,
                    a.employee_until::text AS employee_until,
                    a.is_hidden, a.starts_count, a.results_count,
+                   {EXCLUDED_AT_ISO_SQL} AS excluded_at,
                    u.id AS linked_user_id, u.username AS linked_username
             FROM athlete a
             LEFT JOIN app_user u ON u.athlete_id = a.id
@@ -106,13 +109,14 @@ class AdminAthletesRepository(ReadRepository):
         return await self.rows(sql, params)
 
     async def get_athlete_detail(self, athlete_id: int) -> dict[str, Any] | None:
-        sql = """
+        sql = f"""
             SELECT a.id, a.display_name, a.first_name, a.last_name, a.middle_name,
                    a.birth_date::text AS birth_date, a.birth_year, a.gender,
                    a.city, a.club, a.employee_status,
                    a.employee_since::text AS employee_since,
                    a.employee_until::text AS employee_until,
                    a.is_hidden, a.starts_count, a.results_count,
+                   {EXCLUDED_AT_ISO_SQL} AS excluded_at,
                    u.id AS linked_user_id, u.username AS linked_username
             FROM athlete a
             LEFT JOIN app_user u ON u.athlete_id = a.id
@@ -146,14 +150,13 @@ class AdminAthletesRepository(ReadRepository):
                 display_name, first_name, last_name, middle_name,
                 birth_date, birth_year, gender, city, club,
                 employee_status, employee_since, employee_until,
-                is_hidden, name_key, created_at, not_employee_since
+                is_hidden, name_key, created_at
             )
             VALUES (
                 :display_name, :first_name, :last_name, :middle_name,
                 :birth_date, :birth_year, :gender, :city, :club,
                 :employee_status, :employee_since, :employee_until,
-                :is_hidden, :name_key, NOW(),
-                CASE WHEN CAST(:employee_status AS varchar) = 'not_employee' THEN now() END
+                :is_hidden, :name_key, NOW()
             )
             RETURNING id
             """,
@@ -183,7 +186,6 @@ class AdminAthletesRepository(ReadRepository):
             set_clauses.append(f"{k} = :{k}")
             params[k] = v
         if "employee_status" in updates:
-            set_clauses.append(not_employee_since_set("employee_status"))
             set_clauses.append("review_reason = NULL")
 
         if not set_clauses:
@@ -191,6 +193,18 @@ class AdminAthletesRepository(ReadRepository):
 
         sql = f"UPDATE athlete SET {', '.join(set_clauses)} WHERE id = :athlete_id"
         await self.execute(sql, params)
+
+    async def set_excluded(self, athlete_id: int, user_id: int | None, excluded: bool) -> dict[str, Any]:
+        return await self.row(
+            f"""
+            UPDATE athlete
+            SET excluded_at = CASE WHEN :excluded THEN COALESCE(excluded_at, now()) END,
+                excluded_by = CASE WHEN :excluded THEN COALESCE(excluded_by, :user_id) END
+            WHERE id = :athlete_id
+            RETURNING {EXCLUDED_AT_ISO_SQL} AS excluded_at
+            """,
+            {"athlete_id": athlete_id, "user_id": user_id, "excluded": excluded},
+        )
 
     async def get_linked_users(self, athlete_id: int) -> list[dict[str, Any]]:
         return await self.rows(
@@ -238,7 +252,7 @@ async def list_admin_athletes(
     session: SessionDep,
     response: Response,
     query: str | None = Query(None, description="Поиск по ФИО"),
-    employee_status: str | None = Query(None, description="Фильтр по статусу сотрудника (presumed, confirmed, not_employee)"),
+    employee_status: str | None = Query(None, description="Фильтр по статусу сотрудника (presumed, confirmed, former)"),
     is_hidden: bool | None = Query(None, description="Фильтр по флагу скрытия"),
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
@@ -376,8 +390,7 @@ async def update_admin_athlete(
     new_status = raw_data.get("employee_status")
     if new_status:
         updates["employee_status"] = new_status
-        # При переводе в not_employee по СПЕКЕ §5: ставим employee_until = today, если не задано
-        if new_status == "not_employee":
+        if new_status == "former":
             if not updates.get("employee_until") and not existing.get("employee_until"):
                 updates["employee_until"] = datetime.now(UTC).date()
 
@@ -394,8 +407,7 @@ async def update_admin_athlete(
             diff={"old_status": old_status, "new_status": new_status, "moderator": current_user.username},
         )
 
-    # При переводе в not_employee: автоматически блокируем связанную учётку (SPEC §5, §8.7)
-    if new_status == "not_employee" and old_status != "not_employee":
+    if new_status == "former" and old_status != "former":
         if current_user.role == "captain":
             await repo.log_audit(
                 user_id=current_user.id,
@@ -405,7 +417,7 @@ async def update_admin_athlete(
                 diff={
                     "athlete_name": existing["display_name"],
                     "old_status": old_status,
-                    "new_status": "not_employee",
+                    "new_status": "former",
                     "moderator": current_user.username,
                     "moderator_role": "captain",
                     "comment": raw_data.get("comment"),
@@ -535,8 +547,8 @@ async def import_athletes_roster(
             elif kl in ("клуб", "club"):
                 club_val = vs
             elif kl in ("статус", "employee_status"):
-                if vs in ("presumed", "confirmed", "not_employee"):
-                    emp_status = vs
+                if vs in ("presumed", "confirmed", "former", "not_employee"):
+                    emp_status = "former" if vs == "not_employee" else vs
 
         if not last_name or not first_name:
             errors.append(f"Строка {line_num}: Не указаны фамилия или имя")
@@ -626,3 +638,31 @@ async def import_athletes_roster(
         ambiguous=ambiguous,
         errors=errors,
     )
+
+
+@router.post("/{athlete_id}/exclude", response_model=AthleteExclusionResponse)
+async def exclude_athlete_endpoint(athlete_id: int, current_user: AdminDep, session: SessionDep):
+    """Убирает спортсмена из рейтинга и публичных выдач без удаления данных (только админ)."""
+    return await _set_exclusion(session, athlete_id, current_user, excluded=True)
+
+
+@router.post("/{athlete_id}/restore", response_model=AthleteExclusionResponse)
+async def restore_athlete_endpoint(athlete_id: int, current_user: AdminDep, session: SessionDep):
+    """Возвращает исключённого спортсмена в рейтинг и сбрасывает таймер анонимизации (только админ)."""
+    return await _set_exclusion(session, athlete_id, current_user, excluded=False)
+
+
+async def _set_exclusion(session, athlete_id: int, current_user, *, excluded: bool) -> AthleteExclusionResponse:
+    repo = AdminAthletesRepository(session)
+    if not await repo.get_athlete_detail(athlete_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Спортсмен не найден")
+    row = await repo.set_excluded(athlete_id, current_user.id if excluded else None, excluded)
+    await repo.log_audit(
+        user_id=current_user.id,
+        action="exclude_athlete" if excluded else "restore_athlete",
+        entity="athlete",
+        entity_id=athlete_id,
+        diff={"moderator": current_user.username},
+    )
+    await session.commit()
+    return AthleteExclusionResponse(athlete_id=athlete_id, excluded_at=row["excluded_at"])

@@ -20,7 +20,7 @@ from app.api.auth import CaptainOrAdminDep
 from app.core.postgres import SessionDep
 from app.core.repository import ReadRepository
 from app.modules.auth.service import revoke_user_sessions
-from app.modules.privacy.service import not_employee_since_set, not_employee_transition_action
+from app.modules.privacy.service import not_employee_transition_action
 from app.modules.rating.calculator import SPORT_SQL
 from app.modules.rating.recalculation import get_unverified_queue
 from app.modules.rating.schemas import VerifyQueueDecision, VerifyQueueDecisionResponse, VerifyQueueItem
@@ -37,9 +37,9 @@ class VerifyQueueRepository(ReadRepository):
 
     async def update_employee_status(self, athlete_id: int, new_status: str):
         await self.execute(
-            f"""
+            """
             UPDATE athlete
-            SET employee_status = :new_status, review_reason = NULL, {not_employee_since_set("new_status")}
+            SET employee_status = :new_status, review_reason = NULL
             WHERE id = :athlete_id
             """,
             {"athlete_id": athlete_id, "new_status": new_status},
@@ -190,7 +190,7 @@ async def decide_verify_queue_item(
 
     auto_blocked = False
     # При not_employee автоматически блокируем связанную учётную запись (SPEC §5, §8.7)
-    if new_status == "not_employee":
+    if new_status == "former":
         if current_user.role == "captain":
             await repo.log_audit(
                 user_id=current_user.id,
@@ -200,7 +200,7 @@ async def decide_verify_queue_item(
                 diff={
                     "athlete_name": athlete["display_name"],
                     "old_status": old_status,
-                    "new_status": "not_employee",
+                    "new_status": "former",
                     "moderator": current_user.username,
                     "moderator_role": "captain",
                     "comment": decision.comment,

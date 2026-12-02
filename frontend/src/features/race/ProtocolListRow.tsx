@@ -29,6 +29,10 @@ export function ProtocolListRow({ r, isMe }: ProtocolListRowProps): React.JSX.El
             .filter(Boolean)
             .join(' · ')}
         </div>
+        <div className="list-row__meta num">
+          пол {r.place_gender || '—'} · возраст {r.place_age || '—'}
+          {!!r.place_age && r.age_group && ` (${r.age_group})`}
+        </div>
         {!!r.splits?.length && (
           <Disclosure summary="Сплиты">
             <SplitsList splits={r.splits} />

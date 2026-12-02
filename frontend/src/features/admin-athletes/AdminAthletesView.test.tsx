@@ -25,6 +25,7 @@ const athlete = {
   results_count: 3,
   linked_user_id: null,
   linked_username: null,
+  excluded_at: null,
 };
 
 it('капитан ищет и фильтрует спортсменов, параметры уходят в API и URL', async () => {
@@ -40,7 +41,6 @@ it('капитан ищет и фильтрует спортсменов, пар
   expect(queries[0]).toContain('employee_status=confirmed');
 
   await userEvent.type(screen.getByLabelText('Поиск по имени'), 'Иванов');
-  await userEvent.click(screen.getByRole('button', { name: 'Найти' }));
   await waitFor(() =>
     expect(queries.some((q) => q.includes('query=%D0%98%D0%B2%D0%B0%D0%BD%D0%BE%D0%B2'))).toBe(true),
   );
@@ -49,14 +49,14 @@ it('капитан ищет и фильтрует спортсменов, пар
   await waitFor(() => expect(queries.some((q) => q.includes('is_hidden=true'))).toBe(true));
 });
 
-it('перевод в «не сотрудник» требует подтверждения и отправляет PATCH', async () => {
+it('перевод в «бывшие» требует подтверждения и отправляет PATCH', async () => {
   let patch: unknown = null;
   server.use(
     http.get(`${API}/api/admin/athletes`, () => HttpResponse.json([athlete])),
     http.get(`${API}/api/admin/athletes/11`, () => HttpResponse.json(athlete)),
     http.patch(`${API}/api/admin/athletes/11`, async ({ request }) => {
       patch = await request.json();
-      return HttpResponse.json({ ...athlete, employee_status: 'not_employee' });
+      return HttpResponse.json({ ...athlete, employee_status: 'former' });
     }),
   );
   renderAs('captain', <AdminAthletesView />);
@@ -64,8 +64,8 @@ it('перевод в «не сотрудник» требует подтвер�
   const form = await screen.findByRole('form', { name: 'Спортсмен Иванов Иван' });
   expect(within(form).queryByRole('alert')).toBeNull();
 
-  await choose(within(form).getByRole('combobox', { name: 'Статус сотрудника' }), 'Не сотрудник');
-  expect((await within(form).findByRole('alert')).textContent).toContain('Перевод в «не сотрудник»');
+  await choose(within(form).getByRole('combobox', { name: 'Статус сотрудника' }), 'Бывший сотрудник');
+  expect((await within(form).findByRole('alert')).textContent).toContain('Перевод в «бывшие»');
   const save = within(form).getByRole('button', { name: 'Сохранить' }) as HTMLButtonElement;
   expect(save.disabled).toBe(true);
 
@@ -73,7 +73,7 @@ it('перевод в «не сотрудник» требует подтвер�
   expect(save.disabled).toBe(false);
   await userEvent.click(save);
   await waitFor(() => expect(patch).not.toBeNull());
-  expect(patch).toMatchObject({ employee_status: 'not_employee', first_name: 'Иван', last_name: 'Иванов' });
+  expect(patch).toMatchObject({ employee_status: 'former', first_name: 'Иван', last_name: 'Иванов' });
 });
 
 it('создаёт спортсмена через POST', async () => {
@@ -166,4 +166,56 @@ it('последняя страница: Вперёд заблокирован �
   renderAs('captain', <AdminAthletesView />);
   await screen.findByText('1–50 из 50');
   expect((screen.getByRole('button', { name: 'Вперёд' }) as HTMLButtonElement).disabled).toBe(true);
+});
+
+function mockDetail(over: Record<string, unknown>) {
+  server.use(
+    http.get(`${API}/api/admin/athletes`, () => HttpResponse.json([{ ...athlete, ...over }])),
+    http.get(`${API}/api/admin/athletes/11`, () => HttpResponse.json({ ...athlete, ...over })),
+  );
+}
+
+it('админ убирает спортсмена из рейтинга после подтверждения', async () => {
+  let excluded = false;
+  mockDetail({});
+  server.use(
+    http.post(`${API}/api/admin/athletes/11/exclude`, () => {
+      excluded = true;
+      return HttpResponse.json({ athlete_id: 11, excluded_at: '2026-12-01T00:00:00Z' });
+    }),
+  );
+  renderAs('admin', <AdminAthletesView />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Изменить Иванов Иван' }));
+  const form = await screen.findByRole('form', { name: 'Спортсмен Иванов Иван' });
+  await userEvent.click(within(form).getByRole('button', { name: 'Убрать из рейтинга' }));
+  expect(excluded).toBe(false);
+  const dialog = await screen.findByRole('dialog');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Убрать' }));
+  await waitFor(() => expect(excluded).toBe(true));
+});
+
+it('админ возвращает убранного спортсмена, метка видна', async () => {
+  let restored = false;
+  mockDetail({ excluded_at: '2026-12-01T00:00:00Z' });
+  server.use(
+    http.post(`${API}/api/admin/athletes/11/restore`, () => {
+      restored = true;
+      return HttpResponse.json({ athlete_id: 11, excluded_at: null });
+    }),
+  );
+  renderAs('admin', <AdminAthletesView />);
+  expect(await screen.findByText('убран из рейтинга')).toBeTruthy();
+  await userEvent.click(screen.getByRole('button', { name: 'Изменить Иванов Иван' }));
+  const form = await screen.findByRole('form', { name: 'Спортсмен Иванов Иван' });
+  expect(within(form).getByRole('status').textContent).toContain('Убран из рейтинга');
+  await userEvent.click(within(form).getByRole('button', { name: 'Вернуть в рейтинг' }));
+  await waitFor(() => expect(restored).toBe(true));
+});
+
+it('капитан не видит кнопок удаления из рейтинга', async () => {
+  mockDetail({});
+  renderAs('captain', <AdminAthletesView />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Изменить Иванов Иван' }));
+  const form = await screen.findByRole('form', { name: 'Спортсмен Иванов Иван' });
+  expect(within(form).queryByRole('button', { name: /рейтинг/ })).toBeNull();
 });

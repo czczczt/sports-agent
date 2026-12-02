@@ -47,7 +47,7 @@ it('показывает кандидата с разбивкой и отпра�
   );
   renderAs('admin', <LinkModeration />);
   expect(await screen.findByText('82%')).toBeTruthy();
-  expect(screen.getByText(/Год рождения: 50%/)).toBeTruthy();
+  expect(screen.getByText(/Год: 50%/)).toBeTruthy();
   await userEvent.click(screen.getByRole('button', { name: 'Это он' }));
   await waitFor(() => expect(decisions).toEqual([{ action: 'confirm', athlete_id: 11 }]));
 });
@@ -62,7 +62,38 @@ it('групповое действие отправляет выбранные 
     }),
   );
   renderAs('admin', <LinkModeration />);
-  await userEvent.click(await screen.findByRole('checkbox'));
+  await userEvent.click(await screen.findByRole('checkbox', { name: /Выбрать строку/ }));
   await userEvent.click(screen.getByRole('button', { name: /Отклонить \(1\)/ }));
   await waitFor(() => expect(bodies).toEqual([{ ids: [7], action: 'reject' }]));
+});
+
+it('«Другой спортсмен» раскрывает поле ID и отправляет решение', async () => {
+  const decisions: unknown[] = [];
+  server.use(
+    http.get(`${API}/api/admin/link-moderation`, () => HttpResponse.json([proposal])),
+    http.post(`${API}/api/admin/link-moderation/7/decision`, async ({ request }) => {
+      decisions.push(await request.json());
+      return HttpResponse.json({ id: 7, status: 'resolved', athlete_id: 99 });
+    }),
+  );
+  renderAs('admin', <LinkModeration />);
+  expect(screen.queryByLabelText('ID другого спортсмена')).toBeNull();
+  await userEvent.click(await screen.findByRole('button', { name: 'Другой спортсмен' }));
+  const confirm = screen.getByRole('button', { name: 'Подтвердить' });
+  expect((confirm as HTMLButtonElement).disabled).toBe(true);
+  await userEvent.type(screen.getByLabelText('ID другого спортсмена'), '99');
+  await userEvent.click(confirm);
+  await waitFor(() => expect(decisions).toEqual([{ action: 'other', athlete_id: 99 }]));
+});
+
+it('панель пакетных действий неактивна без выбора и показывает счётчик после выбора', async () => {
+  server.use(http.get(`${API}/api/admin/link-moderation`, () => HttpResponse.json([proposal])));
+  renderAs('admin', <LinkModeration />);
+  const best = await screen.findByRole('button', { name: /Подтвердить лучших \(0\)/ });
+  expect((best as HTMLButtonElement).disabled).toBe(true);
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Выбрать все' }));
+  expect((screen.getByRole('button', { name: /Создать новых \(1\)/ }) as HTMLButtonElement).disabled).toBe(
+    false,
+  );
+  expect(screen.getByText('Выбрано: 1')).toBeTruthy();
 });

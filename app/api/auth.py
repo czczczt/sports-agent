@@ -211,7 +211,7 @@ async def get_auth_context(
 
     if user_row["athlete_id"]:
         emp_status = await conn.athlete_employee_status(user_row["athlete_id"])
-        if emp_status == "not_employee":
+        if emp_status == "former":
             await conn.block_user(user_row["id"])
             await conn.revoke_user_sessions(user_row["id"], "not_employee")
             await conn.log_audit(
@@ -388,7 +388,7 @@ async def login(
 
     if user_row["athlete_id"]:
         emp_status = await conn.login_employee_status(user_row["athlete_id"])
-        if emp_status == "not_employee":
+        if emp_status == "former":
             await conn.block_login_user(user_row["id"])
             await conn.revoke_user_sessions(user_row["id"], "not_employee")
             await conn.log_audit(

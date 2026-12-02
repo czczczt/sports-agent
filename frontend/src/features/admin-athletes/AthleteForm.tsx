@@ -1,8 +1,10 @@
 import type { AdminAthlete } from '@/shared/api';
-import { Checkbox, SelectField } from '@/shared/ui';
+import { dateRu } from '@/shared/lib';
+import { useAuth } from '@/shared/session';
+import { Button, Checkbox, DateInput, Modal, SelectField } from '@/shared/ui';
 import { useState, type FormEvent } from 'react';
 import { employeeStatusOptions, genderOptions } from './options';
-import { useCreateAthlete, useUpdateAthlete } from './useAdminAthletes';
+import { useAthleteExclusion, useCreateAthlete, useUpdateAthlete } from './useAdminAthletes';
 
 interface AthleteFormProps {
   athlete: AdminAthlete | null;
@@ -29,7 +31,11 @@ export function AthleteForm({ athlete, onClose, onSaved }: AthleteFormProps): Re
   const create = useCreateAthlete();
   const update = useUpdateAthlete(athlete?.id ?? 0);
   const mutation = athlete ? update : create;
-  const demoting = status === 'not_employee' && athlete?.employee_status !== 'not_employee';
+  const demoting = status === 'former' && athlete?.employee_status !== 'former';
+  const { isAdmin } = useAuth();
+  const { exclude, restore } = useAthleteExclusion(athlete?.id ?? 0);
+  const [confirmingExclude, setConfirmingExclude] = useState(false);
+  const exclusionError = exclude.error ?? restore.error;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -86,15 +92,15 @@ export function AthleteForm({ athlete, onClose, onSaved }: AthleteFormProps): Re
         {text('Фамилия', lastName, setLastName, true)}
         {text('Имя', firstName, setFirstName, true)}
         {text('Отчество', middleName, setMiddleName)}
-        <label className="field">
-          Дата рождения
-          <input
-            type="date"
-            className="input input--sm"
+        <div className="field">
+          <label htmlFor="athlete-birth-date">Дата рождения</label>
+          <DateInput
+            id="athlete-birth-date"
+            calendarLabel="Открыть календарь: дата рождения"
             value={birthDate}
-            onChange={(e) => setBirthDate(e.target.value)}
+            onChange={setBirthDate}
           />
-        </label>
+        </div>
         <SelectField label="Пол" name="gender" value={gender} onChange={setGender} options={genderOptions} />
         {text('Город', city, setCity)}
         {text('Клуб', club, setClub)}
@@ -105,32 +111,32 @@ export function AthleteForm({ athlete, onClose, onSaved }: AthleteFormProps): Re
           onChange={setStatus}
           options={employeeStatusOptions}
         />
-        <label className="field">
-          Сотрудник с
-          <input
-            type="date"
-            className="input input--sm"
+        <div className="field">
+          <label htmlFor="athlete-since">Сотрудник с</label>
+          <DateInput
+            id="athlete-since"
+            calendarLabel="Открыть календарь: сотрудник с"
             value={since}
-            onChange={(e) => setSince(e.target.value)}
+            onChange={setSince}
           />
-        </label>
-        <label className="field">
-          Сотрудник до
-          <input
-            type="date"
-            className="input input--sm"
+        </div>
+        <div className="field">
+          <label htmlFor="athlete-until">Сотрудник до</label>
+          <DateInput
+            id="athlete-until"
+            calendarLabel="Открыть календарь: сотрудник до"
             value={until}
-            onChange={(e) => setUntil(e.target.value)}
+            onChange={setUntil}
           />
-        </label>
+        </div>
       </div>
       <Checkbox className="admin-check" checked={hidden} onChange={(e) => setHidden(e.target.checked)}>
         Скрыть из рейтинга
       </Checkbox>
       {demoting && (
         <div className="admin-notice" data-error role="alert">
-          Перевод в «не сотрудник» исключит спортсмена из рейтинга сотрудников, действие попадёт в журнал
-          администратора.
+          Перевод в «бывшие» заблокирует вход связанного пользователя; спортсмен останется в рейтинге,
+          действие попадёт в журнал администратора.
           <Checkbox
             className="admin-check"
             checked={confirmed}
@@ -138,6 +144,16 @@ export function AthleteForm({ athlete, onClose, onSaved }: AthleteFormProps): Re
           >
             Подтверждаю перевод
           </Checkbox>
+        </div>
+      )}
+      {athlete?.excluded_at && (
+        <div className="admin-notice" role="status">
+          Убран из рейтинга {dateRu(athlete.excluded_at)}
+        </div>
+      )}
+      {exclusionError && (
+        <div className="admin-notice" data-error role="alert">
+          {exclusionError.message}
         </div>
       )}
       {mutation.error && (
@@ -161,7 +177,35 @@ export function AthleteForm({ athlete, onClose, onSaved }: AthleteFormProps): Re
         <button type="button" className="btn btn--sm btn--ghost" onClick={onClose}>
           Закрыть
         </button>
+        {athlete && isAdmin && !athlete.excluded_at && (
+          <Button size="sm" variant="ghost" onClick={() => setConfirmingExclude(true)}>
+            Убрать из рейтинга
+          </Button>
+        )}
+        {athlete && isAdmin && athlete.excluded_at && (
+          <Button size="sm" variant="ghost" loading={restore.isPending} onClick={() => restore.mutate()}>
+            Вернуть в рейтинг
+          </Button>
+        )}
       </div>
+      <Modal open={confirmingExclude} onClose={() => setConfirmingExclude(false)} title="Убрать из рейтинга?">
+        <p>
+          {athlete?.display_name} исчезнет из рейтинга и публичных выдач. Данные и результаты сохранятся,
+          спортсмена можно вернуть.
+        </p>
+        <div className="admin-actions">
+          <Button
+            variant="primary"
+            loading={exclude.isPending}
+            onClick={() => exclude.mutate(undefined, { onSettled: () => setConfirmingExclude(false) })}
+          >
+            Убрать
+          </Button>
+          <Button variant="ghost" onClick={() => setConfirmingExclude(false)}>
+            Отмена
+          </Button>
+        </div>
+      </Modal>
     </form>
   );
 }

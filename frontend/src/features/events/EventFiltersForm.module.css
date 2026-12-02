@@ -1,19 +1,25 @@
+.filters {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  gap: var(--space-12px);
+}
+
 .filters :global(.input) {
-  min-height: var(--control-h, 44px);
+  min-height: var(--btn-h-md);
+  height: var(--btn-h-md);
   font-size: 15px;
 }
 
 .actions {
-  flex-wrap: nowrap;
+  display: flex;
   gap: var(--space-8px);
-}
-
-.button {
-  min-height: var(--control-h, 44px);
   white-space: nowrap;
 }
 
 @media (760px < width <= 74rem) {
+  .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .actions {
     grid-column: 1 / -1;
     justify-content: flex-end;
@@ -21,8 +27,15 @@
 }
 
 @media (max-width: 760px) {
+  .filters {
+    grid-template-columns: 1fr;
+  }
+
   .actions {
     flex-direction: column;
-    align-items: stretch;
+  }
+
+  .actions > * {
+    width: 100%;
   }
 }

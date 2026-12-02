@@ -2,7 +2,7 @@ import { ApiError } from '@/shared/api';
 import type { components } from '@/shared/api';
 import { hms } from '@/shared/lib';
 import { useId, useState } from 'react';
-import { FileInput } from '@/shared/ui';
+import { FileInput, SelectField } from '@/shared/ui';
 import { useConfirmImport, usePreviewImport } from './useAdminRaces';
 
 type Preview = components['schemas']['ManualImportPreview'];
@@ -24,6 +24,11 @@ const FIELD_LABELS: Record<string, string> = {
   status: 'Статус',
   external_participant_id: 'Внешний ID участника',
 };
+
+const FIELD_OPTIONS = [
+  { value: '', label: 'Не использовать' },
+  ...Object.entries(FIELD_LABELS).map(([value, label]) => ({ value, label })),
+];
 
 const DRAFT_EXPIRED = 'Черновик истёк. Выберите файл и загрузите его заново.';
 
@@ -189,19 +194,13 @@ export function ManualImport({ raceId }: { raceId: number }): React.JSX.Element 
                   <tr key={column}>
                     <td>{column}</td>
                     <td>
-                      <select
-                        className="input input--sm"
-                        aria-label={`Поле для колонки ${column}`}
+                      <SelectField
+                        hideLabel
+                        label={`Поле для колонки ${column}`}
                         value={mapping[column] ?? ''}
-                        onChange={(e) => setMapping({ ...mapping, [column]: e.target.value })}
-                      >
-                        <option value="">Не использовать</option>
-                        {Object.entries(FIELD_LABELS).map(([value, label]) => (
-                          <option key={value} value={value}>
-                            {label}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(value) => setMapping({ ...mapping, [column]: value })}
+                        options={FIELD_OPTIONS}
+                      />
                     </td>
                   </tr>
                 ))}

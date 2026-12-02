@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Checkbox } from '@/shared/ui';
+import { Button, Checkbox } from '@/shared/ui';
 import type { CollectionSource, CollectionStartRequest } from './api';
 import styles from './AdminCollectionView.module.css';
 
@@ -88,7 +88,7 @@ export function CollectionForm({
           <details className={styles.codes}>
             <summary>Указать известные коды стартов</summary>
             <p className="small muted">Введи коды через запятую или пробел.</p>
-            <div className={styles.columns}>
+            <div className={`${styles.columns} form-md`}>
               {sources
                 .filter(({ enabled }) => enabled)
                 .map(({ code, label }) => (
@@ -96,7 +96,7 @@ export function CollectionForm({
                     Коды стартов · {label}
                     <input
                       type="text"
-                      className="input input--sm"
+                      className="input"
                       value={codes[code] ?? ''}
                       disabled={excluded.has(code)}
                       onChange={({ target }) => {
@@ -115,13 +115,14 @@ export function CollectionForm({
           {error}
         </p>
       )}
-      <button
+      <Button
         type="submit"
-        className={`btn btn--primary ${styles.action}`}
+        variant="primary"
+        className={styles.action}
         disabled={starting || selected.length === 0}
       >
         {starting ? 'Запускаем сбор…' : 'Обновить данные'}
-      </button>
+      </Button>
     </form>
   );
 }

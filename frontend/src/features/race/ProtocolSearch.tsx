@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react';
+import { useDebouncedValue } from '@/shared/hooks';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import styles from './ProtocolSearch.module.css';
 
@@ -10,12 +11,21 @@ interface ProtocolSearchProps {
 
 export function ProtocolSearch({ initial, onSearch, resetTo }: ProtocolSearchProps): React.JSX.Element {
   const [value, setValue] = useState(initial);
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    onSearch(value.trim());
-  };
+  const debounced = useDebouncedValue(value).trim();
+
+  useEffect(() => setValue(initial), [initial]);
+  useEffect(() => {
+    if (debounced !== initial) onSearch(debounced);
+    // почему: срабатывать только на ввод пользователя, а не на смену URL
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debounced]);
+
   return (
-    <form className={['form-inline', styles.form].join(' ')} role="search" onSubmit={submit}>
+    <form
+      className={['form-inline', styles.form].join(' ')}
+      role="search"
+      onSubmit={(e) => e.preventDefault()}
+    >
       <label className="sr-only" htmlFor="protocol-search">
         Поиск в протоколе
       </label>
@@ -28,9 +38,6 @@ export function ProtocolSearch({ initial, onSearch, resetTo }: ProtocolSearchPro
         onChange={(e) => setValue(e.target.value)}
         placeholder="Фамилия или номер"
       />
-      <button type="submit" className={['btn btn--primary', styles.button].join(' ')}>
-        Найти
-      </button>
       {initial && (
         <Link to={resetTo} preventScrollReset className={['btn btn--ghost', styles.button].join(' ')}>
           Сбросить

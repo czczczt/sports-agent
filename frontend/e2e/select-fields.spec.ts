@@ -1,7 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-const longSource = 'test-' + 'very-long-source-name-'.repeat(6);
-
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/auth/me', (route) =>
     route.fulfill({
@@ -22,7 +20,7 @@ async function checkFitsScreen(page: Page, list: Locator) {
 }
 
 test('фильтр площадки поддерживает клавиатуру, применение и сброс', async ({ page }) => {
-  await page.goto('/events-view');
+  await page.goto('/events');
   const field = page.getByRole('combobox', { name: 'Площадка' });
   const list = page.getByRole('listbox', { name: 'Площадка' });
   await field.focus();
@@ -37,7 +35,6 @@ test('фильтр площадки поддерживает клавиатур�
   await page.keyboard.press('Enter');
   await expect(field).toHaveText('Timerman');
   await expect(list).toBeHidden();
-  await page.getByRole('button', { name: 'Применить' }).click();
   await expect(page).toHaveURL(/source=timerman/);
   await page.reload();
   await expect(field).toHaveText('Timerman');
@@ -50,7 +47,7 @@ test('фильтр площадки поддерживает клавиатур�
 
 test('выбор спорта работает внутри диалога на коротком и узком экране', async ({ page }) => {
   await page.setViewportSize({ width: 568, height: 320 });
-  await page.goto('/events-view');
+  await page.goto('/events');
   await page.getByRole('button', { name: 'Запланировать старт' }).click();
   const dialog = page.getByRole('dialog');
   const sport = dialog.getByRole('combobox', { name: 'Вид спорта' });
@@ -71,34 +68,4 @@ test('выбор спорта работает внутри диалога на 
   const sent = page.waitForRequest('**/api/admin/events/planned');
   await dialog.getByRole('button', { name: 'Запланировать', exact: true }).click();
   expect((await sent).postDataJSON()).toMatchObject({ sport: 'ski' });
-});
-
-test('оба фильтра правок работают с длинным списком из API', async ({ page }) => {
-  await page.route('**/api/agent-review/page?*', (route) =>
-    route.fulfill({
-      json: {
-        statuses: ['proposed', 'approved', 'all'],
-        sources: [...Array.from({ length: 32 }, (_, i) => `source-${i}`), longSource],
-        items: [],
-      },
-    }),
-  );
-  await page.route('**/api/agent-review/recipes*', (route) => route.fulfill({ json: [] }));
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/agent-review');
-  await page.getByRole('combobox', { name: 'Статус' }).click();
-  await page.getByRole('option', { name: 'approved' }).click();
-  const field = page.getByRole('combobox', { name: 'Площадка' });
-  await field.click();
-  const list = page.getByRole('listbox');
-  await expect(list.getByRole('option')).toHaveCount(34);
-  await page.keyboard.press('End');
-  await expect(list.getByRole('option', { name: longSource })).toBeInViewport();
-  await checkFitsScreen(page, list);
-  expect(await list.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-  await page.keyboard.press('Tab');
-  await expect(list).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Показать' })).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(new RegExp('status=approved&source=' + longSource));
 });

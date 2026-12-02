@@ -166,3 +166,29 @@ export function formatFullName(name?: string | null): string {
     )
     .join(' ');
 }
+
+export function paceMs(seconds: number): string {
+  const t = Math.round(seconds);
+  return `${Math.floor(t / 60)}:${pad2(t % 60)}`;
+}
+
+export function minutesSeconds(seconds: number): string {
+  const t = Math.round(seconds);
+  if (t >= 3600) return hms(t);
+  const m = Math.floor(t / 60);
+  const s = t % 60;
+  return m > 0 ? `${m} мин ${s} с` : `${s} с`;
+}
+
+const GROUP_RE =
+  /^\s*([MFМЖ])(?:\s*\/\s*(?:male|female))?(?:\s+(\d{1,2})\s*[-–—]\s*(\d{1,2}|\+)|\s+(\d{1,2})\+)?\s*$/i;
+
+export function formatGroup(raw?: string | null): string {
+  if (!raw) return '';
+  const m = GROUP_RE.exec(raw);
+  if (!m) return raw;
+  const gender = genderLabel((m[1] ?? '').toUpperCase());
+  if (m[2] && m[3]) return `${gender} ${m[2]}–${m[3]}`;
+  if (m[4]) return `${gender} ${m[4]}+`;
+  return gender;
+}

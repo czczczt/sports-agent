@@ -1,5 +1,6 @@
 import type { AthleteResultItem } from '@/shared/api';
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
 import { renderAs } from '../../../tests/renderAs';
 import { AthleteResults } from './AthleteResults';
@@ -32,19 +33,36 @@ const base: AthleteResultItem = {
   },
 };
 
-it('показывает вид спорта результата и разбивку баллов триатлона', async () => {
+it('показывает вид спорта результата и раскрывает разбивку баллов триатлона', async () => {
   renderAs('user', <AthleteResults athleteId={1} results={[base]} />);
-  const summary = (await screen.findAllByText('Как посчитано'))[0] as HTMLElement;
-  expect(screen.queryByText(/· Бег/)).toBeNull();
-  expect(screen.getAllByText(/Триатлон · Олимпийская/).length).toBeGreaterThan(0);
-  const body = summary.closest('details') as HTMLElement;
-  expect(within(body).getByText('(Rmax × (1 − (Tа − Tл) / Tл) + Bmed) × K')).toBeTruthy();
-  expect(within(body).getByText('M 30-34, 45 чел.')).toBeTruthy();
-  expect(within(body).getByText('Kdist').nextSibling?.textContent).toBe('1');
+  const toggle = await screen.findByRole('button', { name: /расчёт баллов/ });
+  expect(screen.getAllByText('Триатлон').length).toBeGreaterThan(0);
+  expect(screen.getByText('Олимпийская')).toBeTruthy();
+  await userEvent.click(toggle);
+  expect(screen.getByText('Как посчитаны баллы: четыре шага')).toBeTruthy();
+  expect(screen.getByRole('region', { name: 'Группа М 30–34, 45 человек' })).toBeTruthy();
 });
 
 it('без баллов разбивка не показывается', async () => {
   renderAs('user', <AthleteResults athleteId={1} results={[{ ...base, rating_points: null }]} />);
   await screen.findAllByText('Ironstar');
-  expect(screen.queryByText('Как посчитано')).toBeNull();
+  expect(screen.queryByRole('button', { name: /расчёт баллов/ })).toBeNull();
+});
+
+it('фильтрует результаты по виду спорта и пересчитывает счётчик', async () => {
+  const run: AthleteResultItem = {
+    ...base,
+    result_id: 2,
+    sport: 'run',
+    event_title: 'Забег',
+    rating_breakdown: null,
+  };
+  renderAs('user', <AthleteResults athleteId={1} results={[base, run, { ...run, result_id: 3 }]} />);
+  const head = (await screen.findByRole('heading', { name: 'Результаты' })).parentElement as HTMLElement;
+  expect(within(head).getByText('3')).toBeTruthy();
+  await userEvent.click(screen.getByRole('radio', { name: 'Триатлон' }));
+  expect(within(head).getByText('1')).toBeTruthy();
+  expect(screen.queryByText('Забег')).toBeNull();
+  await userEvent.click(screen.getByRole('radio', { name: 'Все' }));
+  expect(within(head).getByText('3')).toBeTruthy();
 });

@@ -57,7 +57,7 @@ export function DateRangePicker({ from, to, onChange }: Props): React.JSX.Elemen
       autoClose: true,
       buttons: [
         {
-          content: 'Только эта дата',
+          content: 'Эта дата',
           className: 'air-datepicker-button-single',
           onClick: (picker) => {
             if (picker.selectedDates[0]) {

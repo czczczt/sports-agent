@@ -1,6 +1,6 @@
 import { ApiError } from '@/shared/api';
 import { countLabel, dateRu, decimal, integer, safeHref, sportTitle } from '@/shared/lib';
-import { Checkbox } from '@/shared/ui';
+import { Button, Checkbox } from '@/shared/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { collectionApi, type CollectionBatch, type CollectionProtocol, type CollectionRace } from './api';
@@ -283,14 +283,14 @@ export function CollectionPreview({
               );
             })}
           </ul>
-          <button
-            type="button"
-            className={`btn btn--primary ${styles.action}`}
+          <Button
+            variant="primary"
+            className={styles.action}
             disabled={selectedEvents.length === 0 || approve.isPending}
             onClick={() => approve.mutate()}
           >
             Утвердить выбранное
-          </button>
+          </Button>
         </>
       )}
     </section>

@@ -1,6 +1,13 @@
 .nav {
-  margin-bottom: var(--space-20px);
+  margin-bottom: var(--space-16px);
   max-width: 100%;
   flex-wrap: wrap;
   align-self: flex-start;
+}
+
+.nav a {
+  display: inline-flex;
+  align-items: center;
+  height: var(--btn-h-sm);
+  padding-block: 0;
 }

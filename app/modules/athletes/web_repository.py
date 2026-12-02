@@ -4,6 +4,8 @@ from app.core.repository import ReadRepository
 from app.modules.rating.calculator import SPORT_FORMULA_VERSIONS, formula_version_sql
 from app.modules.relays.repository import athlete_relay_results
 
+EXCLUDED_AT_ISO_SQL = "to_char(excluded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')"
+
 
 class AthletesWebRepository(ReadRepository):
     async def search_candidates(self, name, year, limit):
@@ -13,7 +15,7 @@ class AthletesWebRepository(ReadRepository):
         clauses = [
             "starts_count > 0",
             "is_hidden = FALSE",
-            "(employee_status IS NULL OR employee_status != 'not_employee')",
+            "excluded_at IS NULL",
         ]
         params = {"year": year, "limit": limit}
         if len(words) == 1:
@@ -37,7 +39,8 @@ class AthletesWebRepository(ReadRepository):
             f"""
             SELECT id, display_name, first_name, last_name, middle_name,
                    birth_date::text, birth_year, gender, city, region, club,
-                   employee_status, is_hidden, starts_count, results_count
+                   employee_status, is_hidden, starts_count, results_count,
+                   {EXCLUDED_AT_ISO_SQL} AS excluded_at
             FROM athlete WHERE {where}
             ORDER BY starts_count DESC, results_count DESC, id LIMIT :limit
         """,
@@ -81,8 +84,9 @@ class AthletesWebRepository(ReadRepository):
 
     async def athlete(self, athlete_id):
         return await self.row(
-            """
-            SELECT id, display_name, first_name, last_name, middle_name, birth_date::text, birth_year, gender, city, region, club, employee_status, is_hidden, starts_count, results_count
+            f"""
+            SELECT id, display_name, first_name, last_name, middle_name, birth_date::text, birth_year, gender, city, region, club, employee_status, is_hidden, starts_count, results_count,
+                   {EXCLUDED_AT_ISO_SQL} AS excluded_at
             FROM athlete
             WHERE id = :athlete_id
         """,
@@ -115,6 +119,8 @@ class AthletesWebRepository(ReadRepository):
                 ra.total_count AS race_total_count,
                 r.place_abs,
                 r.place_gender,
+                r.place_age_group AS place_age,
+                r.age_group,
                 r.chip_time_s,
                 r.gun_time_s,
                 rs.points AS rating_points,
@@ -139,6 +145,13 @@ class AthletesWebRepository(ReadRepository):
         """,
             {"athlete_id": athlete_id},
         )
+
+    async def confirmed_result_ids(self, athlete_id) -> set[int]:
+        rows = await self.rows(
+            "SELECT result_id FROM result_athlete WHERE athlete_id = :athlete_id AND status = 'confirmed'",
+            {"athlete_id": athlete_id},
+        )
+        return {row["result_id"] for row in rows}
 
     async def relay_results(self, athlete_id):
         return await athlete_relay_results(self, athlete_id)
@@ -193,7 +206,7 @@ class AthletesWebRepository(ReadRepository):
                 FROM source src
                 JOIN athlete a ON a.id = src.athlete_id
                 WHERE a.is_hidden = FALSE
-                  AND a.employee_status IS DISTINCT FROM 'not_employee'
+                  AND a.excluded_at IS NULL
             )
             SELECT sport, points, best_points, starts_count, period_start, period_end,
                    visible_rank AS rank

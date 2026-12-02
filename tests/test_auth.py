@@ -66,7 +66,7 @@ def test_not_employee_block_is_persisted(client, imported_url, auth_headers):
     with psycopg.connect(imported_url) as connection:
         connection.execute("UPDATE app_user SET athlete_id=1 WHERE username='user'")
         connection.execute(
-            "UPDATE athlete SET employee_status='not_employee' WHERE id=1"
+            "UPDATE athlete SET employee_status='former' WHERE id=1"
         )
     assert client.get("/api/auth/me", headers=auth).status_code == 403
     with psycopg.connect(imported_url) as connection:

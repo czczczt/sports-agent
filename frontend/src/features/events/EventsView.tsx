@@ -1,8 +1,7 @@
 import { plural } from '@/shared/lib';
 import { useAuth } from '@/shared/session';
-import { AsyncView, EmptyState } from '@/shared/ui';
+import { AsyncView, Button, EmptyState, PageHeader } from '@/shared/ui';
 import { useState } from 'react';
-import styles from './EventsView.module.css';
 import { EventFiltersForm } from './EventFiltersForm';
 import { EventsList } from './EventsList';
 import type { EventFilters } from './filters';
@@ -16,7 +15,6 @@ export interface EventsViewProps {
 }
 
 export function EventsView({ filters, onApply, onReset }: EventsViewProps): React.JSX.Element {
-  const filtersKey = JSON.stringify(filters);
   const { isAdmin, isCaptain } = useAuth();
   const [isPlanModalOpen, setIsPlanModalOpen] = useState(false);
 
@@ -28,36 +26,26 @@ export function EventsView({ filters, onApply, onReset }: EventsViewProps): Reac
 
   return (
     <>
-      <div className="page-head">
-        <div className="page-head__text">
-          <h1 className="h1">Старты</h1>
-          <p className="small muted">
+      <PageHeader
+        title="Старты"
+        description={
+          <>
             Собранные соревнования и протоколы дистанций · на странице{' '}
             {events ? `${count} ${plural(count, 'старт', 'старта', 'стартов')}` : '…'}
-          </p>
-        </div>
-        {(isAdmin || isCaptain) && (
-          <div className="page-head__actions">
-            <button
-              type="button"
-              className={['btn btn--primary', styles.plan].join(' ')}
-              onClick={() => setIsPlanModalOpen(true)}
-            >
+          </>
+        }
+        actions={
+          (isAdmin || isCaptain) && (
+            <Button variant="primary" icon="plus" onClick={() => setIsPlanModalOpen(true)}>
               Запланировать старт
-            </button>
-          </div>
-        )}
-      </div>
+            </Button>
+          )
+        }
+      />
 
       <PlanEventModal isOpen={isPlanModalOpen} onClose={() => setIsPlanModalOpen(false)} />
 
-      <EventFiltersForm
-        key={filtersKey}
-        initial={filters}
-        hasFilters={hasFilters}
-        onApply={onApply}
-        onReset={onReset}
-      />
+      <EventFiltersForm initial={filters} hasFilters={hasFilters} onApply={onApply} onReset={onReset} />
 
       <AsyncView query={query}>
         {(events) =>

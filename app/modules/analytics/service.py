@@ -8,6 +8,7 @@ from app.modules.athletes.service import (
     get_athlete_by_id,
     get_athlete_results,
     get_pace_seconds,
+    personal_bests,
 )
 from app.modules.athletes.web_repository import AthletesWebRepository
 
@@ -38,23 +39,18 @@ async def compute_athlete_metrics(
             "message": "Недостаточно данных.",
         }
 
-    # 1. Личные рекорды
-    pb_dict = {}
-    for r in results:
-        nd = r.norm_distance
-        if not nd:
-            continue
-        time_s = r.chip_time_s if r.chip_time_s is not None else r.gun_time_s
-        if time_s and (nd not in pb_dict or time_s < pb_dict[nd]["time_s"]):
-            pb_dict[nd] = {
-                "distance_key": nd,
-                "distance_name": DISTANCE_TITLES.get(nd, nd),
-                "time_s": time_s,
-                "time_formatted": format_time(time_s),
-                "pace_formatted": format_pace(time_s, r.distance_m),
-                "event_title": r.event_title,
-                "event_date": r.event_date[:10] if r.event_date else "",
-            }
+    pb_dict = {
+        nd: {
+            "distance_key": nd,
+            "distance_name": item["distance_title"],
+            "time_s": item["time_s"],
+            "time_formatted": item["time_formatted"],
+            "pace_formatted": item["pace_formatted"],
+            "event_title": item["event_title"],
+            "event_date": (item["event_date"] or "")[:10],
+        }
+        for nd, item in personal_bests(results, await conn.confirmed_result_ids(athlete_id)).items()
+    }
 
     # 2. Процентили среди участников каждого забега
     race_stats = []

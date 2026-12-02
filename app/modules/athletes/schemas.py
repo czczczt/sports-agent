@@ -1,7 +1,7 @@
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.core.schemas import SplitItem
+from app.core.schemas import EmployeeStatusStr, SplitItem
 
 
 class AthleteCandidate(BaseModel):
@@ -20,6 +20,7 @@ class AthleteCandidate(BaseModel):
     employee_since: str | None = None
     employee_until: str | None = None
     is_hidden: bool = False
+    excluded_at: str | None = None
     starts_count: int = 0
     results_count: int = 0
 
@@ -60,6 +61,12 @@ class RatingBreakdown(BaseModel):
     team_type: str | None = None
 
 
+class DisciplinePace(BaseModel):
+    swim_s_per_100m: float | None = None
+    bike_kmh: float | None = None
+    run_s_per_km: float | None = None
+
+
 class AthleteResultItem(BaseModel):
     result_id: int
     event_id: int
@@ -72,6 +79,8 @@ class AthleteResultItem(BaseModel):
     distance_m: int | None = None
     place_abs: int | str | None = None
     place_gender: int | str | None = None
+    place_age: int | str | None = None
+    age_group: str | None = None
     total_finishers: int | None = None
     total_participants: int | None = None
     chip_time_s: float | None = None
@@ -86,6 +95,7 @@ class AthleteResultItem(BaseModel):
     rating_breakdown: RatingBreakdown | None = None
     sport: str | None = None
     splits: list[SplitItem] | None = None
+    discipline_pace: DisciplinePace | None = None
     team_name: str | None = None
 
 
@@ -131,6 +141,9 @@ class DynamicsPoint(BaseModel):
     time_formatted: str
     pace_formatted: str
     pace_s_per_km: float | None = None
+    swim_s_per_100m: float | None = None
+    bike_kmh: float | None = None
+    run_s_per_km: float | None = None
 
 
 class AthleteSummaryResponse(BaseModel):
@@ -158,10 +171,16 @@ class AdminAthleteDetail(BaseModel):
     employee_since: str | None = None
     employee_until: str | None = None
     is_hidden: bool = False
+    excluded_at: str | None = None
     starts_count: int = 0
     results_count: int = 0
     linked_user_id: int | None = None
     linked_username: str | None = None
+
+
+class AthleteExclusionResponse(BaseModel):
+    athlete_id: int
+    excluded_at: str | None = None
 
 
 class AdminAthleteCreate(BaseModel):
@@ -173,7 +192,7 @@ class AdminAthleteCreate(BaseModel):
     gender: str | None = None
     city: str | None = None
     club: str | None = None
-    employee_status: str = "presumed"
+    employee_status: EmployeeStatusStr = "presumed"
     employee_since: str | None = None
     employee_until: str | None = None
     is_hidden: bool = False
@@ -188,7 +207,7 @@ class AdminAthleteUpdate(BaseModel):
     gender: str | None = None
     city: str | None = None
     club: str | None = None
-    employee_status: str | None = None
+    employee_status: EmployeeStatusStr | None = None
     employee_since: str | None = None
     employee_until: str | None = None
     is_hidden: bool | None = None

@@ -37,6 +37,14 @@ export function useUpdateAthlete(athleteId: number) {
   });
 }
 
+export function useAthleteExclusion(athleteId: number) {
+  const cache = useQueryClient();
+  const onSuccess = () => cache.invalidateQueries({ queryKey: root });
+  const exclude = useMutation({ mutationFn: () => adminAthletesApi.exclude(athleteId), onSuccess });
+  const restore = useMutation({ mutationFn: () => adminAthletesApi.restore(athleteId), onSuccess });
+  return { exclude, restore };
+}
+
 export function useImportRoster() {
   const cache = useQueryClient();
   return useMutation({

@@ -3,10 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { useLocation } from 'react-router-dom';
 import { expect, it } from 'vitest';
-import { API, choose, renderAs, type Role } from '../../../tests/renderAs';
+import { API, renderAs, type Role } from '../../../tests/renderAs';
 import { server } from '../../../tests/server';
 import { RatingView } from './RatingView';
-import { periodOptions } from './periods';
 
 function Probe(): React.JSX.Element {
   return <output data-testid="url">{useLocation().search}</output>;
@@ -39,66 +38,127 @@ function setup(role: Role, route: string) {
 
 const url = () => screen.getByTestId('url').textContent ?? '';
 
-it('возрастная группа 60+ кодируется в URL запроса как 60%2B', async () => {
-  const raw: string[] = [];
-  server.use(
-    http.get(`${API}/api/rating`, ({ request }) => {
-      raw.push(request.url);
-      return HttpResponse.json({ items: [], rows: [], period_start: null, period_end: null, as_of: null });
-    }),
+it('возраст от/до уходит в запрос только после debounce и пишется в URL', async () => {
+  const queries = setup('user', '/rating');
+  await waitFor(() => expect(queries.length).toBe(1));
+  await userEvent.type(await screen.findByLabelText('Возраст от'), '35');
+  await userEvent.type(screen.getByLabelText('Возраст до'), '44');
+  expect(queries.length).toBe(1);
+  await waitFor(() => expect(url()).toContain('age_from=35'));
+  expect(url()).toContain('age_to=44');
+  await waitFor(() =>
+    expect(queries.some((q) => q.get('age_from') === '35' && q.get('age_to') === '44')).toBe(true),
   );
-  renderAs('user', <RatingView />, { route: '/rating-view?age_group=60%2B' });
-  await waitFor(() => expect(raw.length).toBeGreaterThan(0));
-  expect(raw[0]).toContain('age_group=60%2B');
-  expect(raw[0]).not.toContain('age_group=60+');
+  expect(queries.every((q) => !q.has('age_group'))).toBe(true);
 });
 
-it('отправляет age_group и period в запрос и показывает период из ответа', async () => {
+it('некорректный возраст подсвечивается и не вызывает запрос', async () => {
+  const queries = setup('user', '/rating');
+  await waitFor(() => expect(queries.length).toBe(1));
+  await userEvent.type(await screen.findByLabelText('Возраст от'), '50');
+  await userEvent.type(screen.getByLabelText('Возраст до'), '40');
+  expect(await screen.findByText('Не больше значения «до»')).toBeTruthy();
+  await new Promise((r) => setTimeout(r, 700));
+  expect(queries.length).toBe(1);
+  expect(url()).not.toContain('age_');
+  await userEvent.clear(screen.getByLabelText('Возраст до'));
+  await userEvent.type(screen.getByLabelText('Возраст до'), '130');
+  expect(await screen.findByText('Целое число от 0 до 120')).toBeTruthy();
+});
+
+it('статус сотрудника и пресет периода синхронизируются с URL и запросом', async () => {
+  const queries = setup('user', '/rating');
+  await userEvent.click(await screen.findByRole('radio', { name: 'Бывшие' }));
+  await waitFor(() => expect(url()).toContain('employee=former'));
+  await waitFor(() => expect(queries.some((q) => q.get('employee') === 'former')).toBe(true));
+  await userEvent.click(screen.getByRole('radio', { name: 'Календарный год' }));
   const year = String(new Date().getFullYear());
-  const queries = setup('user', `/rating-view?age_group=60%2B&period=${year}`);
-  await waitFor(() => expect(queries.length).toBeGreaterThan(0));
-  expect(queries[0]?.get('age_group')).toBe('60+');
-  expect(queries[0]?.get('period')).toBe(year);
-  expect(await screen.findByText(/01\.01\.2026 — 31\.12\.2026/)).toBeTruthy();
-});
-
-it('без новых параметров запрос прежний', async () => {
-  const queries = setup('user', '/rating-view');
-  await waitFor(() => expect(queries.length).toBeGreaterThan(0));
-  expect(queries[0]?.has('age_group')).toBe(false);
-  expect(queries[0]?.has('period')).toBe(false);
-});
-
-it('выбор возрастной группы и периода синхронизируется с URL', async () => {
-  const queries = setup('user', '/rating-view');
-  await choose(await screen.findByRole('combobox', { name: 'Возрастная группа' }), '40-49');
-  await waitFor(() => expect(url()).toContain('age_group=40-49'));
-  await waitFor(() => expect(queries.some((q) => q.get('age_group') === '40-49')).toBe(true));
-  const year = periodOptions('run')[1]?.value ?? '';
-  await choose(screen.getByRole('combobox', { name: 'Период' }), `${year} год`);
   await waitFor(() => expect(url()).toContain(`period=${year}`));
+});
+
+it('свой период исключает period и as_of и скрывает стрелки динамики', async () => {
+  const queries = setup(
+    'admin',
+    '/rating?date_from=2026-03-01&date_to=2026-06-30&period=2025&as_of=2026-03-01',
+  );
+  await waitFor(() => expect(queries.length).toBeGreaterThan(0));
+  const q = queries[0];
+  expect(q?.get('date_from')).toBe('2026-03-01');
+  expect(q?.get('date_to')).toBe('2026-06-30');
+  expect(q?.has('period')).toBe(false);
+  expect(q?.has('as_of')).toBe(false);
+});
+
+it('подпись под пресетом показывает реальный интервал', async () => {
+  setup('user', '/rating');
+  expect(await screen.findByText('Последние 365 дней: 01.01.2026 – 31.12.2026')).toBeTruthy();
+});
+
+it('сбросить очищает фильтры', async () => {
+  setup('user', '/rating?gender=F&employee=former&age_from=30');
+  await userEvent.click(await screen.findByRole('button', { name: 'Сбросить' }));
+  await waitFor(() => expect(url()).toBe(''));
+  expect((screen.getByLabelText('Возраст от') as HTMLInputElement).value).toBe('');
+});
+
+it('бывший сотрудник: бейдж, приглушённая строка; год и клуб с прочерками', async () => {
+  server.use(
+    http.get(`${API}/api/rating`, () =>
+      HttpResponse.json({
+        items: [],
+        rows: [
+          {
+            rank: 3,
+            athlete_id: 1,
+            display_name: 'Иванов Иван',
+            points: 10,
+            starts_count: 2,
+            employee_status: 'former',
+            club: 'Бегуны',
+            birth_year: 1990,
+          },
+          {
+            rank: 4,
+            athlete_id: 2,
+            display_name: 'Петров Пётр',
+            points: 9,
+            starts_count: 1,
+            employee_status: 'confirmed',
+          },
+        ],
+        total: 2,
+        period_start: null,
+        period_end: null,
+        as_of: null,
+      }),
+    ),
+  );
+  renderAs('user', <RatingView />, { route: '/rating' });
+  const badge = await screen.findByText('Не сотрудник');
+  expect(badge.getAttribute('title')).toBe('Не работает в Сбере');
+  expect(badge.closest('tr')?.className).toMatch(/formerRow/);
+  expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(2);
+  expect(screen.getAllByText('Бегуны').length).toBeGreaterThan(0);
 });
 
 it('при смене вида спорта несовместимый период сбрасывается', async () => {
   const year = String(new Date().getFullYear());
-  setup('user', `/rating-view?period=${year}`);
+  setup('user', `/rating?period=${year}`);
   await userEvent.click(await screen.findByRole('link', { name: 'Лыжи' }));
   await waitFor(() => expect(url()).toContain('sport=ski'));
   expect(url()).not.toContain('period=');
 });
 
-it('архивный период блокирует срез на дату с подсказкой и не отправляет as_of', async () => {
+it('при архивном периоде срез на дату недоступен и as_of не отправляется', async () => {
   const year = String(new Date().getFullYear());
-  const queries = setup('admin', `/rating-view?as_of=2026-03-01&period=${year}`);
+  const queries = setup('admin', `/rating?as_of=2026-03-01&period=${year}`);
   await waitFor(() => expect(queries.length).toBeGreaterThan(0));
   expect(queries[0]?.has('as_of')).toBe(false);
-  const control = await screen.findByLabelText('Срез на дату');
-  expect((control as HTMLInputElement).disabled).toBe(true);
-  expect(screen.getByText('Срез на дату недоступен для архивного периода')).toBeTruthy();
+  expect(screen.queryByLabelText('Срез на дату')).toBeNull();
 });
 
 it('капитан видит срез на дату при скользящем периоде', async () => {
-  const queries = setup('captain', '/rating-view?as_of=2026-03-01');
+  const queries = setup('captain', '/rating?as_of=2026-03-01');
   await waitFor(() => expect(queries.some((q) => q.get('as_of') === '2026-03-01')).toBe(true));
   expect(within(document.body).getByLabelText('Срез на дату')).toBeTruthy();
 });
@@ -113,8 +173,8 @@ const ratingRow = (over: object) => ({
 });
 
 it.each([
-  ['скользящий период показывает стрелку', '/rating-view', 3, true],
-  ['архивный период скрывает стрелки', '/rating-view?period=2025', null, false],
+  ['скользящий период показывает стрелку', '/rating', 3, true],
+  ['архивный период скрывает стрелки', '/rating?period=2025', null, false],
 ])('%s', async (_name, route, delta, visible) => {
   server.use(
     http.get(`${API}/api/rating`, () =>
@@ -140,8 +200,23 @@ it.each([
   ['triathlon', 'Относительно лидера возрастной группы', 'Как считается рейтинг триатлона'],
   ['trail', 'Относительно лидера, км и набор высоты', 'Как считается рейтинг трейла'],
 ])('%s: подсказка формулы и ссылка с видом спорта', async (sport, hint, linkText) => {
-  setup('user', `/rating-view?sport=${sport}`);
+  setup('user', `/rating?sport=${sport}`);
   expect(await screen.findByText(hint)).toBeTruthy();
+  await userEvent.click(await screen.findByRole('button', { name: 'Как считается рейтинг?' }));
   const link = await screen.findByRole('link', { name: linkText });
-  expect(link.getAttribute('href')).toBe(`/rating-formula?sport=${sport}`);
+  expect(link.getAttribute('href')).toBe(`/rating/formula?sport=${sport}`);
+  const inline = screen.getByRole('link', { name: 'Как считается →' });
+  expect(inline.getAttribute('href')).toBe(`/rating/formula?sport=${sport}`);
+});
+
+it('пилюля формулы видна и по клику показывает ссылку на страницу формулы', async () => {
+  window.localStorage.clear();
+  setup('user', '/rating');
+  const pill = await screen.findByRole('button', { name: 'Как считается рейтинг?' });
+  expect(pill.textContent).toContain('Как считается рейтинг?');
+  expect(screen.queryByRole('link', { name: 'Как считается беговой рейтинг' })).toBeNull();
+  await userEvent.click(pill);
+  expect(screen.getByRole('link', { name: 'Как считается беговой рейтинг' }).getAttribute('href')).toBe(
+    '/rating/formula?sport=run',
+  );
 });

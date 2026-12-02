@@ -4,13 +4,25 @@ from typing import Any
 from sqlalchemy import text
 
 from app.core.repository import ReadRepository
+from app.modules.athletes.service import clean_club
 from app.modules.rating.calculator import RATING_PERIOD_DAYS, SPORT_SQL
-from app.modules.rating.periods import birth_year_bounds, matches_age_group, ski_season_label
+from app.modules.rating.periods import birth_year_range, matches_age, ski_season_label
 from app.modules.relays.repository import member_scores_union_sql
 
 logger = logging.getLogger(__name__)
 
 FORMULA_VERSION = "run-v1"
+
+VISIBLE_ATHLETE_SQL = "a.is_hidden = FALSE AND a.excluded_at IS NULL"
+EMPLOYEE_FILTER_SQL = {
+    "confirmed": "a.employee_status = 'confirmed'",
+    "active": "COALESCE(a.employee_status, 'presumed') IN ('presumed', 'confirmed')",
+    "former": "a.employee_status = 'former'",
+}
+
+
+def _with_clean_club(row: dict[str, Any]) -> dict[str, Any]:
+    return {**row, "club": clean_club(row.get("club"))}
 
 
 class RatingRepository(ReadRepository):
@@ -58,27 +70,30 @@ class RatingRepository(ReadRepository):
         return self._versions[sport]
 
     async def _published_rows(
-        self, version, gender=None, search=None, athlete_id=None, limit=100, age_group=None
+        self, version, gender=None, search=None, athlete_id=None, limit=100, age_from=None, age_to=None,
+        employee="all",
     ):
         conditions = [
             "v.version_id = ?",
-            "a.is_hidden = FALSE",
-            "a.employee_status != 'not_employee'",
+            VISIBLE_ATHLETE_SQL,
         ]
         args = [version["version_id"]]
+        if employee in EMPLOYEE_FILTER_SQL:
+            conditions.append(EMPLOYEE_FILTER_SQL[employee])
         if gender:
             conditions.append("v.gender = ?")
             args.append(gender)
-        if age_group:
-            year_min, year_max = birth_year_bounds(age_group, int(str(version["period_end"])[:4]))
-            if year_min is not None:
-                conditions.append("v.birth_year >= ?")
-                args.append(year_min)
+        year_min, year_max = birth_year_range(age_from, age_to, int(str(version["period_end"])[:4]))
+        if year_min is not None:
+            conditions.append("v.birth_year >= ?")
+            args.append(year_min)
+        if year_max is not None:
             conditions.append("v.birth_year <= ?")
             args.append(year_max)
         ranked = f"""SELECT ROW_NUMBER() OVER (ORDER BY v.points DESC, v.best_points DESC,
                      v.starts_count DESC, v.athlete_id) AS rank, v.athlete_id, v.display_name,
-                     v.birth_year, v.gender, v.points, v.best_points, v.starts_count, v.name_key
+                     v.birth_year, v.gender, v.points, v.best_points, v.starts_count, v.name_key,
+                     a.club, a.employee_status
                      FROM rating_version_row v JOIN athlete a ON a.id = v.athlete_id
                      WHERE {' AND '.join(conditions)}"""
         filters = []
@@ -95,7 +110,7 @@ class RatingRepository(ReadRepository):
             f"WITH ranked AS ({ranked}) SELECT COUNT(*) FROM ranked{where}", *args
         )
         return [
-            {key: value for key, value in row.items() if key != "name_key"}
+            _with_clean_club({key: value for key, value in row.items() if key != "name_key"})
             for row in rows
         ], total
 
@@ -107,7 +122,9 @@ class RatingRepository(ReadRepository):
         gender: str | None = None,
         search: str | None = None,
         limit: int = 100,
-        age_group: str | None = None,
+        age_from: int | None = None,
+        age_to: int | None = None,
+        employee: str = "all",
         window: tuple[Any, Any] | None = None,
     ) -> dict[str, Any]:
         """Возвращает сохранённый рейтинг, срез на дату или архивный период (SPEC v1.3 §9.6)."""
@@ -125,10 +142,11 @@ class RatingRepository(ReadRepository):
             sport_values = ("ski", "biathlon") if sport == "ski" else (sport,)
             sport_clause = f"{SPORT_SQL} IN ({', '.join('?' * len(sport_values))})"
             query_args: list[Any] = [start_date, end_date, *sport_values]
+            employee_clause = f" AND {EMPLOYEE_FILTER_SQL[employee]}" if employee in EMPLOYEE_FILTER_SQL else ""
 
             cut_rows = await self.fetch(
                 f"""
-                SELECT a.id AS athlete_id, a.display_name, a.birth_year, a.gender,
+                SELECT a.id AS athlete_id, a.display_name, a.birth_year, a.gender, a.club, a.employee_status,
                        SUM(s.points) AS points, MAX(s.points) AS best_points,
                        COUNT(*) AS starts_count
                 FROM athlete a
@@ -142,9 +160,8 @@ class RatingRepository(ReadRepository):
                   AND ra.superseded_by_race_id IS NULL
                   AND c.date_begin BETWEEN ? AND ?
                   AND {sport_clause}
-                  AND a.is_hidden = FALSE
-                  AND a.employee_status != 'not_employee'
-                GROUP BY a.id, a.display_name, a.birth_year, a.gender
+                  AND {VISIBLE_ATHLETE_SQL}{employee_clause}
+                GROUP BY a.id, a.display_name, a.birth_year, a.gender, a.club, a.employee_status
                 ORDER BY points DESC, best_points DESC, starts_count DESC, a.id ASC
                 """,
                 *query_args,
@@ -164,6 +181,8 @@ class RatingRepository(ReadRepository):
                     "display_name": r["display_name"],
                     "birth_year": r["birth_year"],
                     "gender": r["gender"],
+                    "club": clean_club(r.get("club")),
+                    "employee_status": r.get("employee_status"),
                     "points": pts,
                     "best_points": float(r["best_points"]),
                     "starts_count": int(r["starts_count"]),
@@ -177,8 +196,8 @@ class RatingRepository(ReadRepository):
             # Фильтрация по полу, возрасту и поиску
             if gender in ("M", "F"):
                 processed = [p for p in processed if p["gender"] == gender]
-            if age_group:
-                processed = [p for p in processed if matches_age_group(p["birth_year"], age_group, end_date.year)]
+            if age_from is not None or age_to is not None:
+                processed = [p for p in processed if matches_age(p["birth_year"], age_from, age_to, end_date.year)]
             if search:
                 s_lower = search.lower().replace("ё", "е")
                 processed = [p for p in processed if s_lower in p["display_name"].lower().replace("ё", "е")]
@@ -211,6 +230,8 @@ class RatingRepository(ReadRepository):
                     "display_name": item["display_name"],
                     "birth_year": item["birth_year"],
                     "gender": item["gender"],
+                    "club": item["club"],
+                    "employee_status": item["employee_status"],
                     "points": item["points"],
                     "best_points": item["best_points"],
                     "starts_count": item["starts_count"],
@@ -230,7 +251,7 @@ class RatingRepository(ReadRepository):
         version = await self._published_version(sport)
         if version:
             rows, total = await self._published_rows(
-                version, gender, search, limit=limit, age_group=age_group
+                version, gender, search, limit=limit, age_from=age_from, age_to=age_to, employee=employee
             )
             return {**dict(version), "sport": sport, "rows": rows, "total": total}
 
@@ -253,18 +274,19 @@ class RatingRepository(ReadRepository):
             "re.period_type = 'rolling'",
             "re.period_start = ?",
             "re.period_end = ?",
-            "a.is_hidden = FALSE",
-            "a.employee_status != 'not_employee'",
+            VISIBLE_ATHLETE_SQL,
         ]
+        if employee in EMPLOYEE_FILTER_SQL:
+            conditions.append(EMPLOYEE_FILTER_SQL[employee])
         params: list[Any] = [sport, period["period_start"], period["period_end"]]
         if gender in ("M", "F"):
             conditions.append("a.gender = ?")
             params.append(gender)
-        if age_group:
-            year_min, year_max = birth_year_bounds(age_group, int(str(period["period_end"])[:4]))
-            if year_min is not None:
-                conditions.append("a.birth_year >= ?")
-                params.append(year_min)
+        year_min, year_max = birth_year_range(age_from, age_to, int(str(period["period_end"])[:4]))
+        if year_min is not None:
+            conditions.append("a.birth_year >= ?")
+            params.append(year_min)
+        if year_max is not None:
             conditions.append("a.birth_year <= ?")
             params.append(year_max)
         if search:
@@ -275,7 +297,7 @@ class RatingRepository(ReadRepository):
         raw_rows = await self.fetch(
             f"""
             SELECT re.rank, a.id AS athlete_id, a.display_name, a.birth_year,
-                   a.gender, re.points, re.best_points, re.starts_count
+                   a.gender, a.club, a.employee_status, re.points, re.best_points, re.starts_count
             FROM rating_entry re
             JOIN athlete a ON a.id = re.athlete_id
             WHERE {where}
@@ -319,6 +341,8 @@ class RatingRepository(ReadRepository):
                 "display_name": row["display_name"],
                 "birth_year": row["birth_year"],
                 "gender": row["gender"],
+                "club": clean_club(row["club"]),
+                "employee_status": row["employee_status"],
                 "points": row["points"],
                 "best_points": row["best_points"],
                 "starts_count": row["starts_count"],
@@ -340,7 +364,9 @@ class RatingRepository(ReadRepository):
         gender: str | None = None,
         sport: str = "run",
         as_of: Any = None,
-        age_group: str | None = None,
+        age_from: int | None = None,
+        age_to: int | None = None,
+        employee: str = "all",
         window: tuple[Any, Any] | None = None,
     ) -> dict[str, Any] | None:
         """Строка «это вы» для страницы рейтинга.
@@ -349,7 +375,8 @@ class RatingRepository(ReadRepository):
         (с теми же тай-брейками, что и общий рейтинг). Спортсмен другого пола скрывается.
         """
         page = await self.get_rating_page(
-            sport=sport, as_of=as_of, gender=gender, limit=1000, age_group=age_group, window=window
+            sport=sport, as_of=as_of, gender=gender, limit=1000, age_from=age_from, age_to=age_to,
+            employee=employee, window=window
         )
         for row in page.get("rows", []):
             if row["athlete_id"] == athlete_id:

@@ -82,19 +82,19 @@ def test_verify_queue_list_and_decisions(client, imported_url, auth_headers):
     # 3. Переводим спортсмена 1 в 'not_employee' (с проверкой авто-блокировки связанного пользователя)
     res_reject = client.post(
         "/api/admin/verify-queue/1/decision",
-        json={"status": "not_employee", "comment": "Не найден в кадровой системе"},
+        json={"status": "former", "comment": "Не найден в кадровой системе"},
         headers=admin_headers,
     )
     assert res_reject.status_code == 200, res_reject.text
     reject_data = res_reject.json()
     assert reject_data["success"] is True
-    assert reject_data["new_status"] == "not_employee"
+    assert reject_data["new_status"] == "former"
     assert reject_data["auto_blocked_user"] is True
 
     # Проверяем, что в БД спортсмен получил not_employee, а связанный пользователь user стал blocked
     with psycopg.connect(imported_url) as con:
         ath_status = con.execute("SELECT employee_status FROM athlete WHERE id = 1").fetchone()
-        assert ath_status[0] == "not_employee"
+        assert ath_status[0] == "former"
 
         user_status = con.execute("SELECT status FROM app_user WHERE username = 'user'").fetchone()
         assert user_status[0] == "blocked"

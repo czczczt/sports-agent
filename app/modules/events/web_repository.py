@@ -108,7 +108,8 @@ class EventsWebRepository(ReadRepository):
                        WHEN {row_visible} THEN r.club_raw
                        ELSE NULL
                    END AS club_raw,
-                   r.place_abs, r.place_gender, r.chip_time_s, r.gun_time_s, r.status, r.splits,
+                   r.place_abs, r.place_gender, r.place_age_group AS place_age, r.age_group,
+                   r.chip_time_s, r.gun_time_s, r.status, r.splits,
                    timing.official_time_s, timing_race.place_by,
                    CASE
                        WHEN {row_visible} THEN sc.points
@@ -137,7 +138,7 @@ class EventsWebRepository(ReadRepository):
                 SELECT EXISTS (
                     SELECT 1 FROM athlete a
                     WHERE a.id = :athlete_id AND a.is_hidden IS NOT TRUE
-                      AND (a.employee_status IS NULL OR a.employee_status != 'not_employee')
+                      AND a.excluded_at IS NULL
                 )
                 """,
                 {"athlete_id": athlete_id},
@@ -151,7 +152,7 @@ class EventsWebRepository(ReadRepository):
                    COUNT(*) FILTER (
                        WHERE r.status = 'FIN' AND (
                            (a.id IS NOT NULL AND a.is_hidden IS NOT TRUE
-                            AND (a.employee_status IS NULL OR a.employee_status != 'not_employee'))
+                            AND a.excluded_at IS NULL)
                            OR {TEAM_HAS_VISIBLE_MEMBER_SQL}
                        )
                    ) AS sber_finishers

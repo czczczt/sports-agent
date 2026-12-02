@@ -1,8 +1,12 @@
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, BeforeValidator, Field
 
-EmployeeStatusChoice = Literal["presumed", "confirmed", "not_employee"]
+from app.core.schemas import normalize_employee_status
+
+EmployeeStatusChoice = Annotated[
+    Literal["presumed", "confirmed", "former"], BeforeValidator(normalize_employee_status)
+]
 
 
 class CandidateOut(BaseModel):
@@ -14,6 +18,7 @@ class CandidateOut(BaseModel):
     employee_status: str | None = None
     score: float
     breakdown: dict[str, float] = Field(default_factory=dict)
+    fields_used: int | None = None
 
 
 class ProtocolRowOut(BaseModel):

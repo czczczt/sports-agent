@@ -1,4 +1,5 @@
 import type { RepairReview as Repair, ReviewDecision } from '@/shared/api';
+import { Button } from '@/shared/ui';
 import { useState, type FormEvent } from 'react';
 import { z } from 'zod';
 import styles from './AgentReviewView.module.css';
@@ -225,25 +226,19 @@ export function RepairCard({ repair, onDecide }: RepairCardProps): React.JSX.Ele
               </p>
             )}
             <div className="actions">
-              <button
-                type="button"
-                className="btn btn--primary"
+              <Button
+                variant="primary"
                 disabled={pending || !repair.can_approve}
                 onClick={() => void decide('approve')}
               >
                 Активировать рецепт
-              </button>
-              <button type="submit" className="btn" disabled={pending}>
+              </Button>
+              <Button type="submit" disabled={pending}>
                 Перепроверить JSON
-              </button>
-              <button
-                type="button"
-                className="btn btn--ghost"
-                disabled={pending}
-                onClick={() => void decide('reject')}
-              >
+              </Button>
+              <Button variant="ghost" disabled={pending} onClick={() => void decide('reject')}>
                 Отклонить
-              </button>
+              </Button>
             </div>
           </form>
         </>

@@ -22,17 +22,6 @@ logger = logging.getLogger(__name__)
 
 OVERDUE_BATCH_SIZE = 200
 
-
-def not_employee_since_set(status_param: str) -> str:
-    """SET-фрагмент: ставит not_employee_since при входе в not_employee и обнуляет при любом другом статусе."""
-    return (
-        f"not_employee_since = CASE WHEN CAST(:{status_param} AS varchar) = 'not_employee' "
-        "THEN COALESCE(not_employee_since, now()) ELSE NULL END"
-    )
-
-
-NOT_EMPLOYEE_CLOCK = "COALESCE(not_employee_since, created_at)"
-
 DROP_ANONYMIZED_PROPOSALS_SQL = """
 DELETE FROM link_proposal p USING result r WHERE r.id = p.result_id AND r.is_anonymized
 """
@@ -55,7 +44,7 @@ async def anonymize_non_employee_results(session: AsyncSession) -> int:
           AND NOT EXISTS (
                 SELECT 1 FROM result_athlete ra
                 JOIN athlete a ON a.id = ra.athlete_id
-                WHERE ra.result_id = r.id AND a.employee_status != 'not_employee'
+                WHERE ra.result_id = r.id AND a.excluded_at IS NULL
           )
           AND NOT {RESULT_HAS_EMPLOYEE_MEMBER_SQL}
         """
@@ -67,7 +56,7 @@ async def anonymize_non_employee_results(session: AsyncSession) -> int:
 
 
 async def anonymize_athlete_results(session: AsyncSession, athlete_id: int, actor_id: int | None) -> int:
-    """Обезличивает строки протоколов спортсмена (вердикт not_employee), идемпотентно, с записью в audit_log."""
+    """Обезличивает строки протоколов спортсмена (исключение из рейтинга), идемпотентно, с записью в audit_log."""
     res = await session.execute(
         text(
             f"""
@@ -175,10 +164,10 @@ async def purge_expired_manual_import_drafts(session: AsyncSession) -> int:
 
 
 def not_employee_transition_action(old_status: str | None, new_status: str | None) -> str | None:
-    """Имя audit-действия при входе в not_employee или откате из него; None, если граница статуса не пересечена."""
-    if new_status == "not_employee" and old_status != "not_employee":
+    """Имя audit-действия при переходе в former или возврате из него; None, если граница статуса не пересечена."""
+    if new_status == "former" and old_status != "former":
         return "not_employee_marked"
-    if old_status == "not_employee" and new_status and new_status != "not_employee":
+    if old_status == "former" and new_status and new_status != "former":
         return "not_employee_cancelled"
     return None
 
@@ -186,9 +175,9 @@ def not_employee_transition_action(old_status: str | None, new_status: str | Non
 async def _overdue_not_employee_ids(session: AsyncSession, cutoff: datetime, after_id: int, limit: int) -> list[int]:
     res = await session.execute(
         text(
-            f"""
+            """
             SELECT id FROM athlete
-            WHERE employee_status = 'not_employee' AND {NOT_EMPLOYEE_CLOCK} <= :cutoff AND id > :after_id
+            WHERE excluded_at IS NOT NULL AND excluded_at <= :cutoff AND id > :after_id
             ORDER BY id
             LIMIT :limit
             """
@@ -201,9 +190,9 @@ async def _overdue_not_employee_ids(session: AsyncSession, cutoff: datetime, aft
 async def _anonymize_if_still_overdue(session: AsyncSession, athlete_id: int, cutoff: datetime) -> int:
     locked = await session.execute(
         text(
-            f"""
+            """
             SELECT id FROM athlete
-            WHERE id = :athlete_id AND employee_status = 'not_employee' AND {NOT_EMPLOYEE_CLOCK} <= :cutoff
+            WHERE id = :athlete_id AND excluded_at IS NOT NULL AND excluded_at <= :cutoff
             FOR UPDATE
             """
         ),
@@ -220,7 +209,7 @@ async def anonymize_overdue_not_employees(
     now: datetime | None = None,
     batch_size: int = OVERDUE_BATCH_SIZE,
 ) -> dict[str, int]:
-    """Необратимо обезличивает результаты всех not_employee с истёкшим grace; сбой одного не останавливает остальных."""
+    """Необратимо обезличивает результаты всех исключённых из рейтинга с истёкшим grace; сбой одного не останавливает остальных."""
     cutoff = (now or datetime.now(UTC)) - timedelta(days=grace_days)
     stats = {"athletes": 0, "rows": 0, "failed": 0}
     after_id = 0
@@ -263,7 +252,7 @@ async def _not_employee_ids_with_clock(session: AsyncSession, after_id: int, lim
         text(
             """
             SELECT id FROM athlete
-            WHERE employee_status = 'not_employee' AND not_employee_since IS NOT NULL AND id > :after_id
+            WHERE excluded_at IS NOT NULL AND id > :after_id
             ORDER BY id
             LIMIT :limit
             """
@@ -277,8 +266,8 @@ async def _anonymize_new_rows(session: AsyncSession, athlete_id: int, window_sta
     locked = await session.execute(
         text(
             """
-            SELECT not_employee_since FROM athlete
-            WHERE id = :athlete_id AND employee_status = 'not_employee' AND not_employee_since IS NOT NULL
+            SELECT excluded_at FROM athlete
+            WHERE id = :athlete_id AND excluded_at IS NOT NULL
             FOR UPDATE
             """
         ),
@@ -324,7 +313,7 @@ async def anonymize_new_rows_of_not_employees(
     now: datetime | None = None,
     batch_size: int = OVERDUE_BATCH_SIZE,
 ) -> dict[str, int]:
-    """Сразу обезличивает строки, появившиеся в окне match_window_days после вердикта not_employee; сбой одного не останавливает остальных."""
+    """Сразу обезличивает строки, появившиеся в окне match_window_days после исключения из рейтинга; сбой одного не останавливает остальных."""
     stats = {"athletes": 0, "rows": 0, "failed": 0}
     async with session_factory() as session:
         window_days = await get_match_window_days(session)

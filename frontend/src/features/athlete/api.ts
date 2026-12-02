@@ -1,9 +1,15 @@
 import { client, responseData } from '@/shared/api';
 
 export const athletesApi = {
-  summary: (id: number, signal?: AbortSignal) =>
+  summary: (id: number, signal?: AbortSignal, range: { from?: string; to?: string } = {}) =>
     responseData(
-      client.GET('/api/athletes/{athlete_id}/summary', { params: { path: { athlete_id: id } }, signal }),
+      client.GET('/api/athletes/{athlete_id}/summary', {
+        params: {
+          path: { athlete_id: id },
+          query: { date_from: range.from || undefined, date_to: range.to || undefined },
+        },
+        signal,
+      }),
     ),
   results: (id: number, signal?: AbortSignal) =>
     responseData(

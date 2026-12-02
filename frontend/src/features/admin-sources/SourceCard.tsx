@@ -1,5 +1,5 @@
 import type { AdminSource } from '@/shared/api';
-import { Checkbox } from '@/shared/ui';
+import { Button, Checkbox, FormField, FormRow } from '@/shared/ui';
 import { useState, type FormEvent } from 'react';
 import { useUpdateSource } from './useAdminSources';
 
@@ -46,56 +46,65 @@ export function SourceCard({ source }: SourceCardProps): React.JSX.Element {
           {enabled ? 'Включён' : 'Выключен'}
         </span>
       </div>
-      <div className="admin-form-grid">
-        <label className="field">
-          Название
-          <input
-            className="input input--sm"
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </label>
-        <label className="field">
-          Платформа
-          <input
-            className="input input--sm"
-            value={platform}
-            aria-describedby={`platform-hint-${source.id}`}
-            onChange={(e) => setPlatform(e.target.value)}
-          />
-          <span id={`platform-hint-${source.id}`} className="small muted">
-            Идентификатор адаптера сбора, например russiarunning. Неизвестный адаптер сервер отклонит.
-          </span>
-        </label>
-        <label className="field">
-          Базовый URL
-          <input
-            className="input input--sm"
-            type="url"
-            value={baseUrl}
-            onChange={(e) => setBaseUrl(e.target.value)}
-          />
-        </label>
-        <label className="field">
-          Приоритет
-          <input
-            className="input input--sm"
-            type="number"
-            required
-            value={priority}
-            onChange={(e) => setPriority(e.target.value)}
-          />
-        </label>
-        <label className="field">
-          Виды спорта (через запятую)
-          <input
-            className="input input--sm"
-            value={sportTypes}
-            onChange={(e) => setSportTypes(e.target.value)}
-          />
-        </label>
-      </div>
+      <FormRow className="form-md form-hinted">
+        <FormField label="Название">
+          {(field) => (
+            <input
+              {...field}
+              className="input"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          )}
+        </FormField>
+        <FormField
+          label="Платформа"
+          hint="Идентификатор адаптера сбора, например russiarunning. Неизвестный адаптер сервер отклонит."
+        >
+          {(field) => (
+            <input
+              {...field}
+              className="input"
+              value={platform}
+              onChange={(e) => setPlatform(e.target.value)}
+            />
+          )}
+        </FormField>
+        <FormField label="Базовый URL">
+          {(field) => (
+            <input
+              {...field}
+              className="input"
+              type="url"
+              value={baseUrl}
+              onChange={(e) => setBaseUrl(e.target.value)}
+            />
+          )}
+        </FormField>
+        <FormField label="Приоритет">
+          {(field) => (
+            <input
+              {...field}
+              className="input"
+              type="number"
+              required
+              value={priority}
+              onChange={(e) => setPriority(e.target.value)}
+            />
+          )}
+        </FormField>
+        <FormField label="Виды спорта (через запятую)">
+          {(field) => (
+            <input
+              {...field}
+              className="input"
+              value={sportTypes}
+              onChange={(e) => setSportTypes(e.target.value)}
+            />
+          )}
+        </FormField>
+      </FormRow>
       <Checkbox className="admin-check" checked={enabled} onChange={(e) => setEnabled(e.target.checked)}>
         Источник включён
       </Checkbox>
@@ -110,9 +119,9 @@ export function SourceCard({ source }: SourceCardProps): React.JSX.Element {
         </div>
       )}
       <div className="admin-actions">
-        <button type="submit" className="btn btn--sm btn--primary" disabled={mutation.isPending}>
+        <Button type="submit" variant="primary" loading={mutation.isPending}>
           Сохранить
-        </button>
+        </Button>
       </div>
     </form>
   );

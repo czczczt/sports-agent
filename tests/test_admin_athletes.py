@@ -55,15 +55,15 @@ def test_create_and_update_athlete_admin(client, auth_headers):
     assert data["display_name"] == "Сидоров Пётр"
     assert data["employee_since"] == "2023-01-10"
 
-    # Редактирование спортсмена: перевод в not_employee
+    # Редактирование спортсмена: перевод в former
     patch_resp = client.patch(
         f"/api/admin/athletes/{ath_id}",
-        json={"employee_status": "not_employee"},
+        json={"employee_status": "former"},
         headers=admin_auth,
     )
     assert patch_resp.status_code == 200, patch_resp.text
     patched = patch_resp.json()
-    assert patched["employee_status"] == "not_employee"
+    assert patched["employee_status"] == "former"
     assert patched["employee_until"] is not None  # Auto-set to today
 
 

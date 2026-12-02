@@ -1,6 +1,7 @@
 import { useAuth } from '@/shared/session';
-import { AsyncView, EmptyState } from '@/shared/ui';
+import { AsyncView, Button, Checkbox, EmptyState, Toolbar } from '@/shared/ui';
 import { useState } from 'react';
+import { Filter } from './Filter';
 import styles from './AdminRequestsView.module.css';
 import { LinkProposalCard } from './LinkProposalCard';
 import { LINK_PAGE_SIZE, useLinkDecision, useLinkGroupDecision, useLinkProposals } from './useLinkModeration';
@@ -33,28 +34,24 @@ export function LinkModeration(): React.JSX.Element {
     next();
   };
 
+  const decide = (action: 'confirm' | 'new' | 'reject') =>
+    group.mutate({ ids: selected, action }, { onSuccess: () => setSelected([]) });
+
   return (
     <>
-      <div className={styles.filterGroup} role="group" aria-label="Вид спорта">
-        <span className="small muted">Вид спорта</span>
-        <div className={`rating-segment ${styles.choices}`}>
-          {available.map(([value, label]) => (
-            <button
-              type="button"
-              key={value}
-              aria-pressed={sport === value}
-              onClick={() =>
-                change(() => {
-                  setSport(value);
-                  setPage(0);
-                })
-              }
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
+      <Toolbar className={styles.toolbar} aria-label="Фильтры">
+        <Filter
+          label="Вид спорта"
+          options={available.map(([value, label]) => ({ value, label }))}
+          value={sport}
+          onChange={(value) =>
+            change(() => {
+              setSport(value);
+              setPage(0);
+            })
+          }
+        />
+      </Toolbar>
       {error && (
         <p role="alert" className={styles.notice} data-error>
           {error.message}
@@ -74,29 +71,46 @@ export function LinkModeration(): React.JSX.Element {
             />
           ) : (
             <>
-              <div className={styles.actions}>
-                {(['confirm', 'new', 'reject'] as const).map((action) => (
-                  <button
-                    key={action}
-                    type="button"
-                    className={`btn btn--sm ${action === 'confirm' ? 'btn--primary' : 'btn--ghost'}`}
-                    disabled={busy || selected.length === 0}
-                    onClick={() =>
-                      group.mutate({ ids: selected, action }, { onSuccess: () => setSelected([]) })
-                    }
-                  >
-                    {{ confirm: 'Подтвердить лучших', new: 'Создать новых', reject: 'Отклонить' }[action]} (
-                    {selected.length})
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  className="btn btn--sm btn--ghost"
+              <div className={styles.bulk} data-active={selected.length > 0 || undefined}>
+                <Checkbox
+                  checked={selected.length === items.length}
+                  indeterminate={selected.length > 0 && selected.length < items.length}
                   disabled={busy}
-                  onClick={() => setSelected(selected.length === items.length ? [] : items.map((i) => i.id))}
+                  onChange={() => setSelected(selected.length === items.length ? [] : items.map((i) => i.id))}
                 >
-                  {selected.length === items.length ? 'Снять выделение' : 'Выбрать все'}
-                </button>
+                  Выбрать все
+                </Checkbox>
+                <span className={styles.bulkCount} aria-live="polite">
+                  {selected.length > 0 ? `Выбрано: ${selected.length}` : 'Ничего не выбрано'}
+                </span>
+                <div className={styles.bulkActions}>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    icon="check-circle"
+                    disabled={busy || selected.length === 0}
+                    onClick={() => decide('confirm')}
+                  >
+                    Подтвердить лучших ({selected.length})
+                  </Button>
+                  <Button
+                    size="sm"
+                    icon="plus"
+                    disabled={busy || selected.length === 0}
+                    onClick={() => decide('new')}
+                  >
+                    Создать новых ({selected.length})
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    icon="x"
+                    disabled={busy || selected.length === 0}
+                    onClick={() => decide('reject')}
+                  >
+                    Отклонить ({selected.length})
+                  </Button>
+                </div>
               </div>
               <div className={styles.list}>
                 {items.map((item) => (
@@ -114,23 +128,24 @@ export function LinkModeration(): React.JSX.Element {
                   />
                 ))}
               </div>
-              <div className={styles.actions}>
-                <button
-                  type="button"
-                  className="btn btn--sm btn--ghost"
+              <div className={styles.pager}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon="back"
                   disabled={page === 0}
                   onClick={() => change(() => setPage(page - 1))}
                 >
                   Назад
-                </button>
-                <button
-                  type="button"
-                  className="btn btn--sm btn--ghost"
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
                   disabled={items.length < LINK_PAGE_SIZE}
                   onClick={() => change(() => setPage(page + 1))}
                 >
                   Дальше
-                </button>
+                </Button>
               </div>
             </>
           )
