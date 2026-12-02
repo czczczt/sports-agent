@@ -269,3 +269,7 @@ a.title:hover {
     padding: 0 var(--space-12px) var(--space-12px);
   }
 }
+
+.places {
+  white-space: normal;
+}

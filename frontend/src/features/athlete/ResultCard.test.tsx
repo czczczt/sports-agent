@@ -131,3 +131,14 @@ it('строка только со сплитами раскрывается т�
   await userEvent.click(await screen.findByRole('button', { name: 'Показать расчёт баллов' }));
   expect(screen.getAllByText('Плавание').length).toBeGreaterThan(1);
 });
+
+it('три места: пол и возраст с группой, прочерк без среза', () => {
+  const { unmount } = renderAs(
+    'user',
+    <ResultCard result={{ ...triathlon, place_gender: 12, place_age: 3, age_group: 'М40' }} athleteId={1} />,
+  );
+  expect(screen.getByText(/пол 12 · возр\. 3 \(М40\)/)).toBeTruthy();
+  unmount();
+  renderAs('user', <ResultCard result={triathlon} athleteId={1} />);
+  expect(screen.getByText(/пол — · возр\. —/)).toBeTruthy();
+});

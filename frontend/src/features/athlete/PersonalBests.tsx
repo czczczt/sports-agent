@@ -1,9 +1,11 @@
 import type { AthleteResultItem, PersonalBestItem } from '@/shared/api';
 import { paths } from '@/shared/config';
 import { dateRu } from '@/shared/lib';
-import { Button, Modal } from '@/shared/ui';
+import { Button, DateInput, Modal, Segmented } from '@/shared/ui';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { athletesApi } from './api';
 import styles from './AthleteProfile.module.css';
 
 interface PersonalBestsProps {
@@ -22,8 +24,27 @@ function raceIdOf(pb: PersonalBestItem, results: AthleteResultItem[]): number | 
   return hit?.race_id ?? null;
 }
 
-export function PersonalBests({ bests, results, athleteId }: PersonalBestsProps): React.JSX.Element {
+export function PersonalBests({
+  bests: allTimeBests,
+  results,
+  athleteId,
+}: PersonalBestsProps): React.JSX.Element {
   const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<'all' | 'range'>('all');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const ranged = mode === 'range' && Boolean(from || to);
+  const periodQuery = useQuery({
+    queryKey: ['athlete', athleteId, 'personal-bests', from, to],
+    queryFn: ({ signal }) => athletesApi.summary(athleteId, signal, { from, to }),
+    enabled: ranged,
+    placeholderData: (previous) => previous,
+  });
+  const bests = ranged ? (periodQuery.data?.personal_bests ?? []) : allTimeBests;
+  const linkTo = (pb: PersonalBestItem) => {
+    const raceId = raceIdOf(pb, results);
+    return raceId != null ? paths.race(raceId, athleteId) : null;
+  };
   const multisportOnly = results.length > 0 && results.every((r) => r.sport === 'triathlon');
   return (
     <section className="card card--clip">
@@ -42,13 +63,41 @@ export function PersonalBests({ bests, results, athleteId }: PersonalBestsProps)
           </Button>
         )}
       </div>
+      <div className={styles.pbPeriod}>
+        <p className="small muted">
+          {ranged
+            ? 'Лучшие результаты за период · только подтверждённые'
+            : 'Лучшие результаты за всё время · только подтверждённые'}
+        </p>
+        <Segmented
+          aria-label="Период личных рекордов"
+          value={mode}
+          onChange={setMode}
+          options={[
+            { value: 'all', label: 'За всё время' },
+            { value: 'range', label: 'Период' },
+          ]}
+        />
+        {mode === 'range' && (
+          <div className={styles.pbRange}>
+            <DateInput
+              id="pb-from"
+              calendarLabel="Открыть календарь: рекорды с"
+              value={from}
+              onChange={setFrom}
+            />
+            <DateInput id="pb-to" calendarLabel="Открыть календарь: рекорды по" value={to} onChange={setTo} />
+          </div>
+        )}
+      </div>
       {bests.length ? (
         bests.map((pb) => (
           <div key={pb.norm_distance} className="list-row">
             <div className={styles.name}>
               <div className="list-row__title strong">{pb.distance_title}</div>
               <div className="list-row__meta" title={pb.event_title}>
-                {dateRu(pb.event_date)} · {pb.event_title}
+                {dateRu(pb.event_date)} ·{' '}
+                {linkTo(pb) ? <Link to={linkTo(pb) ?? ''}>{pb.event_title}</Link> : pb.event_title}
               </div>
             </div>
             <div className="list-row__end">

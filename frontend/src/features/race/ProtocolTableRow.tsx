@@ -17,6 +17,11 @@ export function ProtocolTableRow({ r, isMe, showSplits }: ProtocolTableRowProps)
   return (
     <tr className={isMe ? 'me-row' : undefined}>
       <td className="num strong">{r.place_abs || '—'}</td>
+      <td className="num nowrap">{r.place_gender || '—'}</td>
+      <td className="num nowrap">
+        {r.place_age || '—'}
+        {!!r.place_age && r.age_group && <span className="muted"> {r.age_group}</span>}
+      </td>
       <td>
         <AthleteName r={r} className="cell-title" />
         <div className="cell-sub num">

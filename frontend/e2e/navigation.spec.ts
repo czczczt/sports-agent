@@ -93,7 +93,6 @@ test('каталог на телефоне сохраняет фильтры и 
   signedIn = true;
   await page.goto('/events-view');
   await page.getByLabel('Название забега').fill('Марафон');
-  await page.getByRole('button', { name: 'Применить' }).click();
   await expect(page.getByText('Стартов не найдено')).toBeVisible();
   await page.reload();
   await expect(page.getByLabel('Название забега')).toHaveValue('Марафон');

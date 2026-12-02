@@ -25,7 +25,7 @@ export function RaceProtocol({ data, athleteId, search, onSearch }: RaceProtocol
       <div className="card__head">
         <h2 className="h2">Протокол</h2>
         <ProtocolSearch
-          key={`${race.id}:${search}`}
+          key={race.id}
           initial={search}
           onSearch={onSearch}
           resetTo={paths.race(race.id, athleteId)}
@@ -39,6 +39,8 @@ export function RaceProtocol({ data, athleteId, search, onSearch }: RaceProtocol
               <thead>
                 <tr>
                   <th scope="col">Место</th>
+                  <th scope="col">Место (пол)</th>
+                  <th scope="col">Место (возраст)</th>
                   <th scope="col">Участник</th>
                   {!showSplits && <th scope="col">Пол / возраст</th>}
                   <th scope="col">Время в протоколе</th>
@@ -66,7 +68,7 @@ export function RaceProtocol({ data, athleteId, search, onSearch }: RaceProtocol
                         <br />
                         &bull;
                       </td>
-                      <td colSpan={showSplits ? 4 + TRIATHLON_SPLITS.length : 7} className="gap-row__rest" />
+                      <td colSpan={showSplits ? 6 + TRIATHLON_SPLITS.length : 9} className="gap-row__rest" />
                     </tr>
                   </>
                 )}
