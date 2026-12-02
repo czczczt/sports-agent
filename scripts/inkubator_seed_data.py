@@ -8,12 +8,14 @@ from collections import Counter
 from datetime import date, timedelta
 
 import psycopg
+import requests
 from psycopg.rows import dict_row
 
 from app.config import DATABASE_URL, normalize_postgres_url
 from app.modules.bulk_collection.approval import BulkConflict, BulkPublicationFailed
 from app.modules.bulk_collection.collection import create_batch
 from app.modules.bulk_collection.publication_service import publish_batch, read_batch
+from app.pipeline import ironstarsite
 from app.pipeline.sources import SourceCode
 from parser_running.grom import CATALOG_MAX_PAGES, GromConnector
 from parser_running.rr_platform import RRClient
@@ -76,6 +78,19 @@ def pick_grom_slugs(entries: list[dict], days: int, limit: int, today: date) -> 
     return list(dict.fromkeys(e["slug"] for e in chosen))[:limit]
 
 
+def irs_festivals(since: date) -> list[dict]:
+    with requests.Session() as session:
+        return ironstarsite.group_festivals(ironstarsite.list_events(ironstarsite.Graph(session), since),
+                                            date.today())
+
+
+def pick_irs_codes(festivals: list[dict], days: int, limit: int, today: date) -> list[str]:
+    since = today - timedelta(days=days)
+    chosen = [f for f in festivals if since <= f["date_end"] < today]
+    chosen.sort(key=lambda f: f["date_begin"], reverse=True)
+    return [f["code"] for f in chosen[:limit]]
+
+
 def discover_starts(args, today: date) -> dict[SourceCode, list[str]]:
     starts = {}
     if args.tri_max:
@@ -90,6 +105,9 @@ def discover_starts(args, today: date) -> dict[SourceCode, list[str]]:
         starts[SourceCode.timerman] = pick_codes(
             catalog_events("timerman"), "run", args.timerman_days, args.timerman_max, today,
         )
+    if args.irs_max:
+        starts[SourceCode.ironstarsite] = pick_irs_codes(
+            irs_festivals(today - timedelta(days=args.irs_days)), args.irs_days, args.irs_max, today)
     if args.grom_max:
         starts[SourceCode.grom] = pick_grom_slugs(
             grom_catalog(today - timedelta(days=args.grom_days)), args.grom_days, args.grom_max, today)
@@ -190,6 +208,8 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--running-max", type=int, default=20, help="максимум забегов russiarunning, 0 отключает")
     parser.add_argument("--timerman-days", type=int, default=90, help="окно финиша забегов timerman, дней")
     parser.add_argument("--timerman-max", type=int, default=20, help="максимум событий timerman, 0 отключает")
+    parser.add_argument("--irs-days", type=int, default=365, help="окно финиша фестивалей iron-star.com, дней")
+    parser.add_argument("--irs-max", type=int, default=40, help="максимум фестивалей iron-star.com, 0 отключает")
     parser.add_argument("--grom-days", type=int, default=365, help="окно финиша стартов grom.place, дней")
     parser.add_argument("--grom-max", type=int, default=40, help="максимум стартов grom.place, 0 отключает")
     parser.add_argument("--no-russiarunning", action="store_true", help="не включать автообнаружение russiarunning")
