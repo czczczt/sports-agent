@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 from datetime import date
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
 
 from app.api.auth import OptionalUserDep, check_captain_sport_scope
 from app.modules.rating.dependencies import RatingServiceDep
-from app.modules.rating.periods import AGE_GROUPS, normalize_age_group, resolve_period
+from app.modules.rating.periods import resolve_period
 from app.modules.rating.schemas import RatingFormulaResponse, RatingPageResponse
 
 router = APIRouter(prefix="/rating", tags=["rating"])
@@ -21,8 +22,12 @@ async def get_rating_endpoint(
     gender: str | None = Query(None, description="Пол: M или F (иначе — все)"),
     search: str | None = Query(None, description="Поиск по ФИО"),
     athlete_id: int | None = Query(None, description="Спортсмен, которого нужно подсветить («это вы»)"),
-    age_group: str | None = Query(
-        None, description=f"Возрастная группа: {', '.join(AGE_GROUPS)} (60+ в URL как 60%2B; иначе — все)"
+    age_from: int | None = Query(None, ge=0, le=120, description="Возраст от (включительно)"),
+    age_to: int | None = Query(None, ge=0, le=120, description="Возраст до (включительно)"),
+    date_from: date | None = Query(None, description="Начало произвольного периода"),
+    date_to: date | None = Query(None, description="Конец произвольного периода"),
+    employee: Literal["all", "confirmed", "active", "former"] = Query(
+        "all", description="Статус сотрудника: all, confirmed, active (presumed+confirmed), former"
     ),
     period: str = Query(
         "rolling",
@@ -35,7 +40,6 @@ async def get_rating_endpoint(
         clean_sport = "run"
 
     try:
-        clean_age_group = normalize_age_group(age_group)
         window = resolve_period(period, clean_sport)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
@@ -63,7 +67,7 @@ async def get_rating_endpoint(
         search=clean_search,
         limit=limit,
         athlete_id=athlete_id,
-        age_group=clean_age_group,
+        age_group=None,
         window=window,
     )
 

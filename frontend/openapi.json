@@ -722,6 +722,44 @@
             }
           },
           {
+            "name": "date_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Начало периода для личных рекордов",
+              "title": "Date From"
+            },
+            "description": "Начало периода для личных рекордов"
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Конец периода для личных рекордов",
+              "title": "Date To"
+            },
+            "description": "Конец периода для личных рекордов"
+          },
+          {
             "name": "sid",
             "in": "cookie",
             "required": false,
@@ -1453,22 +1491,100 @@
             "description": "Спортсмен, которого нужно подсветить («это вы»)"
           },
           {
-            "name": "age_group",
+            "name": "age_from",
             "in": "query",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "integer",
+                  "maximum": 120,
+                  "minimum": 0
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Возрастная группа: 18-29, 30-39, 40-49, 50-59, 60+ (60+ в URL как 60%2B; иначе — все)",
-              "title": "Age Group"
+              "description": "Возраст от (включительно)",
+              "title": "Age From"
             },
-            "description": "Возрастная группа: 18-29, 30-39, 40-49, 50-59, 60+ (60+ в URL как 60%2B; иначе — все)"
+            "description": "Возраст от (включительно)"
+          },
+          {
+            "name": "age_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 120,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Возраст до (включительно)",
+              "title": "Age To"
+            },
+            "description": "Возраст до (включительно)"
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Начало произвольного периода",
+              "title": "Date From"
+            },
+            "description": "Начало произвольного периода"
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Конец произвольного периода",
+              "title": "Date To"
+            },
+            "description": "Конец произвольного периода"
+          },
+          {
+            "name": "employee",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "all",
+                "confirmed",
+                "active",
+                "former"
+              ],
+              "type": "string",
+              "description": "Статус сотрудника: all, confirmed, active (presumed+confirmed), former",
+              "default": "all",
+              "title": "Employee"
+            },
+            "description": "Статус сотрудника: all, confirmed, active (presumed+confirmed), former"
           },
           {
             "name": "period",
@@ -2566,6 +2682,122 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RosterImportResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/athletes/{athlete_id}/exclude": {
+      "post": {
+        "tags": [
+          "admin-athletes"
+        ],
+        "summary": "Exclude Athlete Endpoint",
+        "operationId": "exclude_athlete_endpoint_api_admin_athletes__athlete_id__exclude_post",
+        "parameters": [
+          {
+            "name": "athlete_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Athlete Id"
+            }
+          },
+          {
+            "name": "sid",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AthleteExclusionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/athletes/{athlete_id}/restore": {
+      "post": {
+        "tags": [
+          "admin-athletes"
+        ],
+        "summary": "Restore Athlete Endpoint",
+        "operationId": "restore_athlete_endpoint_api_admin_athletes__athlete_id__restore_post",
+        "parameters": [
+          {
+            "name": "athlete_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Athlete Id"
+            }
+          },
+          {
+            "name": "sid",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AthleteExclusionResponse"
                 }
               }
             }
@@ -6322,6 +6554,17 @@
             "title": "Is Hidden",
             "default": false
           },
+          "excluded_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excluded At"
+          },
           "starts_count": {
             "type": "integer",
             "title": "Starts Count",
@@ -8023,6 +8266,17 @@
             "title": "Is Hidden",
             "default": false
           },
+          "excluded_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excluded At"
+          },
           "starts_count": {
             "type": "integer",
             "title": "Starts Count",
@@ -8040,6 +8294,30 @@
           "display_name"
         ],
         "title": "AthleteCandidate"
+      },
+      "AthleteExclusionResponse": {
+        "properties": {
+          "athlete_id": {
+            "type": "integer",
+            "title": "Athlete Id"
+          },
+          "excluded_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excluded At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "athlete_id"
+        ],
+        "title": "AthleteExclusionResponse"
       },
       "AthleteResultItem": {
         "properties": {
@@ -8127,6 +8405,31 @@
               }
             ],
             "title": "Place Gender"
+          },
+          "place_age": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place Age"
+          },
+          "age_group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age Group"
           },
           "total_finishers": {
             "anyOf": [
@@ -11709,6 +12012,28 @@
             ],
             "title": "Place Gender"
           },
+          "place_age": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place Age"
+          },
+          "age_group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age Group"
+          },
           "chip_time_s": {
             "anyOf": [
               {
@@ -12417,6 +12742,28 @@
               }
             ],
             "title": "Gender"
+          },
+          "club": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Club"
+          },
+          "employee_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employee Status"
           },
           "points": {
             "type": "number",

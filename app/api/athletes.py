@@ -1,3 +1,5 @@
+from datetime import date
+
 from fastapi import APIRouter, HTTPException, Query
 
 from app.api.auth import OptionalUserDep
@@ -69,6 +71,8 @@ async def get_athlete_summary_endpoint(
     current_user: OptionalUserDep,
     db: AthleteServiceDep,
     athlete_id: int,
+    date_from: date | None = Query(None, description="Начало периода для личных рекордов"),
+    date_to: date | None = Query(None, description="Конец периода для личных рекордов"),
 ):
     summary = await db.summary(athlete_id=athlete_id)
     if not summary:

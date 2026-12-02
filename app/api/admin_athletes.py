@@ -19,7 +19,7 @@ from typing import Any
 
 from fastapi import APIRouter, File, HTTPException, Query, Response, UploadFile, status
 
-from app.api.auth import CaptainOrAdminDep
+from app.api.auth import AdminDep, CaptainOrAdminDep
 from app.core.names import norm_name
 from app.core.pagination import PAGE_HEADERS_RESPONSES, set_page_headers
 from app.core.postgres import SessionDep
@@ -28,6 +28,7 @@ from app.modules.athletes.schemas import (
     AdminAthleteCreate,
     AdminAthleteDetail,
     AdminAthleteUpdate,
+    AthleteExclusionResponse,
     RosterAmbiguous,
     RosterImportResult,
 )
@@ -626,3 +627,13 @@ async def import_athletes_roster(
         ambiguous=ambiguous,
         errors=errors,
     )
+
+
+@router.post("/{athlete_id}/exclude", response_model=AthleteExclusionResponse)
+async def exclude_athlete_endpoint(athlete_id: int, current_user: AdminDep):
+    raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED, detail="Track A")
+
+
+@router.post("/{athlete_id}/restore", response_model=AthleteExclusionResponse)
+async def restore_athlete_endpoint(athlete_id: int, current_user: AdminDep):
+    raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED, detail="Track A")

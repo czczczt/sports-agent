@@ -10,6 +10,8 @@ class RatingRow(BaseModel):
     display_name: str
     birth_year: int | None = None
     gender: str | None = None
+    club: str | None = None
+    employee_status: str | None = None
     points: float
     best_points: float | None = None
     starts_count: int = 0

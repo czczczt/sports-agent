@@ -616,6 +616,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/athletes/{athlete_id}/exclude": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Exclude Athlete Endpoint */
+        post: operations["exclude_athlete_endpoint_api_admin_athletes__athlete_id__exclude_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/athletes/{athlete_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Athlete Endpoint */
+        post: operations["restore_athlete_endpoint_api_admin_athletes__athlete_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/events/planned": {
         parameters: {
             query?: never;
@@ -1607,6 +1641,8 @@ export interface components {
              * @default false
              */
             is_hidden: boolean;
+            /** Excluded At */
+            excluded_at?: string | null;
             /**
              * Starts Count
              * @default 0
@@ -2049,6 +2085,8 @@ export interface components {
              * @default false
              */
             is_hidden: boolean;
+            /** Excluded At */
+            excluded_at?: string | null;
             /**
              * Starts Count
              * @default 0
@@ -2059,6 +2097,13 @@ export interface components {
              * @default 0
              */
             results_count: number;
+        };
+        /** AthleteExclusionResponse */
+        AthleteExclusionResponse: {
+            /** Athlete Id */
+            athlete_id: number;
+            /** Excluded At */
+            excluded_at?: string | null;
         };
         /** AthleteResultItem */
         AthleteResultItem: {
@@ -2084,6 +2129,10 @@ export interface components {
             place_abs?: number | string | null;
             /** Place Gender */
             place_gender?: number | string | null;
+            /** Place Age */
+            place_age?: number | string | null;
+            /** Age Group */
+            age_group?: string | null;
             /** Total Finishers */
             total_finishers?: number | null;
             /** Total Participants */
@@ -3116,6 +3165,10 @@ export interface components {
             place_abs?: number | null;
             /** Place Gender */
             place_gender?: number | null;
+            /** Place Age */
+            place_age?: number | null;
+            /** Age Group */
+            age_group?: string | null;
             /** Chip Time S */
             chip_time_s?: number | null;
             /** Gun Time S */
@@ -3291,6 +3344,10 @@ export interface components {
             birth_year?: number | null;
             /** Gender */
             gender?: string | null;
+            /** Club */
+            club?: string | null;
+            /** Employee Status */
+            employee_status?: string | null;
             /** Points */
             points: number;
             /** Best Points */
@@ -4329,7 +4386,12 @@ export interface operations {
     };
     get_athlete_summary_endpoint_api_athletes__athlete_id__summary_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Начало периода для личных рекордов */
+                date_from?: string | null;
+                /** @description Конец периода для личных рекордов */
+                date_to?: string | null;
+            };
             header?: never;
             path: {
                 athlete_id: number;
@@ -4601,8 +4663,16 @@ export interface operations {
                 search?: string | null;
                 /** @description Спортсмен, которого нужно подсветить («это вы») */
                 athlete_id?: number | null;
-                /** @description Возрастная группа: 18-29, 30-39, 40-49, 50-59, 60+ (60+ в URL как 60%2B; иначе — все) */
-                age_group?: string | null;
+                /** @description Возраст от (включительно) */
+                age_from?: number | null;
+                /** @description Возраст до (включительно) */
+                age_to?: number | null;
+                /** @description Начало произвольного периода */
+                date_from?: string | null;
+                /** @description Конец произвольного периода */
+                date_to?: string | null;
+                /** @description Статус сотрудника: all, confirmed, active (presumed+confirmed), former */
+                employee?: "all" | "confirmed" | "active" | "former";
                 /** @description Период: rolling (365 дней), год YYYY (run/triathlon/trail) или сезон ski_YYYY_YY (ski) */
                 period?: string;
                 limit?: number;
@@ -5150,6 +5220,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RosterImportResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    exclude_athlete_endpoint_api_admin_athletes__athlete_id__exclude_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                athlete_id: number;
+            };
+            cookie?: {
+                sid?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AthleteExclusionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_athlete_endpoint_api_admin_athletes__athlete_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                athlete_id: number;
+            };
+            cookie?: {
+                sid?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AthleteExclusionResponse"];
                 };
             };
             /** @description Validation Error */
