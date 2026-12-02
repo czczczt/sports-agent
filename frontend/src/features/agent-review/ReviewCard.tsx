@@ -1,5 +1,5 @@
 import type { AgentReviewItem } from '@/shared/api';
-import { Checkbox } from '@/shared/ui';
+import { Button, Checkbox } from '@/shared/ui';
 import { useRef } from 'react';
 import styles from './ReviewCard.module.css';
 import { ReviewDetails } from './ReviewDetails';
@@ -31,19 +31,14 @@ export function ReviewCard({ item: it, defaultAuthor }: ReviewCardProps): React.
     msg,
   } = useReviewActions(it, defaultAuthor);
   const deleteButton = (
-    <button
-      type="button"
-      className="btn btn--ghost btn--danger"
-      disabled={busy}
-      onClick={() => dialog.current?.showModal()}
-    >
+    <Button variant="danger" disabled={busy} onClick={() => dialog.current?.showModal()}>
       ✕ Удалить
-    </button>
+    </Button>
   );
   const resetButton = (
-    <button type="button" className="btn btn--ghost" disabled={busy} onClick={reset}>
+    <Button variant="ghost" disabled={busy} onClick={reset}>
       {resetting ? 'сброс…' : '↺ Сбросить решение'}
-    </button>
+    </Button>
   );
 
   return (
@@ -54,10 +49,12 @@ export function ReviewCard({ item: it, defaultAuthor }: ReviewCardProps): React.
       <dialog ref={dialog} className="confirm-dialog" aria-label="Удаление задачи">
         <p>Удалить задачу #{it.issue_id} с сайта?</p>
         <form method="dialog" className="row">
-          <button className="btn btn--ghost">Отмена</button>
-          <button className="btn btn--danger" onClick={() => mutation.mutate('remove')}>
+          <Button type="submit" variant="ghost">
+            Отмена
+          </Button>
+          <Button type="submit" variant="danger" onClick={() => mutation.mutate('remove')}>
             Удалить
-          </button>
+          </Button>
         </form>
       </dialog>
       {mutation.isError && (
@@ -84,22 +81,12 @@ export function ReviewCard({ item: it, defaultAuthor }: ReviewCardProps): React.
           </div>
           <div className={['row', styles.actions].join(' ')}>
             <div className="row">
-              <button
-                type="button"
-                className="btn btn--primary"
-                disabled={busy}
-                onClick={() => decide('approve')}
-              >
+              <Button variant="primary" disabled={busy} onClick={() => decide('approve')}>
                 Подтвердить
-              </button>
-              <button
-                type="button"
-                className="btn btn--ghost"
-                disabled={busy}
-                onClick={() => decide('reject')}
-              >
+              </Button>
+              <Button variant="ghost" disabled={busy} onClick={() => decide('reject')}>
                 Отклонить
-              </button>
+              </Button>
               <Checkbox
                 className={['row small muted', styles.decisions].join(' ')}
                 checked={retry}
@@ -118,9 +105,9 @@ export function ReviewCard({ item: it, defaultAuthor }: ReviewCardProps): React.
         <div className="card__foot">
           <div className={['row', styles.actions].join(' ')}>
             <div className="row">
-              <button type="button" className="btn btn--primary" disabled={busy} onClick={apply}>
+              <Button variant="primary" disabled={busy} onClick={apply}>
                 Применить
-              </button>
+              </Button>
               <Checkbox
                 className={['row small muted', styles.decisions].join(' ')}
                 checked={push}

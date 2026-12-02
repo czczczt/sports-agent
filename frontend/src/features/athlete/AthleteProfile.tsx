@@ -1,6 +1,6 @@
 import type { AthleteResultItem, AthleteSummary } from '@/shared/api';
 import { paths } from '@/shared/config';
-import { athleteMeta, dateRu, formatFullName, initials, plural } from '@/shared/lib';
+import { athleteMeta, formatFullName, initials, plural } from '@/shared/lib';
 import { useAuth } from '@/shared/session';
 import { BackLink, Icon } from '@/shared/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -8,7 +8,8 @@ import { athletesApi } from './api';
 import styles from './AthleteProfile.module.css';
 import { AthleteResults } from './AthleteResults';
 import { AthleteTotals } from './AthleteTotals';
-import { PaceChart } from './PaceChart';
+import { PaceCard } from './PaceCard';
+import { PersonalBests } from './PersonalBests';
 
 interface AthleteProfileProps {
   summary: AthleteSummary;
@@ -136,47 +137,9 @@ export function AthleteProfile({ summary, results }: AthleteProfileProps): React
 
           <AthleteTotals athleteId={a.id} summary={summary} />
 
-          <section className="card card--clip">
-            <div className="card__head">
-              <h2 className="h2">Личные рекорды</h2>
-            </div>
-            {pbCount ? (
-              summary.personal_bests.map((pb) => (
-                <div key={pb.norm_distance} className="list-row">
-                  <div className={styles.name}>
-                    <div className="list-row__title strong">{pb.distance_title}</div>
-                    <div className="list-row__meta" title={pb.event_title}>
-                      {dateRu(pb.event_date)} · {pb.event_title}
-                    </div>
-                  </div>
-                  <div className="list-row__end">
-                    <div className={['num strong', styles.subtitle].join(' ')}>{pb.time_formatted}</div>
-                    <div className="list-row__meta num">{pb.pace_formatted}</div>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <div className={styles.empty}>
-                <p className="small muted">Недостаточно данных.</p>
-              </div>
-            )}
-          </section>
+          <PersonalBests bests={summary.personal_bests} results={results} athleteId={a.id} />
 
-          <section className="card card--pad">
-            <h2
-              className={['h2', styles.chartTitle].join(' ')}
-              data-populated={summary.dynamics.length || undefined}
-            >
-              Темп по стартам
-            </h2>
-            {summary.dynamics.length ? (
-              <div className={['chart-box chart-box--sm', styles.chart].join(' ')}>
-                <PaceChart data={summary.dynamics} />
-              </div>
-            ) : (
-              <p className="small muted">Недостаточно данных для графика.</p>
-            )}
-          </section>
+          <PaceCard data={summary.dynamics} />
         </div>
 
         <div className="cols__main">

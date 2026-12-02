@@ -1,12 +1,13 @@
 import type { VerifyQueueItem } from '@/shared/api';
 import { paths } from '@/shared/config';
-import { dateRu, fixed1, formatFullName } from '@/shared/lib';
+import { dateRu, fixed1, formatFullName, genderLabel, sportTitle } from '@/shared/lib';
 import { useAuth } from '@/shared/session';
-import { AsyncView, EmptyState } from '@/shared/ui';
+import { AsyncView, Button, EmptyState, Toolbar } from '@/shared/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
+import { Filter, toOptions } from './Filter';
 import styles from './AdminRequestsView.module.css';
 import { adminApi } from './api';
 
@@ -23,62 +24,78 @@ function VerifyCard({
   decide: (status: Decision, comment: string) => void;
 }) {
   const [comment, setComment] = useState('');
+  const [noteOpen, setNoteOpen] = useState(false);
+  const meta = [
+    sportTitle(item.sport),
+    genderLabel(item.gender) || null,
+    `${fixed1(item.points)} балл.`,
+    `стартов: ${item.starts_count}`,
+    item.birth_date ? dateRu(item.birth_date) : item.birth_year,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   return (
-    <article className={['card card--pad', styles.card].join(' ')}>
-      <div className={styles.header}>
-        <div>
-          <span className="chip chip--sm chip--brand">#{item.rank}</span>{' '}
-          <Link className={styles.athleteLink} to={paths.athlete(item.athlete_id)} target="_blank">
-            {formatFullName(item.display_name)}
-          </Link>
-          <div className="small muted">
-            Вид спорта: {item.sport} · Пол: {item.gender || '—'} · Баллы: {fixed1(item.points)} · Стартов:{' '}
-            {item.starts_count}
-          </div>
-        </div>
-        <div className={styles.chips}>
-          <span className="chip chip--sm chip--pending">Не проверен</span>
-          {item.review_reason === 'club_pattern_excluded' && (
-            <span className="chip chip--sm chip--error">Клуб исключён из шаблонов</span>
-          )}
-        </div>
-      </div>
-      <div className={styles.details}>
-        <div>Дата рождения: {item.birth_date ? dateRu(item.birth_date) : (item.birth_year ?? '—')}</div>
-        <div>
-          Связанный аккаунт:{' '}
+    <article className={['card', styles.verifyRow].join(' ')}>
+      <span className="chip chip--sm chip--brand">#{item.rank}</span>
+      <div className={styles.verifyMain}>
+        <Link className={styles.athleteLink} to={paths.athlete(item.athlete_id)} target="_blank">
+          {formatFullName(item.display_name)}
+        </Link>
+        <div className={styles.meta}>
+          {meta}
+          {' · '}
           {item.linked_username
             ? `@${item.linked_username} (${item.linked_user_email || '—'})`
-            : 'Нет связки с учёткой'}
+            : 'нет связки с учёткой'}
         </div>
       </div>
-      <label className="field">
-        <span className="small muted">Примечание проверки в «Пульсе»</span>
-        <input
-          className="input input--sm"
-          value={comment}
-          onChange={(e) => setComment(e.target.value)}
-          disabled={pending}
-        />
-      </label>
+      <div className={styles.chips}>
+        <span className="chip chip--sm chip--pending">Не проверен</span>
+        {item.review_reason === 'club_pattern_excluded' && (
+          <span className="chip chip--sm chip--error">Клуб исключён из шаблонов</span>
+        )}
+      </div>
       <div className={styles.actions}>
-        <button
-          type="button"
-          className="btn btn--sm btn--primary"
+        <Button
+          size="sm"
+          variant="ghost"
+          iconOnly
+          icon="edit"
+          aria-label="Примечание проверки в «Пульсе»"
+          aria-expanded={noteOpen}
+          onClick={() => setNoteOpen((open) => !open)}
+        />
+        <Button
+          size="sm"
+          variant="primary"
+          icon="check-circle"
           disabled={pending}
           onClick={() => decide('confirmed', comment)}
         >
           Подтвердить сотрудника
-        </button>
-        <button
-          type="button"
-          className={['btn btn--sm btn--ghost', styles.reject].join(' ')}
+        </Button>
+        <Button
+          size="sm"
+          variant="danger"
+          icon="x"
           disabled={pending}
           onClick={() => decide('not_employee', comment)}
         >
           Не сотрудник
-        </button>
+        </Button>
       </div>
+      {noteOpen && (
+        <div className={styles.verifyNote}>
+          <input
+            className="input input--sm"
+            aria-label="Примечание проверки в «Пульсе»"
+            placeholder="Примечание проверки в «Пульсе»"
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            disabled={pending}
+          />
+        </div>
+      )}
     </article>
   );
 }
@@ -118,38 +135,20 @@ export function VerifyQueue() {
   });
   return (
     <>
-      <div className={styles.filters}>
-        <div className={styles.filterGroup} role="group" aria-label="Размер топа">
-          <span className="small muted">Топ-N (на вид × пол)</span>
-          <div className={`rating-segment ${styles.choices}`}>
-            {[10, 20, 50].map((n) => (
-              <button
-                type="button"
-                key={n}
-                aria-pressed={topN === n}
-                onClick={() => setFilter('top_n', String(n))}
-              >
-                {n}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className={styles.filterGroup} role="group" aria-label="Вид спорта">
-          <span className="small muted">Вид спорта</span>
-          <div className={`rating-segment ${styles.choices}`}>
-            {Object.entries(availableSports).map(([value, label]) => (
-              <button
-                type="button"
-                key={value}
-                aria-pressed={sport === value}
-                onClick={() => setFilter('sport', value)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
+      <Toolbar className={styles.toolbar} aria-label="Фильтры">
+        <Filter
+          label="Топ-N (на вид × пол)"
+          options={[10, 20, 50].map((n) => ({ value: String(n), label: String(n) }))}
+          value={String(topN)}
+          onChange={(value) => setFilter('top_n', value)}
+        />
+        <Filter
+          label="Вид спорта"
+          options={toOptions(availableSports)}
+          value={sport}
+          onChange={(value) => setFilter('sport', value)}
+        />
+      </Toolbar>
       {decision.error && (
         <p role="alert" className={styles.notice} data-error>
           {decision.error.message}

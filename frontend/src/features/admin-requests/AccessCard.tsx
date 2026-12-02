@@ -1,6 +1,7 @@
 import type { AccessRequestItem } from '@/shared/api';
 import { paths } from '@/shared/config';
 import { dateRu, dateTimeRu, formatFullName } from '@/shared/lib';
+import { Button, FormField, FormRow } from '@/shared/ui';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import styles from './AdminRequestsView.module.css';
@@ -90,30 +91,34 @@ export function AccessCard({ req }: AccessCardProps): React.JSX.Element {
           )}
         </div>
 
-        <div className={styles.fieldRow}>
-          <label className={['field', styles.field].join(' ')}>
-            <span className="small muted">ID спортсмена:</span>
-            <input
-              type="number"
-              className="input input--sm"
-              placeholder="ID профиля"
-              value={athlete}
-              onChange={(e) => setAthlete(e.target.value)}
-              disabled={mutation.isPending}
-            />
-          </label>
-          <label className={['field', styles.field].join(' ')}>
-            <span className="small muted">Комментарий модератора:</span>
-            <input
-              type="text"
-              className="input input--sm"
-              placeholder="Причина решения или заметка"
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              disabled={mutation.isPending}
-            />
-          </label>
-        </div>
+        <FormRow columns={2}>
+          <FormField label="ID спортсмена">
+            {(props) => (
+              <input
+                {...props}
+                type="number"
+                className="input input--sm"
+                placeholder="ID профиля"
+                value={athlete}
+                onChange={(e) => setAthlete(e.target.value)}
+                disabled={mutation.isPending}
+              />
+            )}
+          </FormField>
+          <FormField label="Комментарий модератора">
+            {(props) => (
+              <input
+                {...props}
+                type="text"
+                className="input input--sm"
+                placeholder="Причина решения или заметка"
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                disabled={mutation.isPending}
+              />
+            )}
+          </FormField>
+        </FormRow>
       </div>
 
       {(mutation.error || notice) && (
@@ -122,26 +127,27 @@ export function AccessCard({ req }: AccessCardProps): React.JSX.Element {
         </div>
       )}
 
-      <div className={styles.actions}>
-        <button
-          type="button"
-          className="btn btn--sm btn--primary"
-          onClick={() => decide('approve')}
-          disabled={mutation.isPending}
-        >
-          {req.status === 'active' ? 'Сохранить привязку' : 'Одобрить доступ'}
-        </button>
+      <div className={[styles.actions, styles.actionsEnd].join(' ')}>
         {req.status !== 'rejected' && (
-          <button
-            type="button"
-            className={['btn btn--sm btn--ghost', styles.reject].join(' ')}
-
+          <Button
+            size="sm"
+            variant="danger"
+            icon="x"
             onClick={() => decide('reject')}
             disabled={mutation.isPending}
           >
             Отклонить
-          </button>
+          </Button>
         )}
+        <Button
+          size="sm"
+          variant="primary"
+          icon="check-circle"
+          onClick={() => decide('approve')}
+          disabled={mutation.isPending}
+        >
+          {req.status === 'active' ? 'Сохранить привязку' : 'Одобрить доступ'}
+        </Button>
       </div>
     </div>
   );

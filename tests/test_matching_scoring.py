@@ -60,8 +60,8 @@ def test_weights_are_renormalized_over_present_fields():
 
 def test_patronymic_city_and_club_participate_only_when_present_on_both_sides():
     full = score_candidate(
-        row("Иванов Иван Петрович", sber=True, city="Москва", birth_year=1985),
-        athlete(name="Иванов Иван Петрович", city="москва", birth_year=1985),
+        row("Иванов Иван Петрович", sber=True, city="Москва", birth_year=1985, club_raw="Сбер"),
+        athlete(name="Иванов Иван Петрович", city="москва", birth_year=1985, club="Сбер"),
     )
     assert set(full.breakdown) == {"surname", "first_name", "patronymic", "birth", "city", "club"}
     wrong_city = score_candidate(row(city="Казань", birth_year=1985), athlete(city="Москва", birth_year=1985))
@@ -123,8 +123,8 @@ def test_exact_age_year_is_not_tolerant():
 
 
 def test_explicit_year_off_by_one_is_never_auto():
-    info = row("Иванов Иван Петрович", sber=True, city="Москва", birth_year=1986)
-    candidate = athlete(name="Иванов Иван Петрович", city="Москва", birth_year=1985)
+    info = row("Иванов Иван Петрович", sber=True, city="Москва", birth_year=1986, club_raw="Сбер")
+    candidate = athlete(name="Иванов Иван Петрович", city="Москва", birth_year=1985, club="Сбер")
     score = score_candidate(info, candidate)
     assert score.score >= 0.9 and score.year_off
     assert decide(info, [score]).action == "pending"
@@ -150,7 +150,7 @@ def test_full_namesakes_without_birth_data_never_auto():
 
 def test_row_without_any_birth_data_is_never_auto_even_for_single_perfect_candidate():
     scores = rank_candidates(row(), [athlete(birth_year=1985)])
-    assert scores[0].score == 1.0
+    assert scores[0].score == 0.85
     decision = decide(row(), scores)
     assert decision.action == "pending" and decision.best.athlete_id == 1
 
@@ -174,7 +174,7 @@ def test_alias_name_is_used_for_scoring():
 
 
 def test_rank_candidates_keeps_top_five_descending():
-    people = [athlete(i, name=f"Иванов Иван{'а' * i}", birth_year=1985) for i in range(8)]
+    people = [athlete(i, name=f"Иванов Иван{'а' * i}" if i < 3 else "Иванов Иван", birth_year=1985 if i < 5 else 1986) for i in range(8)]
     scores = rank_candidates(row(birth_year=1985), people)
     assert len(scores) == 5
     assert [item.score for item in scores] == sorted((item.score for item in scores), reverse=True)
@@ -189,5 +189,45 @@ def test_row_info_derives_year_interval_only_without_explicit_birth_data():
 def test_candidate_without_birth_data_never_gets_auto_even_when_row_has_birth_data():
     info = row(birth_year=1985)
     scores = rank_candidates(info, [athlete(birth_year=None)])
-    assert scores[0].score == 1.0 and "birth" not in scores[0].breakdown
+    assert scores[0].score == 0.85 and "birth" not in scores[0].breakdown
     assert decide(info, scores).action == "pending"
+
+
+def test_different_surnames_with_same_first_name_are_rejected():
+    assert name_similarity("крюков", "мижаков") < 0.8
+    assert score_candidate(row("Крюков Максим"), athlete(name="Мижаков Максим")) is None
+
+
+def test_surname_typo_above_minimum_still_matches():
+    assert name_similarity("сенкин", "сенькин") >= 0.8
+    result = score_candidate(row("Сенкин Антон"), athlete(name="Сенькин Антон"))
+    assert result is not None
+    assert result.breakdown["surname"] >= 0.8
+
+
+def test_candidate_without_surname_is_not_rejected_by_surname_minimum():
+    result = score_candidate(row("Иванов"), athlete(name="Иванов Иван"))
+    assert result is not None
+
+
+def test_genuine_word_swap_still_matches_fully():
+    result = score_candidate(row("Максим Мижаков"), athlete(name="Мижаков Максим"))
+    assert result is not None
+    assert result.breakdown["surname"] == 1.0
+    assert result.breakdown["first_name"] == 1.0
+    assert result.score == 0.85
+
+
+def test_similar_but_different_surnames_are_rejected_at_09():
+    assert score_candidate(row("Смирнов Андрей"), athlete(name="Миронов Андрей")) is None
+    assert score_candidate(row("Фёдоров Александр"), athlete(name="Федосов Александр")) is None
+    assert score_candidate(row("Баранова Екатерина"), athlete(name="Барашкова Екатерина")) is None
+    assert score_candidate(row("Иванов Иван"), athlete(name="Иванова Иван")) is not None
+    assert score_candidate(row("Петрожицкий Дмитрий"), athlete(name="Первицкий Дмитрий")) is None
+
+
+def test_name_only_score_is_capped_but_confirmed_score_is_not():
+    capped = score_candidate(row("Вдовин Андрей"), athlete(name="Вдовин Андрей"))
+    assert capped is not None and capped.score == 0.85 and capped.fields_used == 2
+    confirmed = score_candidate(row("Вдовин Андрей", birth_year=1985), athlete(name="Вдовин Андрей", birth_year=1985))
+    assert confirmed is not None and confirmed.score == 1.0

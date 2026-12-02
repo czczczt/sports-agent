@@ -33,7 +33,7 @@
         @hashed path /assets/*
         header @hashed Cache-Control "public, max-age=31536000, immutable"
 
-        @revalidate path /index.html /theme-init.js
+        @revalidate not path /assets/*
         header @revalidate Cache-Control "no-cache"
 
         try_files {path} /index.html

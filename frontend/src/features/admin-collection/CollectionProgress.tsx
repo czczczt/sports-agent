@@ -1,3 +1,4 @@
+import { Button, SelectField } from '@/shared/ui';
 import { useState } from 'react';
 import type { CollectionBatch, CollectionStartRequest } from './api';
 import styles from './AdminCollectionView.module.css';
@@ -107,38 +108,24 @@ export function CollectionProgress({
           Ход сбора
         </h2>
         {retry.sources.length > 0 && (
-          <div className={styles.row}>
+          <div className={`${styles.actions} form-md`}>
             {retryChunkCount > 1 && (
-              <label className="field">
-                Порция стартов
-                <select
-                  className="input input--sm"
-                  value={retryChunk}
-                  disabled={starting}
-                  onChange={({ target }) =>
-                    setRetrySelection({ batchId: batch.id, chunk: Number(target.value) })
-                  }
-                >
-                  {Array.from({ length: retryChunkCount }, (_, chunk) => {
-                    const first = chunk * retryStartsLimit + 1;
-                    const last = Math.min((chunk + 1) * retryStartsLimit, failedDrafts.length);
-                    return (
-                      <option value={chunk} key={chunk}>
-                        {first}–{last} из {failedDrafts.length}
-                      </option>
-                    );
-                  })}
-                </select>
-              </label>
+              <SelectField
+                inline
+                label="Порция стартов"
+                disabled={starting}
+                value={String(retryChunk)}
+                onChange={(value) => setRetrySelection({ batchId: batch.id, chunk: Number(value) })}
+                options={Array.from({ length: retryChunkCount }, (_, chunk) => {
+                  const first = chunk * retryStartsLimit + 1;
+                  const last = Math.min((chunk + 1) * retryStartsLimit, failedDrafts.length);
+                  return { value: String(chunk), label: `${first}–${last} из ${failedDrafts.length}` };
+                })}
+              />
             )}
-            <button
-              type="button"
-              className="btn btn--ghost"
-              disabled={starting}
-              onClick={() => onStart(retry)}
-            >
+            <Button icon="refresh" disabled={starting} onClick={() => onStart(retry)}>
               Проверить старты повторно
-            </button>
+            </Button>
           </div>
         )}
       </div>

@@ -153,3 +153,21 @@
 .sourceItem :global(.chip) {
   flex: none;
 }
+
+.inlineField {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-8px);
+  white-space: nowrap;
+}
+
+.inlineField select {
+  min-width: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8px) var(--space-12px);
+}

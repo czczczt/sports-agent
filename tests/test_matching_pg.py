@@ -241,3 +241,37 @@ def test_age_derived_row_rejects_candidate_outside_interval(con):
     athlete(con, "Иванов Иван", "иван иванов", 1983)
     save_event(con, 1, event([row("1", "Иванов Иван", None, age=41)]))
     assert links(con) == [] and con.execute("SELECT count(*) FROM link_proposal").fetchone()[0] == 0
+
+
+def ironstar_event(source_code, club):
+    base = {"sport": "triathlon", "place_by": "chip", "is_final": True, "total_count": 2}
+    rows = [{"external_participant_id": f"{source_code}-{n}", "full_name_raw": name, "gender": "M", "birth_year": None,
+             "club_raw": club if n == 1 else None, "status": "FIN", "place_abs": n, "chip_time_s": 14000.0 + n * 60}
+            for n, name in ((1, "Первов Иван"), (2, "Второв Пётр"))]
+    return {
+        "competition": {"external_id": source_code, "title": "IRONSTAR СИРИУС 2026", "sport": "triathlon",
+                        "date_begin": "2026-10-02", "url": f"https://example.test/{source_code}"},
+        "races": [{"race": {**base, "external_id": "r1", "name_raw": "IRONSTAR 113 СИРИУС 2026",
+                            "distance_km": 113.0 if source_code == "ironstarsite" else 0, "race_type": "individual"},
+                   "rows": rows}],
+    }
+
+
+def test_rr_ironstar_rows_are_mirrors_of_iron_star_site_rows_in_either_order(con):
+    con.execute("INSERT INTO source(id, name, base_url, platform) VALUES (2, 'ironstarsite', 'https://example.test', 't')")
+    con.execute("UPDATE source SET name = 'ironstar' WHERE id = 1")
+    for order in ((1, 2), (2, 1)):
+        con.execute("DELETE FROM result_athlete")
+        con.execute("DELETE FROM result")
+        con.execute("DELETE FROM race")
+        con.execute("DELETE FROM competition")
+        for source_id in order:
+            code = "ironstar" if source_id == 1 else "ironstarsite"
+            save_event(con, source_id, ironstar_event(code, "Sberbank Triathlon Team"))
+        mirrors = con.execute(
+            """SELECT mirror.external_participant_id, official.external_participant_id, official.club_raw
+               FROM result mirror JOIN result official ON official.id = mirror.duplicate_of ORDER BY 1"""
+        ).fetchall()
+        assert mirrors == [("ironstar-1", "ironstarsite-1", "Sberbank Triathlon Team"),
+                           ("ironstar-2", "ironstarsite-2", None)]
+        assert con.execute("SELECT count(*) FROM result WHERE duplicate_of IS NULL").fetchone()[0] == 2

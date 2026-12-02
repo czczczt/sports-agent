@@ -142,6 +142,21 @@ it.each([
 ])('%s: подсказка формулы и ссылка с видом спорта', async (sport, hint, linkText) => {
   setup('user', `/rating-view?sport=${sport}`);
   expect(await screen.findByText(hint)).toBeTruthy();
+  await userEvent.click(await screen.findByRole('button', { name: 'Как считается рейтинг?' }));
   const link = await screen.findByRole('link', { name: linkText });
   expect(link.getAttribute('href')).toBe(`/rating-formula?sport=${sport}`);
+  const inline = screen.getByRole('link', { name: 'Как считается →' });
+  expect(inline.getAttribute('href')).toBe(`/rating-formula?sport=${sport}`);
+});
+
+it('пилюля формулы видна и по клику показывает ссылку на страницу формулы', async () => {
+  window.localStorage.clear();
+  setup('user', '/rating-view');
+  const pill = await screen.findByRole('button', { name: 'Как считается рейтинг?' });
+  expect(pill.textContent).toContain('Как считается рейтинг?');
+  expect(screen.queryByRole('link', { name: 'Как считается беговой рейтинг' })).toBeNull();
+  await userEvent.click(pill);
+  expect(screen.getByRole('link', { name: 'Как считается беговой рейтинг' }).getAttribute('href')).toBe(
+    '/rating-formula?sport=run',
+  );
 });

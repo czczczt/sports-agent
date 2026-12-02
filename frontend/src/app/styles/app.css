@@ -167,6 +167,9 @@ a.chip--run:hover {
   position: relative;
 }
 .date-field__box .input {
+  height: var(--btn-h-md);
+  min-height: var(--btn-h-md);
+  font-size: 15px;
   cursor: pointer;
   padding-right: var(--space-32px);
 }
@@ -484,4 +487,55 @@ a.chip--run:hover {
   align-items: center;
   gap: var(--space-8px);
   font-size: 14px;
+}
+
+.form-md .input,
+.form-md .input--sm {
+  height: var(--btn-h-md);
+  min-height: var(--btn-h-md);
+  font-size: 15px;
+}
+.form-md__action {
+  display: flex;
+  align-items: flex-end;
+}
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-4px) var(--space-8px);
+}
+.row-actions > .small {
+  flex-basis: 100%;
+  text-align: right;
+}
+.table-sm td {
+  padding-block: var(--space-8px);
+}
+.form-hinted {
+  margin-bottom: var(--space-24px);
+}
+.setting-line {
+  display: grid;
+  grid-template-columns: minmax(200px, 360px) auto 1fr;
+  align-items: end;
+  gap: var(--space-16px);
+}
+.setting-line__key {
+  align-self: end;
+  height: var(--btn-h-md);
+  display: flex;
+  align-items: center;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+@media (max-width: 640px) {
+  .setting-line {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .setting-line__key {
+    grid-column: 1 / -1;
+    height: auto;
+  }
 }

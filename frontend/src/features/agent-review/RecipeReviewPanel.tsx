@@ -1,4 +1,4 @@
-import { ErrorState, Loader } from '@/shared/ui';
+import { Button, ErrorState, Loader } from '@/shared/ui';
 import { RepairCard } from './RepairCard';
 import { useRepairs } from './useRepairs';
 
@@ -11,9 +11,7 @@ export function RecipeReviewPanel(): React.JSX.Element {
         <h2 className="h2" id="recipe-review-title">
           Агент восстановления сбора
         </h2>
-        <button type="button" className="btn" onClick={() => void reload()}>
-          Обновить
-        </button>
+        <Button onClick={() => void reload()}>Обновить</Button>
       </div>
       {error && <ErrorState error={error} onRetry={reload} />}
       {loading && !data && <Loader />}

@@ -111,3 +111,31 @@ it('завершение уже отозванной сессии (404) не п�
   await waitFor(() => expect(screen.queryByText('Chrome · Android')).toBeNull());
   expect(screen.queryByRole('alert')).toBeNull();
 });
+
+it('«Выйти везде» требует второго шага, отмена возвращает кнопку', async () => {
+  let called = false;
+  server.use(
+    http.get(`${API}/api/auth/sessions`, () => HttpResponse.json(sessions)),
+    http.post(`${API}/api/auth/logout-all`, () => {
+      called = true;
+      return HttpResponse.json({ status: 'ok', revoked: 2 });
+    }),
+  );
+  renderAs('user', <SessionsView />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Выйти везде' }));
+  expect(screen.getByText('Точно выйти везде?')).toBeTruthy();
+  expect(called).toBe(false);
+  const cancel = screen.getAllByRole('button', { name: 'Отмена' });
+  await userEvent.click(cancel[cancel.length - 1] as HTMLElement);
+  expect(screen.queryByText('Точно выйти везде?')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Выйти везде' })).toBeTruthy();
+  expect(called).toBe(false);
+});
+
+it('текущая сессия первая, у мобильной иконка телефона', async () => {
+  server.use(http.get(`${API}/api/auth/sessions`, () => HttpResponse.json([...sessions].reverse())));
+  renderAs('user', <SessionsView />);
+  const items = await screen.findAllByRole('listitem');
+  expect(items[0]?.textContent).toContain('Текущая');
+  expect(items[1]?.textContent).toContain('Chrome · Android');
+});

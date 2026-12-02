@@ -1,9 +1,10 @@
 import type { DynamicsPoint } from '@/shared/api';
 import { CHART_FONT, useChart } from '@/shared/charts';
-import { fixed1 } from '@/shared/lib';
+import { dateRu } from '@/shared/lib';
 import { themeToken } from '@/shared/theme';
-import type { ChartConfiguration, Plugin } from 'chart.js';
+import type { ChartConfiguration } from 'chart.js';
 import { useCallback } from 'react';
+import type { PaceSeries } from './paceSeries';
 
 const NORM_SHORT: Record<string, string> = {
   marathon: '42 км',
@@ -18,10 +19,10 @@ const NORM_SHORT: Record<string, string> = {
   '200m': '200 м',
   '100m': '100 м',
   '60m': '60 м',
-  '100k': '100 км',
+  '100km': '100 км',
 };
 
-function shortDistance(d: DynamicsPoint): string {
+export function shortDistance(d: DynamicsPoint): string {
   const short = d.norm_distance && NORM_SHORT[d.norm_distance];
   if (short) return short;
   if (d.distance_name) {
@@ -33,66 +34,47 @@ function shortDistance(d: DynamicsPoint): string {
   return d.distance_name || '';
 }
 
-function dayMonth(date: string): string {
+export function dayMonth(date: string): string {
   const parts = date ? date.split(/[-T :]/) : [];
   return parts[2] && parts[1] ? `${parts[2].padStart(2, '0')}.${parts[1].padStart(2, '0')}` : date || '';
 }
 
-const paceMin = (d: DynamicsPoint) => (d.pace_s_per_km ? +(d.pace_s_per_km / 60).toFixed(2) : null);
-
 interface PaceChartProps {
-  data: DynamicsPoint[];
+  series: PaceSeries;
+  compact?: boolean;
 }
 
-export function PaceChart({ data }: PaceChartProps): React.JSX.Element {
+export function PaceChart({ series, compact = false }: PaceChartProps): React.JSX.Element {
   const canvasRef = useChart(
     useCallback((): ChartConfiguration => {
       const brand = themeToken('--brand');
       const muted = themeToken('--text-muted');
       const grid = themeToken('--border-soft');
       const surface = themeToken('--surface');
-
-      const first = data[0];
-      const isSingle = data.length === 1 && first !== undefined;
-      const labels = isSingle
-        ? ['', [dayMonth(first.date), shortDistance(first)], ' ']
-        : data.map((d) => [dayMonth(d.date), shortDistance(d)]);
-      const values = isSingle ? [paceMin(first), paceMin(first), paceMin(first)] : data.map(paceMin);
-      const pointAt = (i: number) => data[isSingle ? 0 : i];
-
-      const axisCaption: Plugin = {
-        id: 'axisCaption',
-        afterDraw(c) {
-          const y = c.scales.y;
-          if (!y) return;
-          const ctx = c.ctx;
-          ctx.save();
-          ctx.font = "11px 'Golos Text', system-ui, sans-serif";
-          const numCenterX = y.right - 3 - ctx.measureText('5,0').width / 2;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'bottom';
-          ctx.fillStyle = muted;
-          ctx.fillText('время', numCenterX, y.top - 14);
-          ctx.restore();
-        },
-      };
-
+      const points = series.points;
+      const axisTitle = (text: string) => ({
+        display: !compact,
+        text,
+        color: muted,
+        font: { ...CHART_FONT, size: 12 },
+      });
       return {
         type: 'line',
-        plugins: [axisCaption],
         data: {
-          labels,
+          labels: points.map((p) => dayMonth(p.date)),
           datasets: [
             {
-              label: 'Темп, мин/км',
-              data: values,
+              label: series.axisTitle,
+              data: points.map((p) => series.value(p)),
               borderColor: brand,
               backgroundColor: brand,
               pointBackgroundColor: brand,
               pointBorderColor: surface,
-              pointRadius: isSingle ? [0, 4, 0] : 4,
+              pointRadius: compact ? 4 : 5,
+              pointHoverRadius: 7,
+              pointHitRadius: 18,
               borderWidth: 2.5,
-              tension: isSingle ? 0 : 0.25,
+              tension: 0.2,
               spanGaps: true,
             },
           ],
@@ -100,45 +82,61 @@ export function PaceChart({ data }: PaceChartProps): React.JSX.Element {
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          layout: { padding: { top: 28, bottom: 0, left: 0, right: 12 } },
+          layout: { padding: { top: compact ? 8 : 0, right: 12 } },
+          interaction: { mode: 'nearest', intersect: false, axis: 'x' },
           plugins: {
             legend: { display: false },
             tooltip: {
-              filter: (item) => !isSingle || item.dataIndex === 1,
               callbacks: {
                 title: (items) => {
-                  const p = items[0] && pointAt(items[0].dataIndex);
-                  return p ? `${p.date} · ${p.event_title}` : '';
+                  const p = items[0] && points[items[0].dataIndex];
+                  return p ? p.event_title : '';
                 },
                 label: (item) => {
-                  const p = pointAt(item.dataIndex);
-                  return p ? ` ${p.distance_name}: ${p.time_formatted} (${p.pace_formatted})` : '';
+                  const p = points[item.dataIndex];
+                  const v = typeof item.raw === 'number' ? series.format(item.raw) : '—';
+                  return p ? ` ${dateRu(p.date)} · ${v}` : '';
                 },
               },
             },
           },
           scales: {
-            x: { ticks: { display: false, autoSkip: false }, grid: { display: false } },
+            x: {
+              type: 'category',
+              title: axisTitle('Дата старта'),
+              ticks: {
+                color: muted,
+                font: { ...CHART_FONT, size: compact ? 10 : 11 },
+                autoSkip: false,
+                maxRotation: 60,
+                minRotation: 0,
+              },
+              grid: { display: false },
+            },
             y: {
-              reverse: true,
+              type: 'linear',
+              reverse: series.reverse,
+              title: axisTitle(series.axisTitle),
               ticks: {
                 color: muted,
                 font: CHART_FONT,
-                callback: (val) => (typeof val === 'number' ? fixed1(val) : val),
+                callback: (val) => (typeof val === 'number' ? series.tick(val) : val),
               },
               grid: { color: grid },
             },
           },
         },
       };
-    }, [data]),
+    }, [series, compact]),
   );
 
   return (
-    <canvas ref={canvasRef} role="img" aria-label="График темпа спортсмена по датам стартов">
-      {data
-        .map((point) => point.date + ' · ' + point.distance_name + ' · ' + point.pace_formatted)
-        .join('; ')}
+    <canvas
+      ref={canvasRef}
+      role="img"
+      aria-label={`График: ${series.axisTitle}. Значения перечислены в таблице или списке стартов`}
+    >
+      {series.points.map((p) => `${p.date} · ${p.distance_name} · ${p.event_title}`).join('; ')}
     </canvas>
   );
 }

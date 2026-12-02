@@ -84,7 +84,7 @@ def save_race_rows(
         else:
             result_id = con.execute(f"INSERT INTO result(race_id,{','.join(columns)}) VALUES ({','.join(['%s']*(len(columns)+1))}) RETURNING id", (race_id, *params)).fetchone()[0]
         if race["race_type"] == "individual" and (not matches or not matches[0][5]):
-            _link_athlete(con, result_id, row, int(comp["date_begin"][:4]), thresholds, created)
+            _link_athlete(con, result_id, {**row, "race_name": race.get("name_raw")}, int(comp["date_begin"][:4]), thresholds, created)
         if row.get("members"):
             _save_members(con, result_id, row["members"], int(comp["date_begin"][:4]),
                           bool(matches and matches[0][5]), thresholds, created)

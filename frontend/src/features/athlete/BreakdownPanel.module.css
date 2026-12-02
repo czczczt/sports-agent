@@ -1,0 +1,292 @@
+.body {
+  display: grid;
+  gap: var(--space-16px);
+  padding: var(--space-16px);
+  background: var(--surface-2);
+  border-top: 1px solid var(--border);
+}
+
+.heading {
+  margin: 0;
+  font: 600 14px/1.3 var(--font-body);
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--space-10px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  --tone: var(--brand-text);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-content: start;
+  gap: var(--space-4px) var(--space-8px);
+  padding: var(--space-12px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.step[data-tone='violet'] {
+  --tone: var(--disc-swim);
+}
+.step[data-tone='blue'] {
+  --tone: var(--disc-bike);
+}
+.step[data-tone='amber'] {
+  --tone: var(--bonus-amber);
+}
+.step[data-tone='green'] {
+  --tone: var(--points-green);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-50pct);
+  background: var(--tone);
+  color: var(--surface);
+  font: 600 12px/1 var(--font-body);
+}
+
+.stepTitle {
+  align-self: center;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.stepValue {
+  grid-column: 1 / -1;
+  font: 600 22px/1.2 var(--font-display);
+  color: var(--tone);
+  overflow-wrap: anywhere;
+}
+
+.stepText {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.meterBox {
+  display: grid;
+  gap: var(--space-6px);
+}
+
+.meter {
+  display: flex;
+  height: 10px;
+  overflow: hidden;
+  border-radius: var(--radius-9999px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.meterGreen {
+  background: var(--points-green);
+}
+
+.meterAmber {
+  background: var(--bonus-amber);
+}
+
+.meterCaption,
+.notes {
+  margin: 0;
+}
+
+.panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-12px);
+}
+
+.panel {
+  padding: var(--space-12px) var(--space-16px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.panelTitle {
+  margin: 0 0 var(--space-12px);
+  font: 600 14px/1.3 var(--font-body);
+}
+
+.track {
+  position: relative;
+  height: 76px;
+  margin: 0 var(--space-12px);
+}
+
+.rail {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 4px;
+  transform: translateY(-50%);
+  border-radius: var(--radius-9999px);
+  background: var(--border-strong);
+}
+
+.mark {
+  position: absolute;
+  top: 50%;
+  width: 0;
+}
+
+.markDot {
+  position: absolute;
+  left: -6px;
+  top: -6px;
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-50pct);
+  background: var(--text-muted);
+  border: 2px solid var(--surface);
+}
+
+.me {
+  left: -9px;
+  top: -9px;
+  width: 18px;
+  height: 18px;
+  background: var(--text-primary);
+  border: 3px solid var(--points-green);
+  box-sizing: border-box;
+}
+
+.markLabel {
+  position: absolute;
+  left: 0;
+  transform: translateX(-50%);
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--text-muted);
+  white-space: nowrap;
+  text-align: center;
+}
+
+.markLabel b {
+  display: block;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.markLabel[data-row='above'] {
+  bottom: 16px;
+}
+
+.markLabel[data-row='below'] {
+  top: 16px;
+}
+
+.stageBar {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  margin-bottom: var(--space-12px);
+  overflow: hidden;
+  border-radius: var(--radius-9999px);
+}
+
+.stageSeg {
+  min-width: 4px;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6px) var(--space-14px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6px);
+}
+
+.dotSm {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-50pct);
+}
+
+.params {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--space-8px) var(--space-12px);
+  margin: 0;
+}
+
+.params dt {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.params dd {
+  margin: 0;
+  font-weight: 500;
+}
+
+.formulaToggle {
+  min-height: var(--control-h);
+  padding: 0 var(--space-4px);
+  border: none;
+  background: none;
+  color: var(--brand-text);
+  font: 500 13px/1 var(--font-body);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.formulaToggle:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.formula {
+  display: block;
+  padding: var(--space-10px) var(--space-12px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font:
+    13px/1.5 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
+  .body {
+    padding: var(--space-12px);
+  }
+
+  .steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stepValue {
+    font-size: 18px;
+  }
+}

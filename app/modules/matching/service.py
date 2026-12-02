@@ -9,7 +9,7 @@ from typing import Any
 from app.core.names import norm_name
 from app.modules.matching import repository as repo
 from app.modules.matching.clubs import is_sber_club
-from app.modules.matching.matcher import Decision, decide, rank_candidates, row_info
+from app.modules.matching.matcher import Decision, decide, is_child_row, rank_candidates, row_info
 from app.modules.rating.calculator import _SPORT_GROUP_ALIASES, RATING_SPORTS
 from parser_running.normalize import format_display_name
 
@@ -49,7 +49,7 @@ def _decide_row(
     rejected: frozenset[int] | set[int] = frozenset(),
 ) -> Decision:
     info = row_info(row, event_year, _row_is_sber(con, row))
-    if not info.name.strip():
+    if not info.name.strip() or (not info.sber and is_child_row(row, event_year)):
         return Decision("none")
     scores = [item for item in rank_candidates(info, repo.find_candidates(con, info)) if item.athlete_id not in rejected]
     return decide(info, scores, *thresholds)
@@ -107,7 +107,7 @@ def find_member_athlete(
 
 def _result_row(record: tuple) -> dict[str, Any]:
     keys = ("full_name_raw", "gender", "age", "birth_year", "birth_date", "city", "region", "club_raw")
-    return dict(zip(keys, record[1:9], strict=True))
+    return {**dict(zip(keys, record[1:9], strict=True)), "age_group": record[10], "race_name": record[11]}
 
 
 def relink_unlinked(

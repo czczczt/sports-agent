@@ -6,6 +6,7 @@ from typing import Any
 
 from psycopg.types.json import Jsonb
 
+from app.core.names import split_fio
 from app.core.setting_specs import SETTING_SPECS
 from app.modules.matching.matcher import MAX_CANDIDATES, Candidate, RowInfo, Score, name_tokens, search_keys
 from app.modules.rating.calculator import SPORT_SQL
@@ -26,7 +27,8 @@ WITH hits AS (
     SELECT id, max(sim) AS sim FROM hits GROUP BY id ORDER BY max(sim) DESC, id LIMIT %(limit)s
 )
 SELECT a.id, a.display_name, a.first_name, a.last_name, a.middle_name, a.gender, a.birth_date, a.birth_year,
-       a.city, COALESCE((SELECT array_agg(al.full_name) FROM athlete_alias al WHERE al.athlete_id = a.id), '{{}}')
+       a.city, COALESCE((SELECT array_agg(al.full_name) FROM athlete_alias al WHERE al.athlete_id = a.id), '{{}}'),
+       a.club
 FROM top JOIN athlete a ON a.id = top.id
 ORDER BY top.sim DESC, a.id
 """
@@ -58,8 +60,9 @@ WHERE link_proposal.status <> 'resolved'
 """
 
 PRESUMED_SQL = """
-INSERT INTO athlete(display_name, name_key, gender, birth_year, city, region, club, employee_status)
-VALUES (%s, %s, %s, %s, %s, %s, %s, 'presumed') RETURNING id
+INSERT INTO athlete(display_name, name_key, gender, birth_year, city, region, club, employee_status,
+                    last_name, first_name, middle_name)
+VALUES (%s, %s, %s, %s, %s, %s, %s, 'presumed', %s, %s, %s) RETURNING id
 """
 
 REJECTED_SQL = """
@@ -74,7 +77,7 @@ UNION ALL SELECT full_name, NULL FROM athlete_alias WHERE athlete_id = ANY(%(ids
 
 UNLINKED_RESULTS_SQL = """
 SELECT r.id, r.full_name_raw, r.gender, r.age, r.birth_year, r.birth_date, r.city, r.region, r.club_raw,
-       extract(year FROM c.date_begin)::int
+       extract(year FROM c.date_begin)::int, r.age_group, ra.name
 FROM result r
 JOIN race ra ON ra.id = r.race_id
 JOIN competition c ON c.id = ra.competition_id
@@ -138,6 +141,7 @@ def find_candidates(con, info: RowInfo, limit: int = MAX_CANDIDATES) -> list[Can
         Candidate(
             athlete_id=row[0], display_name=row[1], first_name=row[2], last_name=row[3], middle_name=row[4],
             gender=row[5], birth_date=row[6], birth_year=row[7], city=row[8], aliases=tuple(row[9] or ()),
+            club=row[10],
         )
         for row in rows
     ]
@@ -185,6 +189,7 @@ def drop_pending_proposal(con, result_id: int) -> None:
 def create_presumed_athlete(con, display_name: str, name_key: str, row: dict[str, Any], year: int | None) -> int:
     return con.execute(PRESUMED_SQL, (
         display_name, name_key, row.get("gender"), year, row.get("city"), row.get("region"), row.get("club_raw"),
+        *split_fio(display_name),
     )).fetchone()[0]
 
 

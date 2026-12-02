@@ -5,13 +5,27 @@ import styles from './SelectField.module.css';
 
 interface SelectFieldProps {
   label: string;
-  name: string;
+  name?: string;
   options: readonly { value: string; label: string }[];
   value: string;
   onChange: (value: string) => void;
+  disabled?: boolean;
+  hideLabel?: boolean;
+  inline?: boolean;
+  className?: string;
 }
 
-export function SelectField({ label, name, options, value, onChange }: SelectFieldProps) {
+export function SelectField({
+  label,
+  name,
+  options,
+  value,
+  onChange,
+  disabled,
+  hideLabel,
+  inline,
+  className,
+}: SelectFieldProps) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -142,11 +156,11 @@ export function SelectField({ label, name, options, value, onChange }: SelectFie
   };
 
   return (
-    <div className="field">
-      <label id={`${id}-label`} htmlFor={id}>
+    <div className={['field', inline ? styles.inline : '', className ?? ''].filter(Boolean).join(' ')}>
+      <label id={`${id}-label`} htmlFor={id} className={hideLabel ? 'sr-only' : undefined}>
         {label}
       </label>
-      <input type="hidden" name={name} value={value} />
+      {name && <input type="hidden" name={name} value={value} />}
       <button
         ref={trigger}
         id={id}
@@ -158,7 +172,7 @@ export function SelectField({ label, name, options, value, onChange }: SelectFie
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
         aria-activedescendant={open ? `${listId}-${active}` : undefined}
-        disabled={options.length === 0}
+        disabled={disabled || options.length === 0}
         onKeyDown={onKeyDown}
         onClick={() => {
           trigger.current?.focus({ preventScroll: true });

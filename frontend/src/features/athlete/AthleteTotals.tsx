@@ -10,6 +10,15 @@ interface AthleteTotalsProps {
   summary: AthleteSummary;
 }
 
+function pluralStarts(n: number): string {
+  const mod100 = n % 100;
+  const mod10 = n % 10;
+  if (mod100 >= 11 && mod100 <= 14) return 'стартов';
+  if (mod10 === 1) return 'старт';
+  if (mod10 >= 2 && mod10 <= 4) return 'старта';
+  return 'стартов';
+}
+
 function RlLine({ total }: { total: SportRatingTotal }): React.JSX.Element | null {
   if (total.rl_points == null || total.rl_contribution == null) return null;
   return (
@@ -93,8 +102,12 @@ export function AthleteTotals({ athleteId, summary }: AthleteTotalsProps): React
         </div>
       </div>
       <div className={styles.totalsMeta}>
-        <span className="small muted num">
-          Стартов {total.starts_count} · лучший {fixed1(total.best_points)}
+        <span
+          className="small muted num"
+          title={`Результаты по виду «${ratingSportLabel(total.sport)}» за 12 месяцев с баллами`}
+        >
+          В зачёте ({ratingSportLabel(total.sport)} · 12 мес.): {total.starts_count}{' '}
+          {pluralStarts(total.starts_count)} · лучший {fixed1(total.best_points)}
         </span>
         <span className="small muted num">
           {dateRu(total.period_start)} — {dateRu(total.period_end)}

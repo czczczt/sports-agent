@@ -1,4 +1,4 @@
-import { AdminOnly, AsyncView, EmptyState } from '@/shared/ui';
+import { AdminOnly, AsyncView, EmptyState, PageHeader } from '@/shared/ui';
 import { SettingRow } from './SettingRow';
 import { useAdminSettings } from './useAdminSettings';
 
@@ -24,12 +24,10 @@ function SettingsPanel(): React.JSX.Element {
 export function AdminSettingsView(): React.JSX.Element {
   return (
     <AdminOnly>
-      <div className="page-head">
-        <div className="page-head__text">
-          <h1 className="h1 h1-sm">Системные настройки</h1>
-          <p className="lead">Параметры проверки, сопоставления и расчёта рейтинга.</p>
-        </div>
-      </div>
+      <PageHeader
+        title="Системные настройки"
+        description="Параметры проверки, сопоставления и расчёта рейтинга."
+      />
       <SettingsPanel />
     </AdminOnly>
   );

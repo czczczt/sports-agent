@@ -1,0 +1,7 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8px) var(--space-12px);
+  min-height: var(--btn-h-md);
+}

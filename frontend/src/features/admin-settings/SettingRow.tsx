@@ -1,6 +1,6 @@
 import type { AdminSettingItem } from '@/shared/api';
 import { dateTimeRu } from '@/shared/lib';
-import { SelectField } from '@/shared/ui';
+import { Button, FormField, SelectField } from '@/shared/ui';
 import { useState, type FormEvent } from 'react';
 import { choiceLabels, editableKey, validateNumber } from './meta';
 import { useUpdateSetting } from './useAdminSettings';
@@ -71,36 +71,33 @@ export function SettingRow({ item }: SettingRowProps): React.JSX.Element {
 
   return (
     <form className="card card--pad stack" onSubmit={submit} aria-label={`Настройка ${item.key}`}>
-      <div className="admin-form-grid">
+      <div className="setting-line form-md">
         {options ? (
           <SelectField label={title} name={item.key} value={value} options={options} onChange={setValue} />
         ) : (
-          <label className="field">
-            {title}
-            <input
-              className="input input--sm"
-              type={numeric ? 'number' : 'text'}
-              min={numeric ? (item.minimum ?? undefined) : undefined}
-              max={numeric ? (item.maximum ?? undefined) : undefined}
-              step={numeric ? (item.value_type === 'integer' ? 1 : 'any') : undefined}
-              value={value}
-              aria-invalid={problem ? true : undefined}
-              onChange={(e) => setValue(e.target.value)}
-            />
-          </label>
+          <FormField label={title}>
+            {(field) => (
+              <input
+                {...field}
+                className="input"
+                type={numeric ? 'number' : 'text'}
+                min={numeric ? (item.minimum ?? undefined) : undefined}
+                max={numeric ? (item.maximum ?? undefined) : undefined}
+                step={numeric ? (item.value_type === 'integer' ? 1 : 'any') : undefined}
+                value={value}
+                aria-invalid={problem ? true : undefined}
+                onChange={(e) => setValue(e.target.value)}
+              />
+            )}
+          </FormField>
         )}
-        <div className="admin-actions">
-          <button
-            type="submit"
-            className="btn btn--sm btn--primary"
-            disabled={mutation.isPending || Boolean(problem)}
-          >
-            Сохранить
-          </button>
-        </div>
+        <Button type="submit" variant="primary" loading={mutation.isPending} disabled={Boolean(problem)}>
+          Сохранить
+        </Button>
+        <code className="setting-line__key">{item.key}</code>
       </div>
       {problem && !options && <div className="small msg-error">{problem}</div>}
-      {meta}
+      {item.updated_at && <div className="small muted">Обновлено {dateTimeRu(item.updated_at)}</div>}
       {mutation.error && (
         <div className="admin-notice" data-error role="alert">
           {mutation.error.message}

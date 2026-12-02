@@ -1,8 +1,7 @@
 import { paths } from '@/shared/config';
 import { useAuth } from '@/shared/session';
-import { Icon } from '@/shared/ui';
+import { Button, Icon } from '@/shared/ui';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 
 export function AuthControls(): React.JSX.Element {
   const { user, openAuthModal, logout } = useAuth();
@@ -17,16 +16,12 @@ export function AuthControls(): React.JSX.Element {
           </span>
           <span className="user-badge__name">{user.display_name}</span>
         </div>
-        <Link
-          to={paths.accountSessions}
-          className="btn btn--sm btn--ghost"
-          title="Активные входы в учётную запись"
-        >
+        <Button to={paths.accountSessions} size="sm" variant="ghost" title="Активные входы в учётную запись">
           Мои сессии
-        </Link>
-        <button
-          type="button"
-          className="btn btn--sm btn--ghost"
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
           onClick={() =>
             logout().catch((error: unknown) =>
               setLogoutError(error instanceof Error ? error.message : 'Ошибка выхода'),
@@ -35,7 +30,7 @@ export function AuthControls(): React.JSX.Element {
           title="Выйти из учётной записи"
         >
           Выйти
-        </button>
+        </Button>
       </div>
     );
   }
@@ -43,9 +38,9 @@ export function AuthControls(): React.JSX.Element {
   return (
     <>
       {logoutError && <span role="alert">{logoutError}</span>}
-      <button type="button" className="btn btn--sm btn--ghost" onClick={openAuthModal}>
+      <Button size="sm" variant="ghost" onClick={openAuthModal}>
         Войти
-      </button>
+      </Button>
     </>
   );
 }

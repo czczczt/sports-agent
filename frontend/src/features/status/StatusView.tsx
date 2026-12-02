@@ -1,6 +1,6 @@
 import { integer, plural } from '@/shared/lib';
 import { useAuth } from '@/shared/session';
-import { ErrorState, Icon, Loader } from '@/shared/ui';
+import { Button, ErrorState, Icon, Loader, PageHeader } from '@/shared/ui';
 import { AdapterTable } from './AdapterTable';
 import styles from './StatusView.module.css';
 import { useSystemStatus } from './useSystemStatus';
@@ -19,9 +19,9 @@ export function StatusView(): React.JSX.Element {
           Просмотр технического состояния и очереди задач доступен только администратору.
         </p>
         {!user && (
-          <button type="button" className="btn btn--primary" onClick={openAuthModal}>
+          <Button variant="primary" onClick={openAuthModal}>
             Войти
-          </button>
+          </Button>
         )}
       </div>
     );
@@ -36,20 +36,15 @@ function StatusPanel(): React.JSX.Element {
 
   return (
     <>
-      <header className={styles.header}>
-        <h1 className="h1 h1-sm">Статус системы</h1>
-        <button
-          type="button"
-          className="btn btn--ghost btn--sm"
-          aria-label="Обновить"
-          title="Обновить"
-          onClick={() => void refetch()}
-          disabled={isFetching}
-        >
-          <Icon name="refresh" /> <span>Обновить</span>
-        </button>
-        <p className="muted">Состояние базы данных, очереди задач и источников данных.</p>
-      </header>
+      <PageHeader
+        title="Статус системы"
+        description="Состояние базы данных, очереди задач и источников данных."
+        actions={
+          <Button icon="refresh" loading={isFetching} onClick={() => void refetch()}>
+            Обновить
+          </Button>
+        }
+      />
 
       {isFetching && !data && <Loader text="Проверка состояния компонентов…" inCard />}
       {error && <ErrorState error={error} onRetry={refetch} />}

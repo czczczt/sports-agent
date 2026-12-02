@@ -4,7 +4,9 @@ import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
+import { Button, FormField } from '@/shared/ui';
 import { sessionsApi } from './api';
+import styles from './ChangePasswordForm.module.css';
 
 const MIN_PASSWORD = 10;
 const MAX_PASSWORD = 128;
@@ -61,21 +63,25 @@ export function ChangePasswordForm(): React.JSX.Element {
   );
 
   return (
-    <form onSubmit={submit} className="card card--pad modal-form" aria-label="Смена пароля">
+    <form onSubmit={submit} className={`card card--pad ${styles.form}`} aria-label="Смена пароля">
       <h2 className="h2">Сменить пароль</h2>
       {FIELDS.map((field) => (
-        <label key={field.name} className="field" htmlFor={'change-' + field.name}>
-          <span>{field.label}</span>
-          <input
-            {...register(field.name)}
-            id={'change-' + field.name}
-            className="input"
-            type="password"
-            autoComplete={field.autoComplete}
-            disabled={change.isPending}
-          />
-          {field.name === 'new_password' && <small className="muted">Не менее {MIN_PASSWORD} символов</small>}
-        </label>
+        <FormField
+          key={field.name}
+          label={field.label}
+          hint={field.name === 'new_password' ? `Не менее ${MIN_PASSWORD} символов` : undefined}
+        >
+          {(a11y) => (
+            <input
+              {...a11y}
+              {...register(field.name)}
+              className={`input ${styles.input}`}
+              type="password"
+              autoComplete={field.autoComplete}
+              disabled={change.isPending}
+            />
+          )}
+        </FormField>
       ))}
       {error && (
         <div className="auth-error" role="alert">
@@ -87,9 +93,11 @@ export function ChangePasswordForm(): React.JSX.Element {
           Пароль изменён. Остальные сессии завершены.
         </div>
       )}
-      <button type="submit" className="btn btn--primary" disabled={change.isPending}>
-        {change.isPending ? 'Сохранение…' : 'Сменить пароль'}
-      </button>
+      <div>
+        <Button type="submit" variant="primary" loading={change.isPending}>
+          {change.isPending ? 'Сохранение…' : 'Сменить пароль'}
+        </Button>
+      </div>
     </form>
   );
 }

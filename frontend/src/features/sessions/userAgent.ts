@@ -22,3 +22,7 @@ export function describeAgent(userAgent?: string | null): string {
   if (browser && system) return `${browser} · ${system}`;
   return browser ?? system ?? userAgent.slice(0, 60);
 }
+
+export function deviceIcon(userAgent?: string | null): 'laptop' | 'phone' {
+  return userAgent && /Android|iPhone|iPad|iOS|Mobile/.test(userAgent) ? 'phone' : 'laptop';
+}

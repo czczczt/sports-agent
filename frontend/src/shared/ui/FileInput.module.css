@@ -22,7 +22,7 @@
   align-items: center;
   gap: var(--space-12px);
   min-width: 0;
-  min-height: 44px;
+  min-height: var(--btn-h-md);
   padding: var(--space-8px) var(--space-12px);
   border: 1px dashed var(--border-strong);
   border-radius: var(--radius);
@@ -82,7 +82,7 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: 44px;
+  width: var(--btn-h-md);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface-2);
