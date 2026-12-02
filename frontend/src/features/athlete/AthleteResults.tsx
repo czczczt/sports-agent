@@ -1,6 +1,8 @@
 import type { AthleteResultItem } from '@/shared/api';
 import { paths } from '@/shared/config';
 import { dateRu, fixed1, hms, sourceName, sportTitle } from '@/shared/lib';
+import { Segmented } from '@/shared/ui';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import styles from './AthleteProfile.module.css';
 import { ResultBreakdown } from './ResultBreakdown';
@@ -20,12 +22,32 @@ interface AthleteResultsProps {
   results: AthleteResultItem[];
   athleteId: number;
 }
-export function AthleteResults({ results, athleteId }: AthleteResultsProps): React.JSX.Element {
+const ALL = 'all';
+
+export function AthleteResults({ results: all, athleteId }: AthleteResultsProps): React.JSX.Element {
+  const [sport, setSport] = useState(ALL);
+  const sports = [...new Set(all.map((r) => r.sport ?? '').filter(Boolean))];
+  const active = sports.includes(sport) ? sport : ALL;
+  const results = active === ALL ? all : all.filter((r) => r.sport === active);
+
   return (
     <section className="card card--clip">
       <div className="card__head">
-        <h2 className="h2">Результаты</h2>
-        <span className="chip chip--sm chip--brand">{results.length}</span>
+        <div className="row">
+          <h2 className="h2">Результаты</h2>
+          <span className="chip chip--sm chip--brand">{results.length}</span>
+        </div>
+        {sports.length > 1 && (
+          <Segmented
+            aria-label="Вид спорта результатов"
+            value={active}
+            onChange={setSport}
+            options={[
+              { value: ALL, label: 'Все' },
+              ...sports.map((value) => ({ value, label: sportTitle(value) })),
+            ]}
+          />
+        )}
       </div>
 
       {results.length ? (

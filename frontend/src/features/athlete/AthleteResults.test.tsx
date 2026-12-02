@@ -1,5 +1,6 @@
 import type { AthleteResultItem } from '@/shared/api';
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
 import { renderAs } from '../../../tests/renderAs';
 import { AthleteResults } from './AthleteResults';
@@ -47,4 +48,22 @@ it('без баллов разбивка не показывается', async (
   renderAs('user', <AthleteResults athleteId={1} results={[{ ...base, rating_points: null }]} />);
   await screen.findAllByText('Ironstar');
   expect(screen.queryByText('Как посчитано')).toBeNull();
+});
+
+it('фильтрует результаты по виду спорта и пересчитывает счётчик', async () => {
+  const run: AthleteResultItem = {
+    ...base,
+    result_id: 2,
+    sport: 'run',
+    event_title: 'Забег',
+    rating_breakdown: null,
+  };
+  renderAs('user', <AthleteResults athleteId={1} results={[base, run, { ...run, result_id: 3 }]} />);
+  const head = (await screen.findByRole('heading', { name: 'Результаты' })).parentElement as HTMLElement;
+  expect(within(head).getByText('3')).toBeTruthy();
+  await userEvent.click(screen.getByRole('radio', { name: 'Триатлон' }));
+  expect(within(head).getByText('1')).toBeTruthy();
+  expect(screen.queryByText('Забег')).toBeNull();
+  await userEvent.click(screen.getByRole('radio', { name: 'Все' }));
+  expect(within(head).getByText('3')).toBeTruthy();
 });
