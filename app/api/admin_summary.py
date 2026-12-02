@@ -32,7 +32,7 @@ class AdminSummaryRepository(ReadRepository):
             LEFT JOIN app_user u ON u.id = l.user_id
             LEFT JOIN athlete a ON a.id = l.entity_id
             WHERE l.action = 'captain_set_not_employee'
-               OR (l.action = 'update_athlete' AND l.diff->>'new_status' = 'not_employee' AND l.diff->>'moderator_role' = 'captain')
+               OR (l.action = 'update_athlete' AND l.diff->>'new_status' IN ('former', 'not_employee') AND l.diff->>'moderator_role' = 'captain')
             ORDER BY l.created_at DESC
             LIMIT :limit
             """,
@@ -49,7 +49,7 @@ class AdminSummaryRepository(ReadRepository):
                     athlete_name=athlete_name,
                     moderator_username=diff.get("moderator") or r["moderator_username"],
                     old_status=diff.get("old_status"),
-                    new_status="not_employee",
+                    new_status="former",
                     created_at=str(r["created_at"]),
                     comment=diff.get("comment"),
                 )

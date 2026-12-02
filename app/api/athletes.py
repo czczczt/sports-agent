@@ -58,7 +58,7 @@ async def get_athlete_results_endpoint(
         raise HTTPException(status_code=404, detail="Спортсмен не найден")
     is_privileged = bool(current_user and current_user.role in ("admin", "captain"))
     is_self = bool(current_user and current_user.athlete_id == athlete_id)
-    if (athlete.is_hidden or athlete.employee_status == "not_employee") and not (
+    if (athlete.is_hidden or athlete.excluded_at) and not (
         is_privileged or is_self
     ):
         raise HTTPException(status_code=404, detail="Спортсмен не найден")
@@ -74,13 +74,15 @@ async def get_athlete_summary_endpoint(
     date_from: date | None = Query(None, description="Начало периода для личных рекордов"),
     date_to: date | None = Query(None, description="Конец периода для личных рекордов"),
 ):
-    summary = await db.summary(athlete_id=athlete_id)
+    if date_from and date_to and date_from > date_to:
+        raise HTTPException(status_code=422, detail="date_from не может быть позже date_to")
+    summary = await db.summary(athlete_id=athlete_id, date_from=date_from, date_to=date_to)
     if not summary:
         raise HTTPException(status_code=404, detail="Спортсмен не найден")
     is_privileged = bool(current_user and current_user.role in ("admin", "captain"))
     is_self = bool(current_user and current_user.athlete_id == athlete_id)
     if (
-        summary.athlete.is_hidden or summary.athlete.employee_status == "not_employee"
+        summary.athlete.is_hidden or summary.athlete.excluded_at
     ) and not (is_privileged or is_self):
         raise HTTPException(status_code=404, detail="Спортсмен не найден")
     summary.athlete = sanitize_athlete_privacy(summary.athlete, is_privileged or is_self)
@@ -98,7 +100,7 @@ async def generate_athlete_assessment_endpoint(
         raise HTTPException(status_code=404, detail="Спортсмен не найден")
     is_privileged = bool(current_user and current_user.role in ("admin", "captain"))
     is_self = bool(current_user and current_user.athlete_id == athlete_id)
-    if (athlete.is_hidden or athlete.employee_status == "not_employee") and not (
+    if (athlete.is_hidden or athlete.excluded_at) and not (
         is_privileged or is_self
     ):
         raise HTTPException(status_code=404, detail="Спортсмен не найден")

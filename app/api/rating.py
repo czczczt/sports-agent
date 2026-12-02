@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 
 from app.api.auth import OptionalUserDep, check_captain_sport_scope
 from app.modules.rating.dependencies import RatingServiceDep
-from app.modules.rating.periods import resolve_period
+from app.modules.rating.periods import MIN_YEAR, resolve_period
 from app.modules.rating.schemas import RatingFormulaResponse, RatingPageResponse
 
 router = APIRouter(prefix="/rating", tags=["rating"])
@@ -39,13 +39,26 @@ async def get_rating_endpoint(
     if clean_sport not in ("run", "ski", "triathlon", "trail"):
         clean_sport = "run"
 
+    unprocessable = status.HTTP_422_UNPROCESSABLE_ENTITY
+    if age_from is not None and age_to is not None and age_from > age_to:
+        raise HTTPException(status_code=unprocessable, detail="age_from не может быть больше age_to")
+    custom_range = date_from is not None or date_to is not None
+    if custom_range and (as_of is not None or period.strip().lower() != "rolling"):
+        raise HTTPException(
+            status_code=unprocessable, detail="date_from/date_to нельзя сочетать с period и as_of"
+        )
+    if date_from is not None and date_to is not None and date_from > date_to:
+        raise HTTPException(status_code=unprocessable, detail="date_from не может быть позже date_to")
+
     try:
         window = resolve_period(period, clean_sport)
     except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+        raise HTTPException(status_code=unprocessable, detail=str(exc)) from exc
+    if custom_range:
+        window = (date_from or date(MIN_YEAR, 1, 1), date_to or date.today())
     if as_of is not None and window is not None:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=unprocessable,
             detail="as_of нельзя сочетать с архивным периодом",
         )
 
@@ -67,7 +80,9 @@ async def get_rating_endpoint(
         search=clean_search,
         limit=limit,
         athlete_id=athlete_id,
-        age_group=None,
+        age_from=age_from,
+        age_to=age_to,
+        employee=employee,
         window=window,
     )
 

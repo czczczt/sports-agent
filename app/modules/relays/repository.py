@@ -6,18 +6,18 @@ from psycopg.types.json import Jsonb
 from app.modules.rating.calculator import SPORT_FORMULA_VERSIONS
 
 VISIBLE_MEMBER_SQL = (
-    "ma.is_hidden IS NOT TRUE AND (ma.employee_status IS NULL OR ma.employee_status != 'not_employee')"
+    "ma.is_hidden IS NOT TRUE AND ma.excluded_at IS NULL"
 )
 ATHLETE_IS_MEMBER_SQL = "EXISTS (SELECT 1 FROM relay_member rm WHERE rm.result_id=r.id AND rm.athlete_id=:athlete_id)"
 ANONYMIZE_MEMBER_SET = "full_name_raw = 'Участник', club_raw = NULL, is_anonymized = true"
 RESULT_HAS_EMPLOYEE_MEMBER_SQL = """EXISTS (
     SELECT 1 FROM relay_member m
     JOIN athlete a ON a.id = m.athlete_id
-    WHERE m.result_id = r.id AND a.employee_status != 'not_employee'
+    WHERE m.result_id = r.id AND a.excluded_at IS NULL
 )"""
 MEMBER_VISIBLE_SQL = (
     "a.id IS NOT NULL AND a.is_hidden IS NOT TRUE "
-    "AND (a.employee_status IS NULL OR a.employee_status != 'not_employee')"
+    "AND a.excluded_at IS NULL"
 )
 
 
@@ -54,7 +54,7 @@ def anonymize_non_employee_members_sql() -> str:
             WHERE m.is_anonymized IS NOT TRUE
               AND NOT EXISTS (
                     SELECT 1 FROM athlete a
-                    WHERE a.id = m.athlete_id AND a.employee_status != 'not_employee'
+                    WHERE a.id = m.athlete_id AND a.excluded_at IS NULL
               )
             """
 
@@ -81,13 +81,13 @@ async def members_of_race(repo: Any, race_id: int):
         """
         SELECT m.result_id, m.legs, m.gender, m.splits,
                CASE WHEN a.id IS NOT NULL AND a.is_hidden IS NOT TRUE
-                         AND (a.employee_status IS NULL OR a.employee_status != 'not_employee')
+                         AND a.excluded_at IS NULL
                     THEN m.birth_year END AS birth_year,
                CASE WHEN a.id IS NOT NULL AND a.is_hidden IS NOT TRUE
-                         AND (a.employee_status IS NULL OR a.employee_status != 'not_employee')
+                         AND a.excluded_at IS NULL
                     THEN m.athlete_id END AS athlete_id,
                CASE WHEN a.id IS NOT NULL AND a.is_hidden IS NOT TRUE
-                         AND (a.employee_status IS NULL OR a.employee_status != 'not_employee')
+                         AND a.excluded_at IS NULL
                     THEN m.full_name_raw ELSE 'Участник' END AS full_name_raw
         FROM relay_member m
         JOIN web_result r ON r.id=m.result_id

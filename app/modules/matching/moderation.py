@@ -63,9 +63,9 @@ ON CONFLICT (athlete_id, name_key) DO NOTHING
 
 CREATE_ATHLETE_SQL = """
 INSERT INTO athlete(display_name, name_key, gender, birth_year, birth_date, city, region, club,
-                    employee_status, last_name, first_name, middle_name, not_employee_since)
+                    employee_status, last_name, first_name, middle_name)
 VALUES (:display_name, :name_key, :gender, :year, CAST(:birth_date AS date), :city, :region, :club,
-        :status, :last_name, :first_name, :middle_name, CASE WHEN CAST(:status AS text) = 'not_employee' THEN now() END)
+        :status, :last_name, :first_name, :middle_name)
 RETURNING id
 """
 

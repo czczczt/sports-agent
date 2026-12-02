@@ -1,7 +1,7 @@
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.core.schemas import SplitItem
+from app.core.schemas import EmployeeStatusStr, SplitItem
 
 
 class AthleteCandidate(BaseModel):
@@ -192,7 +192,7 @@ class AdminAthleteCreate(BaseModel):
     gender: str | None = None
     city: str | None = None
     club: str | None = None
-    employee_status: str = "presumed"
+    employee_status: EmployeeStatusStr = "presumed"
     employee_since: str | None = None
     employee_until: str | None = None
     is_hidden: bool = False
@@ -207,7 +207,7 @@ class AdminAthleteUpdate(BaseModel):
     gender: str | None = None
     city: str | None = None
     club: str | None = None
-    employee_status: str | None = None
+    employee_status: EmployeeStatusStr | None = None
     employee_since: str | None = None
     employee_until: str | None = None
     is_hidden: bool | None = None

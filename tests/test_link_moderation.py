@@ -108,8 +108,8 @@ async def test_new_athlete_status_depends_on_sber_club_and_override():
     await apply_decision(other, ADMIN, 5, LinkDecision(action="new"))
     assert ("create", "confirmed", 1985) in other.calls
     forced = FakeRepo(proposal(), sber=False)
-    await apply_decision(forced, ADMIN, 5, LinkDecision(action="new", employee_status="not_employee"))
-    assert ("create", "not_employee", 1985) in forced.calls
+    await apply_decision(forced, ADMIN, 5, LinkDecision(action="new", employee_status="former"))
+    assert ("create", "former", 1985) in forced.calls
     assert not any(call[0] == "alias" for call in sber.calls)
 
 

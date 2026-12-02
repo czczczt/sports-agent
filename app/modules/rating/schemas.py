@@ -3,6 +3,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from app.core.schemas import EmployeeStatusStr
+
 
 class RatingRow(BaseModel):
     rank: int
@@ -87,7 +89,7 @@ class VerifyQueueItem(BaseModel):
 
 
 class VerifyQueueDecision(BaseModel):
-    status: str = Field(..., pattern="^(confirmed|not_employee)$")
+    status: EmployeeStatusStr = Field(..., pattern="^(confirmed|former)$")
     comment: str | None = None
 
 

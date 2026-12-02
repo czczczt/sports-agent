@@ -182,6 +182,7 @@ async def search_athletes(
             city=r["city"],
             region=r["region"],
             club=clean_club(r["club"]),
+            excluded_at=r["excluded_at"],
             starts_count=r["starts_count"],
             results_count=r["results_count"],
         )
@@ -210,6 +211,7 @@ async def get_athlete_by_id(
         city=row["city"],
         region=row["region"],
         club=clean_club(row["club"]),
+        excluded_at=row["excluded_at"],
         starts_count=row["starts_count"],
         results_count=row["results_count"],
     )
@@ -251,6 +253,8 @@ async def get_athlete_results(
                 distance_m=dist_m,
                 place_abs=pl_abs,
                 place_gender=pl_gender,
+                place_age=r.get("place_age"),
+                age_group=r.get("age_group"),
                 total_finishers=tot_fin,
                 total_participants=tot_part,
                 chip_time_s=r["chip_time_s"],
@@ -305,29 +309,34 @@ async def get_sport_ratings(
     return totals
 
 
-async def get_athlete_summary(
-    conn: AthletesWebRepository, athlete_id: int
-) -> AthleteSummaryResponse | None:
-    """Формирует сводку по спортсмену: профиль, личные рекорды, динамику, рейтинг-заглушку."""
-    athlete = await get_athlete_by_id(conn, athlete_id)
-    if not athlete:
-        return None
+PB_DISTANCE_ORDER = (
+    "60m", "100m", "200m", "400m", "800m", "1000m", "1500m", "1mile", "3000m",
+    "5000m", "10000m", "half_marathon", "marathon", "100km", "24h",
+)
 
-    results = await get_athlete_results(conn, athlete_id)
 
-    # Вычисление личных рекордов (Personal Bests) по нормализованным дистанциям
-    pb_dict: dict[str, dict[str, Any]] = {}
+def personal_bests(
+    results: list[AthleteResultItem],
+    confirmed_ids: set[int],
+    date_from: date | None = None,
+    date_to: date | None = None,
+) -> dict[str, dict[str, Any]]:
+    """Лучшее время по нормализованной дистанции: FIN, не эстафета, привязка confirmed, старт в периоде."""
+    bests: dict[str, dict[str, Any]] = {}
     for res in results:
-        if res.status != "FIN" or res.team_name:
-            continue
         nd = res.norm_distance
-        if not nd:
+        if res.status != "FIN" or res.team_name or not nd or res.result_id not in confirmed_ids:
+            continue
+        start = res.event_date[:10] if res.event_date else None
+        if (date_from or date_to) and not start:
+            continue
+        if (date_from and start < date_from.isoformat()) or (date_to and start > date_to.isoformat()):
             continue
         time_s = res.chip_time_s if res.chip_time_s is not None else res.gun_time_s
         if time_s is None or time_s <= 0:
             continue
-        if nd not in pb_dict or time_s < pb_dict[nd]["time_s"]:
-            pb_dict[nd] = {
+        if nd not in bests or time_s < bests[nd]["time_s"]:
+            bests[nd] = {
                 "norm_distance": nd,
                 "distance_title": DISTANCE_TITLES.get(nd, nd),
                 "time_s": time_s,
@@ -336,32 +345,28 @@ async def get_athlete_summary(
                 "event_title": res.event_title,
                 "event_date": res.event_date,
             }
+    return bests
 
-    # Порядок дистанций от коротких к длинным
-    distance_order = [
-        "60m",
-        "100m",
-        "200m",
-        "400m",
-        "800m",
-        "1000m",
-        "1500m",
-        "1mile",
-        "3000m",
-        "5000m",
-        "10000m",
-        "half_marathon",
-        "marathon",
-        "100km",
-        "24h",
-    ]
-    sorted_pbs = []
-    for d in distance_order:
-        if d in pb_dict:
-            sorted_pbs.append(PersonalBestItem(**pb_dict[d]))
-    for d, item in pb_dict.items():
-        if d not in distance_order:
-            sorted_pbs.append(PersonalBestItem(**item))
+
+async def get_athlete_summary(
+    conn: AthletesWebRepository,
+    athlete_id: int,
+    date_from: date | None = None,
+    date_to: date | None = None,
+) -> AthleteSummaryResponse | None:
+    """Формирует сводку по спортсмену: профиль, личные рекорды, динамику, рейтинг-заглушку."""
+    athlete = await get_athlete_by_id(conn, athlete_id)
+    if not athlete:
+        return None
+
+    results = await get_athlete_results(conn, athlete_id)
+
+    confirmed_ids = await conn.confirmed_result_ids(athlete_id)
+    pb_dict = personal_bests(results, confirmed_ids, date_from, date_to)
+
+    sorted_pbs = [
+        PersonalBestItem(**pb_dict[d]) for d in PB_DISTANCE_ORDER if d in pb_dict
+    ] + [PersonalBestItem(**item) for d, item in pb_dict.items() if d not in PB_DISTANCE_ORDER]
 
     # Формирование точек динамики для графика (по возрастанию даты)
     dynamics: list[DynamicsPoint] = []
@@ -430,8 +435,8 @@ class AthleteService:
     async def results(self, athlete_id):
         return await get_athlete_results(self.web_repository, athlete_id)
 
-    async def summary(self, athlete_id):
-        return await get_athlete_summary(self.web_repository, athlete_id)
+    async def summary(self, athlete_id, date_from=None, date_to=None):
+        return await get_athlete_summary(self.web_repository, athlete_id, date_from, date_to)
 
     async def assessment(self, athlete_id):
         from app.modules.analytics.assessment import get_or_generate_assessment

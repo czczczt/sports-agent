@@ -96,7 +96,8 @@ UNVERIFIED_QUEUE_SQL = f"""
         JOIN athlete a ON a.id = re.athlete_id
         WHERE re.period_type = 'rolling'
           AND a.is_hidden = FALSE
-          AND (a.employee_status IS NULL OR a.employee_status != 'not_employee')
+          AND a.excluded_at IS NULL
+          AND a.employee_status IS DISTINCT FROM 'former'
     )
     (SELECT
         ra.athlete_id,
@@ -138,7 +139,8 @@ UNVERIFIED_QUEUE_SQL = f"""
     ) fs
     LEFT JOIN app_user u ON u.athlete_id = a.id
     WHERE a.review_reason IS NOT NULL AND a.is_hidden = FALSE
-      AND (a.employee_status IS NULL OR a.employee_status NOT IN ('confirmed', 'not_employee'))
+      AND a.excluded_at IS NULL
+      AND (a.employee_status IS NULL OR a.employee_status NOT IN ('confirmed', 'former'))
       AND (CAST(:sports AS text[]) IS NULL OR fs.sport = ANY(CAST(:sports AS text[])))
       AND NOT EXISTS (SELECT 1 FROM ranked_athletes x WHERE x.athlete_id = a.id))
     ORDER BY sport, gender, rank
@@ -182,7 +184,7 @@ async def confirm_athlete_employee(
     ).scalar() or "presumed"
 
     await session.execute(
-        text("UPDATE athlete SET employee_status = 'confirmed', not_employee_since = NULL, review_reason = NULL WHERE id = :id"),
+        text("UPDATE athlete SET employee_status = 'confirmed', review_reason = NULL WHERE id = :id"),
         {"id": athlete_id},
     )
 

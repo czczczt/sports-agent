@@ -117,8 +117,8 @@ def test_non_employee_anonymization_scrubs_members_but_keeps_times_and_resave_ke
 
 def test_athlete_verdict_scrubs_only_linked_member(migrated_url, con):
     athlete_id = con.execute(
-        "INSERT INTO athlete(display_name, name_key, gender, birth_year, employee_status) "
-        "VALUES ('Образцов Пётр', 'x', 'M', 1990, 'not_employee') RETURNING id"
+        "INSERT INTO athlete(display_name, name_key, gender, birth_year, employee_status, excluded_at) "
+        "VALUES ('Образцов Пётр', 'x', 'M', 1990, 'former', now()) RETURNING id"
     ).fetchone()[0]
     save_event(con, 1, make_event())
     con.execute("UPDATE relay_member SET athlete_id=%s WHERE external_participant_id='m2'", (athlete_id,))
@@ -193,7 +193,7 @@ def test_team_row_is_visible_to_users_only_through_a_visible_employee_member(mig
     (team,) = _protocol(migrated_url, race_id, employees_only=True)
     assert team["visible"] is True and team["full_name_raw"] == "Команда"
 
-    con.execute("UPDATE athlete SET employee_status='not_employee'")
+    con.execute("UPDATE athlete SET excluded_at=now()")
     con.commit()
     assert _protocol(migrated_url, race_id, employees_only=True) == []
     (hidden,) = _protocol(migrated_url, race_id, employees_only=False, privileged=True)

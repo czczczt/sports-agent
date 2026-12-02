@@ -1,4 +1,4 @@
-"""Отложенное обезличивание not_employee (grace-период) без БД."""
+"""Отложенное обезличивание исключённых из рейтинга (grace от excluded_at) без БД."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -7,7 +7,6 @@ import pytest
 from app.modules.privacy import service as privacy_service
 from app.modules.privacy.service import (
     anonymize_overdue_not_employees,
-    not_employee_since_set,
     not_employee_transition_action,
 )
 
@@ -44,14 +43,7 @@ class FakeDb:
         self.sql = []
 
     def overdue(self, cutoff):
-        def clock(row):
-            return row[1] if row[1] is not None else (row[2] if len(row) > 2 else None)
-
-        return sorted(
-            i
-            for i, row in self.athletes.items()
-            if row[0] == "not_employee" and clock(row) is not None and clock(row) <= cutoff
-        )
+        return sorted(i for i, excluded_at in self.athletes.items() if excluded_at is not None and excluded_at <= cutoff)
 
 
 class FakeSession:
@@ -99,48 +91,32 @@ def days_ago(n):
 
 @pytest.mark.asyncio
 async def test_only_athletes_past_grace_are_anonymized():
-    db = FakeDb(
-        {
-            1: ("not_employee", days_ago(8)),
-            2: ("not_employee", days_ago(7)),
-            3: ("not_employee", days_ago(6)),
-            4: ("presumed", None),
-            5: ("not_employee", None),
-        }
-    )
+    db = FakeDb({1: days_ago(8), 2: days_ago(7), 3: days_ago(6), 4: None})
     stats = await anonymize_overdue_not_employees(factory(db), grace_days=7, now=NOW)
     assert stats == {"athletes": 2, "rows": 4, "failed": 0}
     assert db.audits == [1, 2]
 
 
 @pytest.mark.asyncio
-async def test_missing_since_falls_back_to_created_at_plus_grace():
-    db = FakeDb(
-        {
-            1: ("not_employee", None, days_ago(8)),
-            2: ("not_employee", None, days_ago(3)),
-            3: ("not_employee", days_ago(2), days_ago(90)),
-            4: ("not_employee", None),
-        }
-    )
-    stats = await anonymize_overdue_not_employees(factory(db), grace_days=7, now=NOW)
-    assert stats["athletes"] == 1
-    assert db.audits == [1]
+async def test_clock_is_excluded_at_not_status():
+    db = FakeDb({1: days_ago(30)})
+    await anonymize_overdue_not_employees(factory(db), grace_days=7, now=NOW)
     selects = [q for q in db.sql if "SELECT id FROM athlete" in q]
-    assert selects and all("COALESCE(not_employee_since, created_at) <= :cutoff" in q for q in selects)
+    assert selects and all("excluded_at IS NOT NULL AND excluded_at <= :cutoff" in q for q in selects)
+    assert not any("employee_status" in q or "not_employee_since" in q for q in db.sql)
 
 
 @pytest.mark.asyncio
-async def test_reverted_status_is_not_anonymized():
-    db = FakeDb({1: ("confirmed", None), 2: ("not_employee", days_ago(30))})
-    db.athletes[2] = ("confirmed", None)
+async def test_restored_athlete_is_not_anonymized():
+    db = FakeDb({1: days_ago(30)})
+    db.athletes[1] = None
     stats = await anonymize_overdue_not_employees(factory(db), grace_days=7, now=NOW)
     assert stats["athletes"] == 0 and db.audits == []
 
 
 @pytest.mark.asyncio
 async def test_failure_of_one_athlete_does_not_stop_others(caplog):
-    db = FakeDb({i: ("not_employee", days_ago(10)) for i in (1, 2, 3)}, fail_ids={2})
+    db = FakeDb({i: days_ago(10) for i in (1, 2, 3)}, fail_ids={2})
     stats = await anonymize_overdue_not_employees(factory(db), grace_days=7, now=NOW)
     assert stats == {"athletes": 2, "rows": 4, "failed": 1}
     assert db.audits == [1, 3]
@@ -149,7 +125,7 @@ async def test_failure_of_one_athlete_does_not_stop_others(caplog):
 
 @pytest.mark.asyncio
 async def test_all_overdue_processed_across_batches_and_rerun_is_idempotent():
-    db = FakeDb({i: ("not_employee", days_ago(9)) for i in range(1, 8)})
+    db = FakeDb({i: days_ago(9) for i in range(1, 8)})
     first = await anonymize_overdue_not_employees(factory(db), grace_days=7, now=NOW, batch_size=3)
     assert first["athletes"] == 7
     db.anonymized = {i: True for i in range(1, 8)}
@@ -162,24 +138,17 @@ async def test_all_overdue_processed_across_batches_and_rerun_is_idempotent():
 @pytest.mark.parametrize(
     ("old", "new", "expected"),
     [
-        ("presumed", "not_employee", "not_employee_marked"),
-        (None, "not_employee", "not_employee_marked"),
-        ("not_employee", "not_employee", None),
-        ("not_employee", "confirmed", "not_employee_cancelled"),
-        ("not_employee", "presumed", "not_employee_cancelled"),
+        ("presumed", "former", "not_employee_marked"),
+        (None, "former", "not_employee_marked"),
+        ("former", "former", None),
+        ("former", "confirmed", "not_employee_cancelled"),
+        ("former", "presumed", "not_employee_cancelled"),
         ("confirmed", "presumed", None),
-        ("not_employee", None, None),
+        ("former", None, None),
     ],
 )
 def test_transition_action(old, new, expected):
     assert not_employee_transition_action(old, new) == expected
-
-
-def test_since_set_clears_on_other_status_and_keeps_first_mark():
-    sql = not_employee_since_set("st")
-    assert "CAST(:st AS varchar) = 'not_employee'" in sql
-    assert "COALESCE(not_employee_since, now())" in sql
-    assert sql.endswith("ELSE NULL END")
 
 
 def test_default_grace_is_seven_days():

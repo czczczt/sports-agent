@@ -301,9 +301,9 @@ def test_athlete_sees_own_private_fields(http, as_athlete_viewer):
     assert athlete["city"] == "Москва"
 
 
-@pytest.mark.parametrize("variant", [{"is_hidden": True}, {"employee_status": "not_employee"}])
+@pytest.mark.parametrize("variant", [{"is_hidden": True}, {"excluded_at": "2026-12-01T00:00:00Z"}])
 @pytest.mark.parametrize("endpoint", ["summary", "results"])
-def test_hidden_or_not_employee_athlete_is_404_for_user_only(http, as_athlete_viewer, variant, endpoint):
+def test_hidden_or_excluded_athlete_is_404_for_user_only(http, as_athlete_viewer, variant, endpoint):
     url = f"/api/athletes/1/{endpoint}"
     as_athlete_viewer("user", full_athlete(**variant), athlete_id=555)
     assert http.get(url).status_code == 404
@@ -386,13 +386,13 @@ def as_moderator():
     app.dependency_overrides.pop(get_session, None)
 
 
-def test_not_employee_verdict_defers_anonymization(http, as_moderator):
-    response = http.post("/api/admin/verify-queue/1/decision", json={"status": "not_employee"})
+def test_former_verdict_does_not_anonymize(http, as_moderator):
+    response = http.post("/api/admin/verify-queue/1/decision", json={"status": "former"})
     assert response.status_code == 200, response.text
     statements = as_moderator.statements
     assert not any("UPDATE result r" in sql for sql in statements)
     update = next(sql for sql in statements if "UPDATE athlete" in sql)
-    assert "not_employee_since" in update
+    assert "not_employee_since" not in update
     assert "anonymize_athlete_results" not in as_moderator.audit_actions
     assert "not_employee_marked" in as_moderator.audit_actions
     assert as_moderator.commits == 1
@@ -404,19 +404,17 @@ def test_confirmed_verdict_does_not_anonymize(http, as_moderator):
     assert not any("UPDATE result r" in sql for sql in as_moderator.statements)
 
 
-def test_repeated_not_employee_verdict_does_not_re_mark(http, as_moderator):
-    as_moderator.athlete_status = "not_employee"
-    response = http.post("/api/admin/verify-queue/1/decision", json={"status": "not_employee"})
+def test_repeated_former_verdict_does_not_re_mark(http, as_moderator):
+    as_moderator.athlete_status = "former"
+    response = http.post("/api/admin/verify-queue/1/decision", json={"status": "former"})
     assert response.status_code == 200, response.text
     assert "not_employee_marked" not in as_moderator.audit_actions
 
 
-def test_confirmed_after_not_employee_cancels_deferred_anonymization(http, as_moderator):
-    as_moderator.athlete_status = "not_employee"
+def test_confirmed_after_former_logs_cancel(http, as_moderator):
+    as_moderator.athlete_status = "former"
     response = http.post("/api/admin/verify-queue/1/decision", json={"status": "confirmed"})
     assert response.status_code == 200, response.text
-    update = next(sql for sql in as_moderator.statements if "UPDATE athlete" in sql)
-    assert "ELSE NULL END" in update
     assert "not_employee_cancelled" in as_moderator.audit_actions
 
 
@@ -452,16 +450,16 @@ def _patch_athlete(http, as_moderator, monkeypatch, old_status, new_status):
     assert response.status_code == 200, response.text
 
 
-def test_patch_not_employee_defers_anonymization(http, as_moderator, monkeypatch):
-    _patch_athlete(http, as_moderator, monkeypatch, "presumed", "not_employee")
+def test_patch_former_does_not_anonymize(http, as_moderator, monkeypatch):
+    _patch_athlete(http, as_moderator, monkeypatch, "presumed", "former")
     assert not any("UPDATE result r" in sql for sql in as_moderator.statements)
     update = next(sql for sql in as_moderator.statements if "UPDATE athlete" in sql)
-    assert "COALESCE(not_employee_since, now())" in update
+    assert "not_employee_since" not in update
     assert "not_employee_marked" in as_moderator.audit_actions
     assert "anonymize_athlete_results" not in as_moderator.audit_actions
 
 
-def test_patch_out_of_not_employee_cancels(http, as_moderator, monkeypatch):
-    _patch_athlete(http, as_moderator, monkeypatch, "not_employee", "presumed")
+def test_patch_out_of_former_logs_cancel(http, as_moderator, monkeypatch):
+    _patch_athlete(http, as_moderator, monkeypatch, "former", "presumed")
     assert "not_employee_cancelled" in as_moderator.audit_actions
     assert not any("UPDATE result r" in sql for sql in as_moderator.statements)

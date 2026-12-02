@@ -248,7 +248,7 @@ def test_past_edition_aggregates_without_athlete_names_or_fio(client, imported_u
             INSERT INTO athlete (id, display_name, name_key, first_name, last_name, employee_status)
             VALUES (701, 'Иван Иванов', 'иван иванов', 'Иван', 'Иванов', 'confirmed'),
                    (702, 'Петр Петров', 'петр петров', 'Петр', 'Петров', 'presumed'),
-                   (703, 'Сидор Сидоров', 'сидор сидоров', 'Сидор', 'Сидоров', 'not_employee')
+                   (703, 'Сидор Сидоров', 'сидор сидоров', 'Сидор', 'Сидоров', 'former')
             ON CONFLICT (id) DO UPDATE SET employee_status = EXCLUDED.employee_status
             """
         )
@@ -302,7 +302,7 @@ def test_past_edition_aggregates_without_athlete_names_or_fio(client, imported_u
     # Проверяем разбивку по дистанциям
     dist_counts = {dc["distance_name"]: dc["count"] for dc in past_edition["distance_counts"]}
     assert dist_counts.get("21.1 км") == 2  # 701 и 702
-    assert dist_counts.get("10 км") == 1    # только 701 (703 - not_employee)
+    assert dist_counts.get("10 км") == 1    # только 701 (703 - former)
 
     # СТРОГАЯ ПРОВЕРКА: Никаких ФИО, имен, списков спортсменов в объекте past_edition!
     past_edition_raw = json.dumps(past_edition, ensure_ascii=False).lower()

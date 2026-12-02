@@ -91,9 +91,9 @@ def test_race_protocol_admin_sees_full_list_with_masked_stranger(client, auth_he
     assert stranger["chip_time_s"] == 2600
 
 
-def test_race_protocol_hides_not_employee_and_hidden_from_user(client, auth_headers, imported_url):
+def test_race_protocol_hides_excluded_and_hidden_from_user(client, auth_headers, imported_url):
     with psycopg.connect(imported_url) as con:
-        con.execute("UPDATE athlete SET employee_status='not_employee' WHERE id=2")
+        con.execute("UPDATE athlete SET excluded_at=now() WHERE id=2")
         con.commit()
     headers = auth_headers("user")
     page = client.get("/api/races/1?athlete_id=2", headers=headers).json()
@@ -126,7 +126,7 @@ def test_protocol_search_never_matches_rows_hidden_from_the_role(client, auth_he
         assert _search_ids(client, headers, "Иванова") == set()
 
     with psycopg.connect(imported_url) as con:
-        con.execute("UPDATE athlete SET is_hidden=false, employee_status='not_employee' WHERE id=2")
+        con.execute("UPDATE athlete SET is_hidden=false, excluded_at=now() WHERE id=2")
         con.commit()
     for headers in (user, captain):
         assert _search_ids(client, headers, "Иванова") == set()
@@ -143,25 +143,37 @@ def _run_anonymization_job(url):
     return asyncio.run(run())
 
 
-def test_not_employee_verdict_defers_anonymization_until_grace_passes(
-    client, auth_headers, imported_url
-):
+def _exclude(client, headers, athlete_id=2):
+    resp = client.post(f"/api/admin/athletes/{athlete_id}/exclude", headers=headers)
+    assert resp.status_code == 200, resp.text
+    return resp
+
+
+def test_former_verdict_never_anonymizes(client, auth_headers, imported_url):
     headers = auth_headers("admin")
-    resp = client.post("/api/admin/verify-queue/2/decision", json={"status": "not_employee"}, headers=headers)
+    resp = client.post("/api/admin/verify-queue/2/decision", json={"status": "former"}, headers=headers)
     assert resp.status_code == 200, resp.text
     with psycopg.connect(imported_url) as con:
-        row = con.execute("SELECT is_anonymized, full_name_raw FROM result WHERE id=2").fetchone()
-        since = con.execute("SELECT not_employee_since FROM athlete WHERE id=2").fetchone()[0]
-    assert not row[0] and row[1] != "Участник"
-    assert since is not None
-
-    stats = _run_anonymization_job(imported_url)
-    assert stats["athletes"] == 0
+        con.execute("UPDATE athlete SET not_employee_since = now() - interval '90 days', created_at = now() - interval '90 days' WHERE id=2")
+        con.commit()
+    assert _run_anonymization_job(imported_url)["athletes"] == 0
     with psycopg.connect(imported_url) as con:
         assert not con.execute("SELECT is_anonymized FROM result WHERE id=2").fetchone()[0]
 
+
+def test_exclusion_defers_anonymization_until_grace_passes(client, auth_headers, imported_url):
+    headers = auth_headers("admin")
+    _exclude(client, headers)
     with psycopg.connect(imported_url) as con:
-        con.execute("UPDATE athlete SET not_employee_since = now() - interval '8 days' WHERE id=2")
+        row = con.execute("SELECT is_anonymized, full_name_raw FROM result WHERE id=2").fetchone()
+        excluded_at = con.execute("SELECT excluded_at FROM athlete WHERE id=2").fetchone()[0]
+    assert not row[0] and row[1] != "Участник"
+    assert excluded_at is not None
+
+    assert _run_anonymization_job(imported_url)["athletes"] == 0
+    with psycopg.connect(imported_url) as con:
+        assert not con.execute("SELECT is_anonymized FROM result WHERE id=2").fetchone()[0]
+        con.execute("UPDATE athlete SET excluded_at = now() - interval '8 days' WHERE id=2")
         con.commit()
     for _ in range(2):
         _run_anonymization_job(imported_url)
@@ -183,31 +195,15 @@ def test_not_employee_verdict_defers_anonymization_until_grace_passes(
     assert audits == 1
 
 
-def test_not_employee_without_since_uses_created_at_fallback(client, imported_url):
-    with psycopg.connect(imported_url) as con:
-        con.execute(
-            "UPDATE athlete SET employee_status='not_employee', not_employee_since=NULL, "
-            "created_at = now() - interval '1 day' WHERE id=2"
-        )
-        con.commit()
-    assert _run_anonymization_job(imported_url)["athletes"] == 0
-    with psycopg.connect(imported_url) as con:
-        assert not con.execute("SELECT is_anonymized FROM result WHERE id=2").fetchone()[0]
-        con.execute("UPDATE athlete SET created_at = now() - interval '8 days' WHERE id=2")
-        con.commit()
-    assert _run_anonymization_job(imported_url)["athletes"] == 1
-    with psycopg.connect(imported_url) as con:
-        assert con.execute("SELECT is_anonymized FROM result WHERE id=2").fetchone()[0]
-
-
-def test_revert_within_grace_keeps_data(client, auth_headers, imported_url):
+def test_restore_within_grace_keeps_data(client, auth_headers, imported_url):
     headers = auth_headers("admin")
-    client.post("/api/admin/verify-queue/2/decision", json={"status": "not_employee"}, headers=headers)
-    resp = client.post("/api/admin/verify-queue/2/decision", json={"status": "confirmed"}, headers=headers)
+    _exclude(client, headers)
+    resp = client.post("/api/admin/athletes/2/restore", headers=headers)
     assert resp.status_code == 200, resp.text
+    assert resp.json()["excluded_at"] is None
     with psycopg.connect(imported_url) as con:
-        assert con.execute("SELECT not_employee_since FROM athlete WHERE id=2").fetchone()[0] is None
-        con.execute("UPDATE athlete SET not_employee_since = now() - interval '30 days' WHERE id=2")
+        assert con.execute("SELECT excluded_at, excluded_by FROM athlete WHERE id=2").fetchone() == (None, None)
+        con.execute("UPDATE athlete SET created_at = now() - interval '30 days' WHERE id=2")
         con.commit()
     _run_anonymization_job(imported_url)
     with psycopg.connect(imported_url) as con:

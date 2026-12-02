@@ -7,14 +7,14 @@ from app.modules.events.web_repository import EventsWebRepository
 
 VISIBLE = (
     "a.id IS NOT NULL AND a.is_hidden IS NOT TRUE "
-    "AND (a.employee_status IS NULL OR a.employee_status != 'not_employee')"
+    "AND a.excluded_at IS NULL"
 )
 
 
 MEMBER = (
     "EXISTS (SELECT 1 FROM relay_member rm JOIN athlete ma ON ma.id=rm.athlete_id "
     "WHERE rm.result_id=r.id AND ma.is_hidden IS NOT TRUE "
-    "AND (ma.employee_status IS NULL OR ma.employee_status != 'not_employee'))"
+    "AND ma.excluded_at IS NULL)"
 )
 ROW_VISIBLE = f"(({VISIBLE}) OR {MEMBER})"
 

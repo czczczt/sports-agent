@@ -13,22 +13,17 @@ class RatingService:
         search: str | None = None,
         limit: int = 100,
         athlete_id: int | None = None,
-        age_group: str | None = None,
+        age_from: int | None = None,
+        age_to: int | None = None,
+        employee: str = "all",
         window: tuple[Any, Any] | None = None,
     ):
+        filters = {"age_from": age_from, "age_to": age_to, "employee": employee, "window": window}
         page = await self.repository.get_rating_page(
-            sport=sport,
-            as_of=as_of,
-            gender=gender,
-            search=search,
-            limit=limit,
-            age_group=age_group,
-            window=window,
+            sport=sport, as_of=as_of, gender=gender, search=search, limit=limit, **filters
         )
         page["me_row"] = (
-            await self.repository.get_rating_me_row(
-                athlete_id, gender, sport=sport, as_of=as_of, age_group=age_group, window=window
-            )
+            await self.repository.get_rating_me_row(athlete_id, gender, sport=sport, as_of=as_of, **filters)
             if athlete_id
             else None
         )

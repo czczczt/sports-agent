@@ -201,11 +201,11 @@ def test_captain_not_employee_in_admin_summary(client, imported_url, captain_run
 
     # Капитан переводит спортсмена в not_employee
     patch_payload = {
-        "employee_status": "not_employee",
+        "employee_status": "former",
     }
     resp = client.patch("/api/admin/athletes/1", json=patch_payload, headers=captain_run_headers)
     assert resp.status_code == 200, resp.text
-    assert resp.json()["employee_status"] == "not_employee"
+    assert resp.json()["employee_status"] == "former"
 
     # Проверяем audit_log
     with psycopg.connect(imported_url) as conn:
@@ -221,7 +221,7 @@ def test_captain_not_employee_in_admin_summary(client, imported_url, captain_run
     assert len(summary["captain_not_employee_changes"]) >= 1
     item = summary["captain_not_employee_changes"][0]
     assert item["athlete_id"] == 1
-    assert item["new_status"] == "not_employee"
+    assert item["new_status"] == "former"
     assert item["moderator_username"] == "captain"
 
     # Капитан запрашивает сводку админа -> 403

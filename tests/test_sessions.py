@@ -120,7 +120,7 @@ def test_verify_queue_not_employee_revokes_linked_user_sessions(client, imported
     session_headers("user")
     admin = session_headers("admin")
 
-    response = client.post("/api/admin/verify-queue/1/decision", json={"status": "not_employee"}, headers=admin)
+    response = client.post("/api/admin/verify-queue/1/decision", json={"status": "former"}, headers=admin)
 
     assert response.status_code == 200, response.text
     assert active_sessions(imported_url, "user") == 0
@@ -132,7 +132,7 @@ def test_admin_athlete_not_employee_revokes_linked_user_sessions(client, importe
     session_headers("user")
     admin = session_headers("admin")
 
-    response = client.patch("/api/admin/athletes/1", json={"employee_status": "not_employee"}, headers=admin)
+    response = client.patch("/api/admin/athletes/1", json={"employee_status": "former"}, headers=admin)
 
     assert response.status_code == 200, response.text
     assert active_sessions(imported_url, "user") == 0

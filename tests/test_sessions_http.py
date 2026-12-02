@@ -365,7 +365,7 @@ def test_blocked_user_gets_403(client, fake):
 
 def test_auto_block_not_employee_revokes_all_sessions(client, fake):
     uid = fake.add_user("user", athlete_id=7)
-    fake.employee_status[7] = "not_employee"
+    fake.employee_status[7] = "former"
     rows = [fake.add_session("tok", uid), fake.add_session("other", uid)]
     client.cookies.set("sid", "tok")
 
