@@ -15,6 +15,7 @@ DEFAULT_AUTO_THRESHOLD = 0.90
 DEFAULT_REVIEW_THRESHOLD = 0.75
 MAX_CANDIDATES = 5
 SWAP_MIN_SIMILARITY = 0.8
+MIN_SURNAME_SIMILARITY = 0.8
 
 _DIGRAPHS = (
     ("shch", "щ"), ("sch", "щ"), ("zh", "ж"), ("kh", "х"), ("ts", "ц"), ("ch", "ч"), ("sh", "ш"),
@@ -218,7 +219,7 @@ def score_candidate(row: RowInfo, candidate: Candidate) -> Score | None:
     if birth is None:
         return None
     parts = _best_name_parts(row, candidate)
-    if parts is None:
+    if parts is None or parts.get("surname", 1.0) < MIN_SURNAME_SIMILARITY:
         return None
     value, tolerant, year_off = birth
     if value is not None:

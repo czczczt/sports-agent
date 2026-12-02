@@ -193,13 +193,21 @@ def test_candidate_without_birth_data_never_gets_auto_even_when_row_has_birth_da
     assert decide(info, scores).action == "pending"
 
 
-def test_different_surnames_with_same_first_name_are_not_swapped():
-    result = score_candidate(row("Крюков Максим"), athlete(name="Мижаков Максим"))
+def test_different_surnames_with_same_first_name_are_rejected():
+    assert name_similarity("крюков", "мижаков") < 0.8
+    assert score_candidate(row("Крюков Максим"), athlete(name="Мижаков Максим")) is None
+
+
+def test_surname_typo_above_minimum_still_matches():
+    assert name_similarity("сенкин", "сенькин") >= 0.8
+    result = score_candidate(row("Сенкин Антон"), athlete(name="Сенькин Антон"))
     assert result is not None
-    assert result.breakdown["first_name"] == 1.0
-    assert result.breakdown["surname"] == pytest.approx(name_similarity("крюков", "мижаков"), abs=1e-3)
-    assert result.breakdown["surname"] < 0.8
-    assert result.score < 0.75
+    assert result.breakdown["surname"] >= 0.8
+
+
+def test_candidate_without_surname_is_not_rejected_by_surname_minimum():
+    result = score_candidate(row("Иванов"), athlete(name="Иванов Иван"))
+    assert result is not None
 
 
 def test_genuine_word_swap_still_matches_fully():
