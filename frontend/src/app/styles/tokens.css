@@ -67,13 +67,13 @@
   --control-h-sm: 36px;
   --btn-h-sm: 32px;
   --btn-h-md: 40px;
-  --page-pad-x: 24px;
-  --page-max: 1440px;
+  --page-pad-x: clamp(12px, 1.4vw, 20px);
+  --page-max: 1680px;
   --tab-active: var(--brand);
 }
 @media (max-width: 760px) {
   :root {
-    --page-pad-x: 16px;
+    --page-pad-x: 14px;
   }
 }
 

@@ -4,14 +4,16 @@
   width: fit-content;
   max-width: 100%;
   height: var(--btn-h-md);
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface-2);
 }
 .item {
   flex: 1 0 auto;
-  padding: 0 var(--space-14px);
+  padding: 0 var(--space-12px);
   border: none;
   border-radius: 0;
   background: transparent;
