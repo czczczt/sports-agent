@@ -16,7 +16,8 @@ DEFAULT_AUTO_THRESHOLD = 0.90
 DEFAULT_REVIEW_THRESHOLD = 0.75
 MAX_CANDIDATES = 5
 SWAP_MIN_SIMILARITY = 0.8
-MIN_SURNAME_SIMILARITY = 0.8
+MIN_SURNAME_SIMILARITY = 0.85
+NAME_ONLY_SCORE_CAP = 0.85
 MIN_FIRST_NAME_SIMILARITY = 0.75
 DIMINUTIVE_SIMILARITY = 0.9
 INITIAL_SIMILARITY = 0.8
@@ -355,6 +356,8 @@ def score_candidate(row: RowInfo, candidate: Candidate) -> Score | None:
         parts["club"] = 1.0 if fold(row.club) == fold(candidate.club) else 0.0
     weight = sum(WEIGHTS[key] for key in parts)
     score = sum(WEIGHTS[key] * item for key, item in parts.items()) / weight
+    if not parts.keys() & {"birth", "city", "club"}:
+        score = min(score, NAME_ONLY_SCORE_CAP)
     return Score(candidate.athlete_id, score, {key: round(item, 4) for key, item in parts.items()},
                  tolerant=tolerant, year_off=year_off)
 

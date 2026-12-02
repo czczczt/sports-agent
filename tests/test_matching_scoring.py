@@ -150,7 +150,7 @@ def test_full_namesakes_without_birth_data_never_auto():
 
 def test_row_without_any_birth_data_is_never_auto_even_for_single_perfect_candidate():
     scores = rank_candidates(row(), [athlete(birth_year=1985)])
-    assert scores[0].score == 1.0
+    assert scores[0].score == 0.85
     decision = decide(row(), scores)
     assert decision.action == "pending" and decision.best.athlete_id == 1
 
@@ -189,7 +189,7 @@ def test_row_info_derives_year_interval_only_without_explicit_birth_data():
 def test_candidate_without_birth_data_never_gets_auto_even_when_row_has_birth_data():
     info = row(birth_year=1985)
     scores = rank_candidates(info, [athlete(birth_year=None)])
-    assert scores[0].score == 1.0 and "birth" not in scores[0].breakdown
+    assert scores[0].score == 0.85 and "birth" not in scores[0].breakdown
     assert decide(info, scores).action == "pending"
 
 
@@ -215,4 +215,16 @@ def test_genuine_word_swap_still_matches_fully():
     assert result is not None
     assert result.breakdown["surname"] == 1.0
     assert result.breakdown["first_name"] == 1.0
-    assert result.score == 1.0
+    assert result.score == 0.85
+
+
+def test_similar_but_different_surnames_are_rejected_at_085():
+    assert score_candidate(row("Баранова Екатерина"), athlete(name="Барашкова Екатерина")) is None
+    assert score_candidate(row("Петрожицкий Дмитрий"), athlete(name="Первицкий Дмитрий")) is None
+
+
+def test_name_only_score_is_capped_but_confirmed_score_is_not():
+    capped = score_candidate(row("Вдовин Андрей"), athlete(name="Вдовин Андрей"))
+    assert capped is not None and capped.score == 0.85 and capped.fields_used == 2
+    confirmed = score_candidate(row("Вдовин Андрей", birth_year=1985), athlete(name="Вдовин Андрей", birth_year=1985))
+    assert confirmed is not None and confirmed.score == 1.0
