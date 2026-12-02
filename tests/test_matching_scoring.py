@@ -218,8 +218,11 @@ def test_genuine_word_swap_still_matches_fully():
     assert result.score == 0.85
 
 
-def test_similar_but_different_surnames_are_rejected_at_085():
+def test_similar_but_different_surnames_are_rejected_at_09():
+    assert score_candidate(row("Смирнов Андрей"), athlete(name="Миронов Андрей")) is None
+    assert score_candidate(row("Фёдоров Александр"), athlete(name="Федосов Александр")) is None
     assert score_candidate(row("Баранова Екатерина"), athlete(name="Барашкова Екатерина")) is None
+    assert score_candidate(row("Иванов Иван"), athlete(name="Иванова Иван")) is not None
     assert score_candidate(row("Петрожицкий Дмитрий"), athlete(name="Первицкий Дмитрий")) is None
 
 
