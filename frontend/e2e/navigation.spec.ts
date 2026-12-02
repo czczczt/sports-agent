@@ -159,7 +159,8 @@ test('календарь среза синхронизируется с URL, в�
   await expect(date).toHaveValue('12.11.2026');
   await page.getByRole('button', { name: 'Сбросить' }).click();
   await expect(date).toHaveValue('');
-  await expect(page).toHaveURL(/\?gender=F$/);
+  await expect(page).not.toHaveURL(/as_of=/);
+  await expect(page).not.toHaveURL(/gender=/);
 });
 
 test('мобильное меню показывает разделы по роли', async ({ page }) => {

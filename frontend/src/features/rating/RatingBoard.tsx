@@ -55,6 +55,12 @@ export function RatingBoard({ data, athleteId, loading }: RatingBoardProps): Rea
                   <tr>
                     <th scope="col">Место</th>
                     <th scope="col">Спортсмен</th>
+                    <th scope="col" className={layout.colBirth}>
+                      Год рождения
+                    </th>
+                    <th scope="col" className={layout.colClub}>
+                      Клуб
+                    </th>
                     <th scope="col" className="right">
                       Баллы
                     </th>
@@ -75,7 +81,7 @@ export function RatingBoard({ data, athleteId, loading }: RatingBoardProps): Rea
                           <br />
                           &bull;
                         </td>
-                        <td colSpan={3} className="gap-row__rest" />
+                        <td colSpan={5} className="gap-row__rest" />
                       </tr>
                     </>
                   )}
@@ -98,7 +104,8 @@ export function RatingBoard({ data, athleteId, loading }: RatingBoardProps): Rea
             <span className="empty__icon">
               <Icon name="trophy" />
             </span>
-            <div className="strong">Рейтинг пока пуст</div>
+            <div className="strong">Никого не нашли</div>
+            <p className="muted">Измените возраст, период или статус сотрудника — выдача обновится сама.</p>
           </div>
         )}
       </section>
