@@ -1614,6 +1614,27 @@ a.chip:hover {
 .table-wrap {
   overflow-x: auto;
 }
+.scroll-hint {
+  --scroll-bg: var(--surface);
+  overflow: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  background:
+    linear-gradient(var(--scroll-bg) 30%, transparent) top / 100% 28px no-repeat local,
+    linear-gradient(transparent, var(--scroll-bg) 70%) bottom / 100% 28px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, var(--scroll-shadow), transparent) top / 100% 10px no-repeat
+      scroll,
+    radial-gradient(farthest-side at 50% 100%, var(--scroll-shadow), transparent) bottom / 100% 10px no-repeat
+      scroll,
+    var(--scroll-bg);
+}
+.scroll-hint::-webkit-scrollbar {
+  display: none;
+}
+.scroll-hint:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
 .table {
   width: 100%;
   border-collapse: collapse;

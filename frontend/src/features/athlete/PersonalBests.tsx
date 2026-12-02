@@ -64,7 +64,13 @@ export function PersonalBests({ bests, results, athleteId }: PersonalBestsProps)
         </div>
       )}
       <Modal open={open} onClose={() => setOpen(false)} title="Личные рекорды">
-        <div className={styles.pbWrap}>
+        <div
+          className={['scroll-hint', styles.pbWrap].join(' ')}
+          role="region"
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- почему: прокручиваемая область должна прокручиваться с клавиатуры
+          tabIndex={0}
+          aria-label="Таблица личных рекордов"
+        >
           <table className={['table', styles.pbTable].join(' ')}>
             <thead>
               <tr>

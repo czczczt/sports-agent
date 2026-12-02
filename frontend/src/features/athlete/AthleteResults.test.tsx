@@ -35,7 +35,7 @@ const base: AthleteResultItem = {
 
 it('показывает вид спорта результата и раскрывает разбивку баллов триатлона', async () => {
   renderAs('user', <AthleteResults athleteId={1} results={[base]} />);
-  const toggle = await screen.findByRole('button', { name: /Как посчитано/ });
+  const toggle = await screen.findByRole('button', { name: /расчёт баллов/ });
   expect(screen.getAllByText('Триатлон').length).toBeGreaterThan(0);
   expect(screen.getByText('Олимпийская')).toBeTruthy();
   await userEvent.click(toggle);
@@ -46,7 +46,7 @@ it('показывает вид спорта результата и раскр�
 it('без баллов разбивка не показывается', async () => {
   renderAs('user', <AthleteResults athleteId={1} results={[{ ...base, rating_points: null }]} />);
   await screen.findAllByText('Ironstar');
-  expect(screen.queryByRole('button', { name: /Как посчитано/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /расчёт баллов/ })).toBeNull();
 });
 
 it('фильтрует результаты по виду спорта и пересчитывает счётчик', async () => {

@@ -56,6 +56,7 @@
   --points-green-soft: #21a0491f;
   --bonus-amber: #b45309;
   --bonus-amber-soft: #b453091f;
+  --scroll-shadow: #0f171629;
 
   --font-display: 'Unbounded', system-ui, sans-serif;
   --font-body: 'Golos Text', system-ui, sans-serif;
@@ -121,6 +122,7 @@
     --points-green-soft: #21a04929;
     --bonus-amber: #f59e0b;
     --bonus-amber-soft: #f59e0b29;
+    --scroll-shadow: #00000099;
   }
 }
 :root[data-theme='dark'] {
@@ -166,6 +168,7 @@
   --points-green-soft: #21a04929;
   --bonus-amber: #f59e0b;
   --bonus-amber-soft: #f59e0b29;
+  --scroll-shadow: #00000099;
 }
 
 :root {

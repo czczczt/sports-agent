@@ -40,7 +40,13 @@ export function PaceDetail({ data }: { data: DynamicsPoint[] }): React.JSX.Eleme
       <div className={styles.chart}>
         <PaceChart series={series} />
       </div>
-      <div className={styles.tableWrap}>
+      <div
+        className={['scroll-hint', styles.tableWrap].join(' ')}
+        role="region"
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- почему: прокручиваемая область должна прокручиваться с клавиатуры
+        tabIndex={0}
+        aria-label={`Точки графика: ${series.label}`}
+      >
         <table className={['table', styles.table].join(' ')}>
           <caption className="sr-only">Точки графика: {series.label}</caption>
           <thead>

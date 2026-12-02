@@ -54,7 +54,7 @@ export function Modal({ open, onClose, title, children }: ModalProps): React.JSX
               <Icon name="close" />
             </button>
           </header>
-          <div className={styles.body}>{children}</div>
+          <div className={['scroll-hint', styles.body].join(' ')}>{children}</div>
         </div>
       )}
     </dialog>

@@ -60,7 +60,6 @@
 }
 
 .body {
-  overflow-y: auto;
   padding: var(--space-16px) var(--space-20px) var(--space-20px);
   min-height: 0;
 }

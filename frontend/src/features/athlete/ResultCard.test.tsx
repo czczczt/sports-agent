@@ -66,7 +66,7 @@ it('беговая строка без темпа не показывает пи
   render({ ...triathlon, sport: 'run', discipline_pace: null, rating_breakdown: null, splits: null });
   await screen.findByText('Ironstar');
   expect(screen.queryByText('Темп')).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Как посчитано' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /расчёт баллов/ })).toBeNull();
 });
 
 it('беговая строка показывает один темп', async () => {
@@ -75,12 +75,13 @@ it('беговая строка показывает один темп', async (
   expect(screen.getByText('Темп')).toBeTruthy();
 });
 
-it('«Как посчитано» раскрывает четыре шага триатлона без Bgr и Kdist', async () => {
+it('Шапка карточки раскрывает четыре шага триатлона без Bgr и Kdist', async () => {
   render(triathlon);
-  const toggle = await screen.findByRole('button', { name: /Как посчитано/ });
+  const toggle = await screen.findByRole('button', { name: 'Показать расчёт баллов' });
   expect(toggle.getAttribute('aria-expanded')).toBe('false');
   await userEvent.click(toggle);
   expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  expect(toggle.getAttribute('aria-label')).toBe('Скрыть расчёт баллов');
   expect(screen.getByText('Как посчитаны баллы: четыре шага')).toBeTruthy();
   expect(screen.getByText('1 250')).toBeTruthy();
   expect(screen.getByText('−25,9%')).toBeTruthy();
@@ -97,14 +98,14 @@ it('«Как посчитано» раскрывает четыре шага т�
 it('K, Bgr и Kdist показываются только если отличаются от 1', async () => {
   const b = { ...triathlon.rating_breakdown, k: 1.1, bgr: 1.2, kdist: 0.9 };
   render({ ...triathlon, rating_breakdown: b });
-  await userEvent.click(await screen.findByRole('button', { name: /Как посчитано/ }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Показать расчёт баллов' }));
   expect(screen.getByText('Коэффициент старта K = 1,1')).toBeTruthy();
   expect(screen.getByText(/Bgr = 1,2, Kdist = 0,9/)).toBeTruthy();
 });
 
 it('«Показать формулу» раскрывает формулу с max(0, …)', async () => {
   render(triathlon);
-  await userEvent.click(await screen.findByRole('button', { name: /Как посчитано/ }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Показать расчёт баллов' }));
   await userEvent.click(screen.getByRole('button', { name: 'Показать формулу' }));
   expect(screen.getByText('max(0, (Rmax × (1 − (Tа − Tл) / Tл) + Bmed) × K)')).toBeTruthy();
 });
@@ -112,6 +113,21 @@ it('«Показать формулу» раскрывает формулу с m
 it('без бонуса пишет, что вы не быстрее медианы', async () => {
   const b = { ...triathlon.rating_breakdown, b_med: 0, median_time_s: 4000 };
   render({ ...triathlon, rating_breakdown: b });
-  await userEvent.click(await screen.findByRole('button', { name: /Как посчитано/ }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Показать расчёт баллов' }));
   expect(screen.getByText('Вы не быстрее медианы группы: бонус 0')).toBeTruthy();
+});
+
+it('клик по названию старта не раскрывает расчёт, клик по шапке раскрывает', async () => {
+  render(triathlon);
+  const toggle = await screen.findByRole('button', { name: 'Показать расчёт баллов' });
+  await userEvent.click(screen.getByText('01:17:07'));
+  expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  await userEvent.click(toggle);
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
+});
+
+it('строка только со сплитами раскрывается той же кнопкой', async () => {
+  render({ ...triathlon, rating_points: null, rating_breakdown: null });
+  await userEvent.click(await screen.findByRole('button', { name: 'Показать расчёт баллов' }));
+  expect(screen.getAllByText('Плавание').length).toBeGreaterThan(1);
 });

@@ -54,6 +54,7 @@ const ICONS = {
   flag: <path d="M5 21V4h11l-1.5 4L16 12H5" />,
   'shield-check': <path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6l8-3zM8.5 12l2.5 2.5 4.5-5" />,
   settings: <path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4v6M9 14v6" />,
+  'chevron-down': <path d="M6 9l6 6 6-6" />,
   chevron: <path d="M9 6l6 6-6 6" />,
   empty: (
     <>
