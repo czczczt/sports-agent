@@ -1,7 +1,7 @@
 import { parseRatingSport, paths, RATING_SPORTS, SPORT_FORMULA_HINTS } from '@/shared/config';
 import { dateRu, parseId } from '@/shared/lib';
 import { useAuth } from '@/shared/session';
-import { AsyncView, DateInput, SelectField } from '@/shared/ui';
+import { AsyncView, DateInput, SelectField, Segmented } from '@/shared/ui';
 import { Link, useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
 import { RatingBoard } from './RatingBoard';
@@ -9,11 +9,11 @@ import { AGE_GROUPS, normalizePeriod, periodOptions } from './periods';
 import layout from './RatingView.module.css';
 import { useRating } from './useRating';
 
-const GENDERS: { value: string | null; label: string }[] = [
-  { value: null, label: 'Все' },
+const GENDERS = [
+  { value: 'all', label: 'Все' },
   { value: 'M', label: 'Мужчины' },
   { value: 'F', label: 'Женщины' },
-];
+] as const;
 
 const ARCHIVE_AS_OF_HINT = 'Срез на дату недоступен для архивного периода';
 
@@ -46,17 +46,6 @@ export function RatingView(): React.JSX.Element {
     const q = new URLSearchParams(params);
     q.set('sport', sp);
     if (!normalizePeriod(sp, q.get('period'))) q.delete('period');
-    const s = q.toString();
-    return `${paths.rating}${s ? `?${s}` : ''}`;
-  };
-
-  const genderLink = (g: string | null) => {
-    const q = new URLSearchParams(params);
-    if (g) {
-      q.set('gender', g);
-    } else {
-      q.delete('gender');
-    }
     const s = q.toString();
     return `${paths.rating}${s ? `?${s}` : ''}`;
   };
@@ -98,19 +87,12 @@ export function RatingView(): React.JSX.Element {
       <div className={layout.ratingFilters}>
         <div className={[layout.ratingFilter, layout.ratingFilterGender].join(' ')}>
           <span>Пол</span>
-          <div className={['rating-segment', layout.segment].join(' ')}>
-            {GENDERS.map((g) => (
-              <Link
-                key={g.label}
-                to={genderLink(g.value)}
-                preventScrollReset
-                aria-current={gender === g.value ? 'page' : undefined}
-                className={gender === g.value ? 'is-active' : undefined}
-              >
-                {g.label}
-              </Link>
-            ))}
-          </div>
+          <Segmented
+            aria-label="Пол"
+            options={GENDERS}
+            value={gender ?? 'all'}
+            onChange={(value) => updateParam('gender', value === 'all' ? null : value)}
+          />
         </div>
 
         <SelectField

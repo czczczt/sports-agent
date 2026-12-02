@@ -56,6 +56,8 @@
   --bottom-nav-h: 64px;
   --control-h: 44px;
   --control-h-sm: 36px;
+  --btn-h-sm: 32px;
+  --btn-h-md: 40px;
   --page-pad-x: 24px;
   --page-max: 1440px;
   --tab-active: var(--brand);

@@ -1,0 +1,32 @@
+.tabs {
+  margin-bottom: var(--space-16px);
+}
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12px) var(--space-24px);
+  margin-bottom: var(--space-20px);
+}
+.text {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.header h1 {
+  margin: 0;
+}
+.description {
+  margin-top: var(--space-6px);
+  color: var(--text-muted);
+  font-size: 14px;
+}
+.description p {
+  margin: 0;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8px);
+}

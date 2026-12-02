@@ -1,0 +1,104 @@
+.button {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8px);
+  height: var(--btn-h);
+  padding: 0 var(--space-16px);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font: 600 14px/1 var(--font-body);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+.sm {
+  --btn-h: var(--btn-h-sm);
+  padding: 0 var(--space-12px);
+  font-size: 13px;
+}
+.md {
+  --btn-h: var(--btn-h-md);
+}
+.button :global(.icon) {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.primary {
+  background: var(--brand-fill);
+  color: var(--brand-on-fill);
+}
+.primary:hover {
+  background: var(--brand-fill-hover);
+  color: var(--brand-on-fill);
+}
+.secondary {
+  background: var(--surface-2);
+  border-color: var(--border);
+  color: var(--text-primary);
+}
+.secondary:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+.danger {
+  background: var(--status-error-soft);
+  border-color: var(--status-error);
+  color: var(--status-error);
+}
+.danger:hover {
+  background: var(--status-error);
+  color: var(--brand-on-fill);
+}
+.ghost {
+  background: transparent;
+  color: var(--text-primary);
+}
+.ghost:hover {
+  background: var(--brand-soft);
+  color: var(--text-primary);
+}
+.button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.iconOnly {
+  width: var(--btn-h);
+  padding: 0;
+}
+.block {
+  width: 100%;
+}
+.button:disabled,
+.button[aria-busy='true'] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.loading {
+  cursor: progress;
+}
+.spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: var(--radius-50pct);
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 2s;
+  }
+}
