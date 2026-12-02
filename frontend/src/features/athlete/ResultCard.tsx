@@ -75,6 +75,10 @@ export function ResultCard({ result: r, athleteId }: ResultCardProps): React.JSX
                   {!!r.place_abs && !!r.total_participants && (
                     <span className={styles.of}> из {r.total_participants}</span>
                   )}
+                  <div className={[styles.sub, styles.places].join(' ')}>
+                    пол {r.place_gender || '—'} · возр. {r.place_age || '—'}
+                    {!!r.place_age && r.age_group && ` (${r.age_group})`}
+                  </div>
                 </dd>
               </div>
             </dl>

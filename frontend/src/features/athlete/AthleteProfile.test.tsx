@@ -81,3 +81,10 @@ it('итоги по видам спорта переключаются, у лы�
   const formula = screen.getByText('417,7').closest('a');
   expect(formula?.getAttribute('href')).toBe('/rating-formula?sport=ski');
 });
+
+it('рекорды: подпись «за всё время · только подтверждённые» и выбор периода', async () => {
+  show('user', summary({}));
+  expect(await screen.findByText('Лучшие результаты за всё время · только подтверждённые')).toBeTruthy();
+  await userEvent.click(screen.getByRole('radio', { name: 'Период' }));
+  expect(screen.getByLabelText('Открыть календарь: рекорды с', { selector: 'button, input' })).toBeTruthy();
+});
