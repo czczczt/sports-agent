@@ -6,7 +6,7 @@ from datetime import date
 
 from app.pipeline.errors import PilotRejected
 from app.pipeline.finality import final_by_age
-from parser_running.normalize import GENDER_RR, STATUS_RR, to_seconds
+from parser_running.normalize import GENDER_RR, STATUS_RR, is_sber_club, to_seconds
 from parser_running.rr_platform import PAGE, RRClient
 
 
@@ -74,6 +74,22 @@ def _members(raw, codes, event_year):
                 "splits": _splits(mine, "stageId", codes),
             })
     return members
+
+
+def _sber_clubs(raw_race):
+    clubs = (raw_race.get("filters") or {}).get("raceClubs") or []
+    return [(club.get("code"), club.get("title")) for club in clubs
+            if club.get("code") and is_sber_club(club.get("title"), club.get("code"))]
+
+
+def _mark_clubs_by_filter(client, event_id, race_id, rows, clubs):
+    by_id = {row["external_participant_id"]: row for row in rows}
+    for code, title in clubs:
+        members, _ = client.individual_results(event_id, race_id, club_code=code)
+        for member in members:
+            row = by_id.get(member.get("participantId"))
+            if row is not None and not row["club_raw"]:
+                row["club_raw"], row["club_source"] = title or code, "filter"
 
 
 def _relay_results(client, event_id, race_id):
@@ -179,6 +195,8 @@ def fetch_event(event_code: str) -> dict:
             codes = _stage_codes(options)
             event_year = int(event["beginDate"][:4])
             rows = [_row(row, relay, place_by, codes, event_year) for row in raw_rows]
+            if not relay:
+                _mark_clubs_by_filter(client, event["id"], race_id, rows, _sber_clubs(raw_race))
             unrecognized = sum(1 for row in rows if relay and "members" not in row)
             notes = [final_note, f"Состав эстафеты не распознан у {unrecognized} команд" if unrecognized else None]
             if not rows or count != len(rows) or len({row["external_participant_id"] for row in rows}) != count:

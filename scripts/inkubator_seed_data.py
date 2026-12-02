@@ -15,6 +15,7 @@ from app.modules.bulk_collection.approval import BulkConflict, BulkPublicationFa
 from app.modules.bulk_collection.collection import create_batch
 from app.modules.bulk_collection.publication_service import publish_batch, read_batch
 from app.pipeline.sources import SourceCode
+from parser_running.grom import CATALOG_MAX_PAGES, GromConnector
 from parser_running.rr_platform import RRClient
 
 CATALOG_PAGE = 100
@@ -53,6 +54,28 @@ def pick_codes(items: list[dict], discipline: str, days: int, limit: int, today:
     return [item["code"] for item in chosen[:limit]]
 
 
+def grom_catalog(since: date) -> list[dict]:
+    connector = GromConnector()
+    entries = []
+    for page in range(1, CATALOG_MAX_PAGES + 1):
+        found = connector.catalog_page(page)
+        entries.extend(found)
+        dates = [e["date_begin"] for e in found if e["date_begin"]]
+        if not found or (dates and max(dates) < since.isoformat()):
+            break
+    return entries
+
+
+def pick_grom_slugs(entries: list[dict], days: int, limit: int, today: date) -> list[str]:
+    since = today - timedelta(days=days)
+    chosen = [
+        e for e in entries
+        if e["slug"] and e["date_begin"] and since <= date.fromisoformat(e["date_begin"]) < today
+    ]
+    chosen.sort(key=lambda e: e["date_begin"], reverse=True)
+    return list(dict.fromkeys(e["slug"] for e in chosen))[:limit]
+
+
 def discover_starts(args, today: date) -> dict[SourceCode, list[str]]:
     starts = {}
     if args.tri_max:
@@ -67,6 +90,9 @@ def discover_starts(args, today: date) -> dict[SourceCode, list[str]]:
         starts[SourceCode.timerman] = pick_codes(
             catalog_events("timerman"), "run", args.timerman_days, args.timerman_max, today,
         )
+    if args.grom_max:
+        starts[SourceCode.grom] = pick_grom_slugs(
+            grom_catalog(today - timedelta(days=args.grom_days)), args.grom_days, args.grom_max, today)
     return starts
 
 
@@ -164,6 +190,8 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--running-max", type=int, default=20, help="максимум забегов russiarunning, 0 отключает")
     parser.add_argument("--timerman-days", type=int, default=90, help="окно финиша забегов timerman, дней")
     parser.add_argument("--timerman-max", type=int, default=20, help="максимум событий timerman, 0 отключает")
+    parser.add_argument("--grom-days", type=int, default=365, help="окно финиша стартов grom.place, дней")
+    parser.add_argument("--grom-max", type=int, default=40, help="максимум стартов grom.place, 0 отключает")
     parser.add_argument("--no-russiarunning", action="store_true", help="не включать автообнаружение russiarunning")
     parser.add_argument("--timeout", type=int, default=3600, help="потолок ожидания сбора, секунд")
     parser.add_argument("--poll", type=float, default=5.0, help="период опроса, секунд")

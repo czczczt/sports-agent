@@ -29,7 +29,7 @@ SOURCE_CONFIG = {
        for code, base in RR_SOURCES.items()},
     SourceCode.probeg: ("https://probeg.org", "probeg", "html", "run"),
     SourceCode.ironstar: ("https://iron-star.com", "ironstar", "api", "triathlon"),
-    SourceCode.grom: ("https://grom.place", "grom", "html", "run,triathlon"),
+    SourceCode.grom: ("https://grom.place", "grom", "html", "run,ski,triathlon"),
     SourceCode.russialoppet: ("https://russialoppet.ru", "russialoppet", "html", "ski"),
     SourceCode.myrunstats: ("https://myrunstats.ru", "myrunstats", "api", "run"),
     SourceCode.resultszone: ("https://results.zone", "resultszone", "html", "run,ski,trail,triathlon"),
