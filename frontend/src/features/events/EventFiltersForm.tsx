@@ -1,5 +1,5 @@
 import { SOURCE_KEYS, sourceName } from '@/shared/lib';
-import { SelectField } from '@/shared/ui';
+import { Button, FormField, FormRow, SelectField } from '@/shared/ui';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { DateRangePicker } from './DateRangePicker';
@@ -35,16 +35,18 @@ export function EventFiltersForm({
 
   return (
     <form className="card card--pad" id="events-filter-form" onSubmit={submit}>
-      <div className={['form-filters', styles.filters].join(' ')}>
-        <label className="field">
-          Название забега
-          <input
-            className="input input--sm"
-            type="text"
-            {...register('query')}
-            placeholder="Марафон, трейл..."
-          />
-        </label>
+      <FormRow className={styles.filters}>
+        <FormField label="Название забега">
+          {(field) => (
+            <input
+              className="input input--sm"
+              type="text"
+              {...field}
+              {...register('query')}
+              placeholder="Марафон, трейл..."
+            />
+          )}
+        </FormField>
         <DateRangePicker
           from={watch('date_from')}
           to={watch('date_to')}
@@ -53,10 +55,17 @@ export function EventFiltersForm({
             setValue('date_to', to);
           }}
         />
-        <label className="field">
-          Город
-          <input className="input input--sm" type="text" {...register('city')} placeholder="Москва" />
-        </label>
+        <FormField label="Город">
+          {(field) => (
+            <input
+              className="input input--sm"
+              type="text"
+              {...field}
+              {...register('city')}
+              placeholder="Москва"
+            />
+          )}
+        </FormField>
         <SelectField
           label="Площадка"
           name="source"
@@ -64,17 +73,17 @@ export function EventFiltersForm({
           value={watch('source')}
           onChange={(value) => setValue('source', value, { shouldDirty: true })}
         />
-        <div className={['row', styles.actions].join(' ')}>
-          <button type="submit" className={['btn btn--primary btn--stretch-mobile', styles.button].join(' ')}>
+        <div className={styles.actions}>
+          <Button type="submit" variant="primary">
             Применить
-          </button>
+          </Button>
           {hasFilters && (
-            <button type="button" className={['btn btn--ghost', styles.button].join(' ')} onClick={onReset}>
+            <Button variant="ghost" onClick={onReset}>
               Сбросить
-            </button>
+            </Button>
           )}
         </div>
-      </div>
+      </FormRow>
     </form>
   );
 }
