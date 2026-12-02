@@ -8,7 +8,11 @@ export const ratingApi = {
       gender?: string | null;
       athlete_id?: number | null;
       search?: string | null;
-      age_group?: string | null;
+      age_from?: number | null;
+      age_to?: number | null;
+      date_from?: string | null;
+      date_to?: string | null;
+      employee?: 'confirmed' | 'active' | 'former';
       period?: string;
     },
     signal?: AbortSignal,
