@@ -34,6 +34,18 @@ export const adminAthletesApi = {
     responseData(
       client.PATCH('/api/admin/athletes/{athlete_id}', { params: { path: { athlete_id: athleteId } }, body }),
     ),
+  exclude: (athleteId: number) =>
+    responseData(
+      client.POST('/api/admin/athletes/{athlete_id}/exclude', {
+        params: { path: { athlete_id: athleteId } },
+      }),
+    ),
+  restore: (athleteId: number) =>
+    responseData(
+      client.POST('/api/admin/athletes/{athlete_id}/restore', {
+        params: { path: { athlete_id: athleteId } },
+      }),
+    ),
   importRoster: (file: File) =>
     responseData(
       client.POST('/api/admin/athletes/import', {

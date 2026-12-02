@@ -1,7 +1,7 @@
 export const employeeStatusOptions = [
-  { value: 'presumed', label: 'Предположительно сотрудник' },
-  { value: 'confirmed', label: 'Подтверждённый сотрудник' },
-  { value: 'not_employee', label: 'Не сотрудник' },
+  { value: 'presumed', label: 'Предполагается' },
+  { value: 'confirmed', label: 'Подтверждён' },
+  { value: 'former', label: 'Бывший сотрудник' },
 ] as const;
 
 export const genderOptions = [

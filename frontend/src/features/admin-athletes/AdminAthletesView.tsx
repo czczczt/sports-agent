@@ -1,3 +1,4 @@
+import { useDebouncedValue } from '@/shared/hooks';
 import { formatFullName, dateRu } from '@/shared/lib';
 import {
   AsyncView,
@@ -10,7 +11,7 @@ import {
   PageRange,
   SelectField,
 } from '@/shared/ui';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AthleteForm } from './AthleteForm';
 import { employeeStatusOptions, hiddenOptions, PAGE_SIZE } from './options';
@@ -61,10 +62,12 @@ function AthletesPanel(): React.JSX.Element {
     if (!keepOffset) next.delete('offset');
     setParams(next);
   };
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    patch({ query: draft.trim() });
-  };
+  const debouncedDraft = useDebouncedValue(draft).trim();
+  useEffect(() => {
+    if (debouncedDraft !== queryText) patch({ query: debouncedDraft });
+    // почему: реагируем только на ввод пользователя, а не на смену URL
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedDraft]);
 
   return (
     <div className="stack">
@@ -78,7 +81,7 @@ function AthletesPanel(): React.JSX.Element {
         <Editor athleteId={selectedId} onClose={() => patch({ athlete_id: '' }, true)} />
       )}
       <RosterImport />
-      <form onSubmit={submit} role="search" aria-label="Поиск спортсменов">
+      <form onSubmit={(e) => e.preventDefault()} role="search" aria-label="Поиск спортсменов">
         <FormRow className="form-md">
           <FormField label="Поиск по имени">
             {(field) => (
@@ -99,11 +102,6 @@ function AthletesPanel(): React.JSX.Element {
             onChange={(value) => patch({ is_hidden: value })}
             options={hiddenOptions}
           />
-          <div className="form-md__action">
-            <Button type="submit" variant="primary" icon="search">
-              Найти
-            </Button>
-          </div>
         </FormRow>
       </form>
       <AsyncView query={query} loadingText="Загрузка спортсменов…">
@@ -133,6 +131,9 @@ function AthletesPanel(): React.JSX.Element {
                           {employeeStatusOptions.find((o) => o.value === athlete.employee_status)?.label ??
                             athlete.employee_status}
                           {athlete.is_hidden && <span className="chip chip--sm chip--muted"> скрыт</span>}
+                          {athlete.excluded_at && (
+                            <span className="chip chip--sm chip--muted"> убран из рейтинга</span>
+                          )}
                         </td>
                         <td className="right">
                           <Button
