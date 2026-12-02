@@ -37,12 +37,21 @@
   border-radius: var(--radius);
   background: var(--surface);
   box-shadow: var(--shadow-card);
-  transition: border-color 0.15s;
+  transition:
+    border-color 0.18s ease,
+    background-color 0.18s ease;
 }
 
 .card:hover,
 .card:focus-within {
-  border-color: var(--border-strong);
+  border-color: var(--brand-fill);
+  background: color-mix(in srgb, var(--brand-soft) 35%, var(--surface));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
 }
 
 .card:has(.link:focus-visible) {

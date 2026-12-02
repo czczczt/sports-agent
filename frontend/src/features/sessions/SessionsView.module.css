@@ -1,9 +1,39 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24px);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 380px);
+  gap: var(--space-24px);
+  align-items: start;
+}
+
 .column {
   display: flex;
   flex-direction: column;
   gap: var(--space-24px);
-  width: 100%;
-  max-width: 820px;
+  min-width: 0;
+}
+
+.aside {
+  position: sticky;
+  top: calc(var(--space-24px) * 4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16px);
+}
+
+@media (max-width: 899px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .aside {
+    position: static;
+  }
 }
 
 .list {
