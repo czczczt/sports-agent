@@ -1,5 +1,7 @@
 """Миграция 20261202_30: not_employee -> former + excluded_at, колонки view web_result, откат (PostgreSQL)."""
 
+from datetime import UTC
+
 import psycopg
 
 from tests.conftest import alembic
@@ -23,7 +25,7 @@ def test_upgrade_maps_not_employee_to_former_and_excluded(postgres_url):
         rows = con.execute(
             "SELECT id, employee_status, excluded_at, excluded_by FROM athlete ORDER BY id"
         ).fetchall()
-        assert rows[0][1] == "former" and rows[0][2].isoformat().startswith("2026-10-01T12:00")
+        assert rows[0][1] == "former" and rows[0][2].astimezone(UTC).isoformat().startswith("2026-10-01T12:00")
         assert rows[1][1] == "former" and rows[1][2] is not None
         assert rows[2][1:] == ("confirmed", None, None)
         columns = [

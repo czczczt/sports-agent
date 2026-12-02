@@ -228,7 +228,7 @@ class FakeAthleteService:
     async def results(self, athlete_id):
         return []
 
-    async def summary(self, athlete_id):
+    async def summary(self, athlete_id, date_from=None, date_to=None):
         return AthleteSummaryResponse(
             athlete=self.stored.model_copy(),
             total_starts=0,

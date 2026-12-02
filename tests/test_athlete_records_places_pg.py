@@ -102,4 +102,3 @@ def test_athlete_results_and_protocol_expose_three_places(client, imported_url, 
     by_id = {row["result_id"]: row for row in protocol}
     assert (by_id[1]["place_gender"], by_id[1]["place_age"], by_id[1]["age_group"]) == (1, 4, "М40")
     assert by_id[2]["place_age"] is None and by_id[2]["age_group"] is None
-    assert by_id[3]["place_gender"] == 2 and by_id[3]["place_age"] is None

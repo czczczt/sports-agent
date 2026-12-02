@@ -8,7 +8,7 @@ ATHLETES = (
     (11, "Браво Борис", "M", 1985, "confirmed", None, None),
     (12, "Чарли Чарльз", "M", 1980, "former", "Клуб Ч", None),
     (13, "Дельта Дмитрий", "M", 1990, "presumed", "Клуб Д", "now()"),
-    (14, "Эхо Эдуард", "M", None, "presumed", "не указан", None),
+    (14, "Эхо Эдуард", "M", None, "presumed", "Лично", None),
 )
 POINTS = {10: 500.0, 11: 400.0, 12: 300.0, 13: 200.0, 14: 100.0}
 
@@ -30,7 +30,7 @@ def _seed(url, path):
             )
             con.execute("INSERT INTO result_athlete(result_id, athlete_id) VALUES (%s, %s)", (aid, aid))
             con.execute(
-                "INSERT INTO rating_score(result_id, formula_version, points) VALUES (%s, 'run-v1', %s)",
+                "INSERT INTO rating_score(result_id, formula_version, points, breakdown_json) VALUES (%s, 'run-v1', %s, '{}')",
                 (aid, POINTS[aid]),
             )
             if path == "legacy":

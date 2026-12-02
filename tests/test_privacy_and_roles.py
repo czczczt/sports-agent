@@ -233,6 +233,8 @@ def test_rating_api_minimal_fields(client, auth_headers):
         "display_name",
         "birth_year",
         "gender",
+        "club",
+        "employee_status",
         "points",
         "best_points",
         "starts_count",

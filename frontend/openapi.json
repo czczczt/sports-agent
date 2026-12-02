@@ -2344,10 +2344,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Фильтр по статусу сотрудника (presumed, confirmed, not_employee)",
+              "description": "Фильтр по статусу сотрудника (presumed, confirmed, former)",
               "title": "Employee Status"
             },
-            "description": "Фильтр по статусу сотрудника (presumed, confirmed, not_employee)"
+            "description": "Фильтр по статусу сотрудника (presumed, confirmed, former)"
           },
           {
             "name": "is_hidden",
@@ -2705,6 +2705,7 @@
           "admin-athletes"
         ],
         "summary": "Exclude Athlete Endpoint",
+        "description": "Убирает спортсмена из рейтинга и публичных выдач без удаления данных (только админ).",
         "operationId": "exclude_athlete_endpoint_api_admin_athletes__athlete_id__exclude_post",
         "parameters": [
           {
@@ -2763,6 +2764,7 @@
           "admin-athletes"
         ],
         "summary": "Restore Athlete Endpoint",
+        "description": "Возвращает исключённого спортсмена в рейтинг и сбрасывает таймер анонимизации (только админ).",
         "operationId": "restore_athlete_endpoint_api_admin_athletes__athlete_id__restore_post",
         "parameters": [
           {
@@ -10164,7 +10166,7 @@
                 "enum": [
                   "presumed",
                   "confirmed",
-                  "not_employee"
+                  "former"
                 ]
               },
               {
@@ -14461,7 +14463,7 @@
         "properties": {
           "status": {
             "type": "string",
-            "pattern": "^(confirmed|not_employee)$",
+            "pattern": "^(confirmed|former)$",
             "title": "Status"
           },
           "comment": {

@@ -625,7 +625,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Exclude Athlete Endpoint */
+        /**
+         * Exclude Athlete Endpoint
+         * @description Убирает спортсмена из рейтинга и публичных выдач без удаления данных (только админ).
+         */
         post: operations["exclude_athlete_endpoint_api_admin_athletes__athlete_id__exclude_post"];
         delete?: never;
         options?: never;
@@ -642,7 +645,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Restore Athlete Endpoint */
+        /**
+         * Restore Athlete Endpoint
+         * @description Возвращает исключённого спортсмена в рейтинг и сбрасывает таймер анонимизации (только админ).
+         */
         post: operations["restore_athlete_endpoint_api_admin_athletes__athlete_id__restore_post"];
         delete?: never;
         options?: never;
@@ -2670,7 +2676,7 @@ export interface components {
              * Employee Status
              * @description Для new: по умолчанию presumed для клуба Сбера и confirmed для остальных
              */
-            employee_status?: ("presumed" | "confirmed" | "not_employee") | null;
+            employee_status?: ("presumed" | "confirmed" | "former") | null;
         };
         /** LinkDecisionResult */
         LinkDecisionResult: {
@@ -5052,7 +5058,7 @@ export interface operations {
             query?: {
                 /** @description Поиск по ФИО */
                 query?: string | null;
-                /** @description Фильтр по статусу сотрудника (presumed, confirmed, not_employee) */
+                /** @description Фильтр по статусу сотрудника (presumed, confirmed, former) */
                 employee_status?: string | null;
                 /** @description Фильтр по флагу скрытия */
                 is_hidden?: boolean | null;
