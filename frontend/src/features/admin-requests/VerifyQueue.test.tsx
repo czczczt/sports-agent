@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { expect, it } from 'vitest';
 import { API, renderAs } from '../../../tests/renderAs';
@@ -33,4 +34,13 @@ it('показывает причину «Клуб исключён из шаб�
   expect(await screen.findByText('Клуб исключён из шаблонов')).toBeTruthy();
   expect(screen.getAllByText('Не проверен')).toHaveLength(2);
   expect(screen.getAllByText('Клуб исключён из шаблонов')).toHaveLength(1);
+});
+
+it('поле примечания раскрывается по кнопке-иконке', async () => {
+  server.use(http.get(`${API}/api/admin/verify-queue`, () => HttpResponse.json([item])));
+  renderAs('captain', <VerifyQueue />, { sports: ['run'] });
+  const toggle = await screen.findByRole('button', { name: 'Примечание проверки в «Пульсе»' });
+  expect(screen.queryByRole('textbox')).toBeNull();
+  await userEvent.click(toggle);
+  expect(screen.getByRole('textbox', { name: 'Примечание проверки в «Пульсе»' })).toBeTruthy();
 });

@@ -1,6 +1,7 @@
 import type { ReportItem } from '@/shared/api';
 import { paths } from '@/shared/config';
 import { safeHref } from '@/shared/lib';
+import { Button, FormField } from '@/shared/ui';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import styles from './AdminRequestsView.module.css';
@@ -80,10 +81,10 @@ export function ReportCard({ rep }: ReportCardProps): React.JSX.Element {
         </div>
       )}
 
-      <div className={styles.commentFields}>
-        <label className={['field', styles.field].join(' ')}>
-          <span className="small muted">Комментарий модератора:</span>
+      <FormField label="Комментарий модератора">
+        {(props) => (
           <input
+            {...props}
             type="text"
             className="input input--sm"
             placeholder="Ответ пользователю или примечание"
@@ -91,8 +92,8 @@ export function ReportCard({ rep }: ReportCardProps): React.JSX.Element {
             onChange={(e) => setComment(e.target.value)}
             disabled={mutation.isPending}
           />
-        </label>
-      </div>
+        )}
+      </FormField>
 
       {(mutation.error || notice) && (
         <div className={styles.notice} data-error={mutation.isError || undefined}>
@@ -100,32 +101,28 @@ export function ReportCard({ rep }: ReportCardProps): React.JSX.Element {
         </div>
       )}
 
-      <div className={styles.reportActions}>
-        <button
-          type="button"
-          className="btn btn--sm btn--primary"
-          onClick={() => decide('accepted')}
-          disabled={mutation.isPending}
-        >
-          Принять
-        </button>
-        <button
-          type="button"
-          className="btn btn--sm btn--primary"
-          onClick={() => decide('resolved')}
-          disabled={mutation.isPending}
-        >
-          Выполнить
-        </button>
-        <button
-          type="button"
-          className={['btn btn--sm btn--ghost', styles.reject].join(' ')}
-
+      <div className={[styles.actions, styles.actionsEnd].join(' ')}>
+        <Button
+          size="sm"
+          variant="danger"
+          icon="x"
           onClick={() => decide('rejected')}
           disabled={mutation.isPending}
         >
           Отклонить
-        </button>
+        </Button>
+        <Button size="sm" icon="check" onClick={() => decide('accepted')} disabled={mutation.isPending}>
+          Принять
+        </Button>
+        <Button
+          size="sm"
+          variant="primary"
+          icon="check-circle"
+          onClick={() => decide('resolved')}
+          disabled={mutation.isPending}
+        >
+          Выполнить
+        </Button>
       </div>
     </div>
   );
