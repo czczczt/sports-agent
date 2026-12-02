@@ -1,6 +1,6 @@
 import { dateTimeRu, parseId, sourceName } from '@/shared/lib';
 import { useAuth } from '@/shared/session';
-import { EmptyState, ErrorState, Loader } from '@/shared/ui';
+import { Button, EmptyState, ErrorState, Loader, PageHeader } from '@/shared/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { collectionApi } from './api';
@@ -47,12 +47,10 @@ function CollectionDashboard(): React.JSX.Element {
 
   return (
     <>
-      <div className="page-head">
-        <div className="page-head__text">
-          <h1 className="h1 h1-sm">Обновление данных</h1>
-          <p className="lead">Собери новые и изменённые протоколы, проверь черновики и утверди публикацию.</p>
-        </div>
-      </div>
+      <PageHeader
+        title="Обновление данных"
+        description="Собери новые и изменённые протоколы, проверь черновики и утверди публикацию."
+      />
       {sources.isLoading && <Loader text="Загружаем площадки…" />}
       {sources.error && <ErrorState error={sources.error} onRetry={() => void sources.refetch()} />}
       {sources.data && (
@@ -73,12 +71,12 @@ function CollectionDashboard(): React.JSX.Element {
           <h2 className="h2" id="collection-history">
             История запусков
           </h2>
-          <div className={styles.row}>
+          <div className={`${styles.actions} form-md`}>
             {history.data && (history.data.length > 0 || batchId !== null) && (
-              <label className={`field ${styles.history}`}>
+              <label className={`field ${styles.inlineField} ${styles.history}`}>
                 Запуск
                 <select
-                  className="input input--sm"
+                  className="input"
                   value={batchId ?? ''}
                   onChange={({ target }) => setSearch({ batch: target.value })}
                 >
@@ -94,14 +92,9 @@ function CollectionDashboard(): React.JSX.Element {
               </label>
             )}
             {batchId !== null && (
-              <button
-                type="button"
-                className="btn btn--ghost"
-                disabled={batch.isFetching}
-                onClick={() => void batch.refetch()}
-              >
+              <Button icon="refresh" disabled={batch.isFetching} onClick={() => void batch.refetch()}>
                 Обновить статус
-              </button>
+              </Button>
             )}
           </div>
         </div>

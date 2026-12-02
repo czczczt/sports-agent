@@ -1,3 +1,4 @@
+import { Button } from '@/shared/ui';
 import styles from './AdminClubs.module.css';
 import { useRerun, useRerunStatus } from './useAdminClubs';
 
@@ -28,14 +29,14 @@ export function RerunPanel(): React.JSX.Element {
         которых клуб больше не подходит, помечает для проверки капитаном. Никого не удаляет.
       </p>
       <div className="admin-actions">
-        <button
-          type="button"
-          className="btn btn--sm btn--primary"
+        <Button
+          variant="primary"
+          icon="refresh"
           disabled={rerun.isPending || running}
           onClick={() => rerun.mutate()}
         >
           Перезапустить детектор
-        </button>
+        </Button>
         {job && (
           <span className="chip chip--sm" role="status">
             {jobTitle[job] ?? job}

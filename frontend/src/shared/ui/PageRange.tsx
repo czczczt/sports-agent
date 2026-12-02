@@ -1,3 +1,5 @@
+import { Button } from './Button';
+
 interface PageRangeProps {
   offset: number;
   count: number;
@@ -12,22 +14,22 @@ export function PageRange({ offset, count, total, pageSize, onOffset }: PageRang
       <span className="small muted">
         {offset + 1}–{offset + count} из {total}
       </span>
-      <button
-        type="button"
-        className="btn btn--sm btn--ghost"
+      <Button
+        size="sm"
+        variant="secondary"
         disabled={offset === 0}
         onClick={() => onOffset(Math.max(0, offset - pageSize))}
       >
         Назад
-      </button>
-      <button
-        type="button"
-        className="btn btn--sm btn--ghost"
+      </Button>
+      <Button
+        size="sm"
+        variant="secondary"
         disabled={offset + count >= total}
         onClick={() => onOffset(offset + pageSize)}
       >
         Вперёд
-      </button>
+      </Button>
     </div>
   );
 }

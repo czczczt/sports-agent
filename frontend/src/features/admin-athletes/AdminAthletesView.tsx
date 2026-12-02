@@ -1,5 +1,15 @@
 import { formatFullName, dateRu } from '@/shared/lib';
-import { AsyncView, EmptyState, ModeratorOnly, PageRange, SelectField } from '@/shared/ui';
+import {
+  AsyncView,
+  Button,
+  EmptyState,
+  FormField,
+  FormRow,
+  ModeratorOnly,
+  PageHeader,
+  PageRange,
+  SelectField,
+} from '@/shared/ui';
 import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AthleteForm } from './AthleteForm';
@@ -59,41 +69,42 @@ function AthletesPanel(): React.JSX.Element {
   return (
     <div className="stack">
       <div className="admin-actions">
-        <button
-          type="button"
-          className="btn btn--sm btn--primary"
-          onClick={() => patch({ new: '1', athlete_id: '' }, true)}
-        >
+        <Button variant="primary" icon="plus" onClick={() => patch({ new: '1', athlete_id: '' }, true)}>
           Добавить спортсмена
-        </button>
+        </Button>
       </div>
       {creating && <Editor athleteId={null} onClose={() => patch({ new: '' }, true)} />}
       {!creating && selectedId !== null && (
         <Editor athleteId={selectedId} onClose={() => patch({ athlete_id: '' }, true)} />
       )}
       <RosterImport />
-      <form className="admin-form-grid" onSubmit={submit} role="search" aria-label="Поиск спортсменов">
-        <label className="field">
-          Поиск по имени
-          <input className="input input--sm" value={draft} onChange={(e) => setDraft(e.target.value)} />
-        </label>
-        <SelectField
-          label="Статус сотрудника"
-          name="filter-status"
-          value={filters.employeeStatus}
-          onChange={(value) => patch({ employee_status: value })}
-          options={anyStatus}
-        />
-        <SelectField
-          label="Видимость"
-          name="filter-hidden"
-          value={filters.hidden}
-          onChange={(value) => patch({ is_hidden: value })}
-          options={hiddenOptions}
-        />
-        <button type="submit" className="btn btn--sm btn--primary">
-          Найти
-        </button>
+      <form onSubmit={submit} role="search" aria-label="Поиск спортсменов">
+        <FormRow className="form-md">
+          <FormField label="Поиск по имени">
+            {(field) => (
+              <input {...field} className="input" value={draft} onChange={(e) => setDraft(e.target.value)} />
+            )}
+          </FormField>
+          <SelectField
+            label="Статус сотрудника"
+            name="filter-status"
+            value={filters.employeeStatus}
+            onChange={(value) => patch({ employee_status: value })}
+            options={anyStatus}
+          />
+          <SelectField
+            label="Видимость"
+            name="filter-hidden"
+            value={filters.hidden}
+            onChange={(value) => patch({ is_hidden: value })}
+            options={hiddenOptions}
+          />
+          <div className="form-md__action">
+            <Button type="submit" variant="primary" icon="search">
+              Найти
+            </Button>
+          </div>
+        </FormRow>
       </form>
       <AsyncView query={query} loadingText="Загрузка спортсменов…">
         {({ items: athletes, total }) =>
@@ -124,14 +135,14 @@ function AthletesPanel(): React.JSX.Element {
                           {athlete.is_hidden && <span className="chip chip--sm chip--muted"> скрыт</span>}
                         </td>
                         <td className="right">
-                          <button
-                            type="button"
-                            className="btn btn--sm btn--ghost"
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            iconOnly
+                            icon="edit"
                             aria-label={`Изменить ${athlete.display_name}`}
                             onClick={() => patch({ athlete_id: String(athlete.id), new: '' }, true)}
-                          >
-                            Изменить
-                          </button>
+                          />
                         </td>
                       </tr>
                     ))}
@@ -156,12 +167,10 @@ function AthletesPanel(): React.JSX.Element {
 export function AdminAthletesView(): React.JSX.Element {
   return (
     <ModeratorOnly>
-      <div className="page-head">
-        <div className="page-head__text">
-          <h1 className="h1 h1-sm">Спортсмены</h1>
-          <p className="lead">Карточки спортсменов, статус сотрудника и импорт ростера.</p>
-        </div>
-      </div>
+      <PageHeader
+        title="Спортсмены"
+        description="Карточки спортсменов, статус сотрудника и импорт ростера."
+      />
       <AthletesPanel />
     </ModeratorOnly>
   );

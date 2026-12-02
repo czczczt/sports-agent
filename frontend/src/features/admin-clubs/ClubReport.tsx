@@ -1,5 +1,5 @@
 import { integer } from '@/shared/lib';
-import { AsyncView, Disclosure, EmptyState } from '@/shared/ui';
+import { AsyncView, Button, Disclosure, EmptyState } from '@/shared/ui';
 import type { ClubStat } from './api';
 import styles from './AdminClubs.module.css';
 import { useAddPattern, useClubReport } from './useAdminClubs';
@@ -30,9 +30,9 @@ function ClubTable({ title, stats, action }: { title: string; stats: ClubStat[];
                 <td className="num right">{integer(stat.athletes)}</td>
                 {action && (
                   <td>
-                    <button
-                      type="button"
-                      className="btn btn--sm btn--ghost"
+                    <Button
+                      size="sm"
+                      variant="ghost"
                       aria-label={`В стоп-лист: ${stat.club}`}
                       disabled={add.isPending}
                       onClick={() =>
@@ -40,7 +40,7 @@ function ClubTable({ title, stats, action }: { title: string; stats: ClubStat[];
                       }
                     >
                       В стоп-лист
-                    </button>
+                    </Button>
                   </td>
                 )}
               </tr>

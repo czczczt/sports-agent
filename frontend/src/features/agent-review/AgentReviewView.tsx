@@ -1,6 +1,6 @@
 import { KEEP_SCROLL } from '@/shared/hooks';
 import { useAuth } from '@/shared/session';
-import { EmptyState, ErrorState, Icon, Loader } from '@/shared/ui';
+import { Button, EmptyState, ErrorState, Icon, Loader, PageHeader } from '@/shared/ui';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
@@ -59,9 +59,9 @@ export function AgentReviewView(): React.JSX.Element {
         <p className="small muted">
           Для просмотра и утверждения правок агента войдите под учётной записью администратора.
         </p>
-        <button type="button" className="btn btn--primary" onClick={openAuthModal}>
+        <Button variant="primary" onClick={openAuthModal}>
           Войти как администратор
-        </button>
+        </Button>
       </div>
     );
   }
@@ -83,25 +83,22 @@ export function AgentReviewView(): React.JSX.Element {
 
   return (
     <>
-      <div className="page-head">
-        <div className="page-head__text">
-          <h1 className="h1 h1-sm">Правки агента</h1>
-          <p className="lead">
-            Восстановление сбора протоколов, проверка JSON-рецептов на эталонах и инциденты.
-          </p>
-        </div>
-        <button
-          type="button"
-          className="btn"
-          disabled={isFetching}
-          onClick={() => {
-            void reloadRepairs();
-            void reloadLegacy();
-          }}
-        >
-          {isFetching ? 'Обновление…' : 'Обновить'}
-        </button>
-      </div>
+      <PageHeader
+        title="Правки агента"
+        description="Восстановление сбора протоколов, проверка JSON-рецептов на эталонах и инциденты."
+        actions={
+          <Button
+            icon="refresh"
+            loading={isFetching}
+            onClick={() => {
+              void reloadRepairs();
+              void reloadLegacy();
+            }}
+          >
+            Обновить
+          </Button>
+        }
+      />
 
       <div className={styles.tabBar}>
         <div className="rating-segment" role="group" aria-label="Статус ремонтов">

@@ -1,3 +1,4 @@
+import { Button } from '@/shared/ui';
 import { useState } from 'react';
 import type { CollectionBatch, CollectionStartRequest } from './api';
 import styles from './AdminCollectionView.module.css';
@@ -107,12 +108,12 @@ export function CollectionProgress({
           Ход сбора
         </h2>
         {retry.sources.length > 0 && (
-          <div className={styles.row}>
+          <div className={`${styles.actions} form-md`}>
             {retryChunkCount > 1 && (
-              <label className="field">
+              <label className={`field ${styles.inlineField}`}>
                 Порция стартов
                 <select
-                  className="input input--sm"
+                  className="input"
                   value={retryChunk}
                   disabled={starting}
                   onChange={({ target }) =>
@@ -131,14 +132,9 @@ export function CollectionProgress({
                 </select>
               </label>
             )}
-            <button
-              type="button"
-              className="btn btn--ghost"
-              disabled={starting}
-              onClick={() => onStart(retry)}
-            >
+            <Button icon="refresh" disabled={starting} onClick={() => onStart(retry)}>
               Проверить старты повторно
-            </button>
+            </Button>
           </div>
         )}
       </div>

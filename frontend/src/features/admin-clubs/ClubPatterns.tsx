@@ -1,4 +1,4 @@
-import { AsyncView, EmptyState } from '@/shared/ui';
+import { AsyncView, Button, EmptyState, FormField, FormRow } from '@/shared/ui';
 import { useState, type FormEvent } from 'react';
 import type { ClubPattern } from './api';
 import styles from './AdminClubs.module.css';
@@ -55,47 +55,51 @@ function AddForm() {
 
   return (
     <form className="stack" onSubmit={submit} aria-label="Новый паттерн">
-      <div className={styles.addForm}>
-        <label className="field">
-          Тип
-          <select
-            className="input input--sm"
-            value={kind}
-            onChange={(e) => setKind(e.target.value as typeof kind)}
-          >
-            <option value="include">Считать клубом Сбера</option>
-            <option value="exclude">Стоп-лист</option>
-          </select>
-        </label>
-        <label className="field">
-          Совпадение
-          <select
-            className="input input--sm"
-            value={match}
-            onChange={(e) => setMatch(e.target.value as typeof match)}
-          >
-            <option value="substring">Подстрока</option>
-            <option value="word">Целое слово</option>
-          </select>
-        </label>
-        <label className="field">
-          Паттерн
-          <input
-            className="input input--sm"
-            required
-            maxLength={100}
-            value={pattern}
-            onChange={(e) => setPattern(e.target.value)}
-          />
-        </label>
-        <button
-          type="submit"
-          className="btn btn--sm btn--primary"
-          disabled={add.isPending || !pattern.trim()}
-        >
-          Добавить
-        </button>
-      </div>
+      <FormRow className="form-md">
+        <FormField label="Тип">
+          {(field) => (
+            <select
+              {...field}
+              className="input"
+              value={kind}
+              onChange={(e) => setKind(e.target.value as typeof kind)}
+            >
+              <option value="include">Считать клубом Сбера</option>
+              <option value="exclude">Стоп-лист</option>
+            </select>
+          )}
+        </FormField>
+        <FormField label="Совпадение">
+          {(field) => (
+            <select
+              {...field}
+              className="input"
+              value={match}
+              onChange={(e) => setMatch(e.target.value as typeof match)}
+            >
+              <option value="substring">Подстрока</option>
+              <option value="word">Целое слово</option>
+            </select>
+          )}
+        </FormField>
+        <FormField label="Паттерн">
+          {(field) => (
+            <input
+              {...field}
+              className="input"
+              required
+              maxLength={100}
+              value={pattern}
+              onChange={(e) => setPattern(e.target.value)}
+            />
+          )}
+        </FormField>
+        <div className="form-md__action">
+          <Button type="submit" variant="primary" icon="plus" disabled={add.isPending || !pattern.trim()}>
+            Добавить
+          </Button>
+        </div>
+      </FormRow>
       {add.error && (
         <div className="admin-notice" data-error role="alert">
           {add.error.message}

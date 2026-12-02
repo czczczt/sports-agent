@@ -1,4 +1,4 @@
-import { AdminOnly, AsyncView, EmptyState, PageRange, SelectField } from '@/shared/ui';
+import { AdminOnly, AsyncView, Button, EmptyState, PageHeader, PageRange, SelectField } from '@/shared/ui';
 import { dateRu, sportTitle } from '@/shared/lib';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -34,12 +34,12 @@ function UsersPanel(): React.JSX.Element {
   return (
     <>
       <div className="admin-actions">
-        <button type="button" className="btn btn--sm btn--primary" onClick={() => setCreating(true)}>
+        <Button variant="primary" icon="plus" onClick={() => setCreating(true)}>
           Создать пользователя
-        </button>
+        </Button>
       </div>
       {creating && <CreateUserForm onClose={() => setCreating(false)} />}
-      <div className="admin-form-grid" role="group" aria-label="Фильтры">
+      <div className="admin-form-grid form-md" role="group" aria-label="Фильтры">
         <SelectField
           label="Роль"
           name="filter-role"
@@ -94,53 +94,51 @@ function UsersPanel(): React.JSX.Element {
                           <td>{user.city || '—'}</td>
                           <td className="nowrap">{dateRu(user.created_at)}</td>
                           <td className="right">
-                            <button
-                              type="button"
-                              className="btn btn--sm btn--ghost"
-                              aria-label={`Изменить ${user.username}`}
-                              onClick={() => setEditingId(user.id)}
-                            >
-                              Изменить
-                            </button>
-                            {confirmId === user.id ? (
-                              <>
-                                <button
-                                  type="button"
-                                  className="btn btn--sm btn--danger"
-                                  disabled={toggle.isPending}
-                                  onClick={() =>
-                                    toggle.mutate(
-                                      {
-                                        id: user.id,
-                                        body: { status: user.status === 'blocked' ? 'active' : 'blocked' },
-                                      },
-                                      { onSettled: () => setConfirmId(null) },
-                                    )
-                                  }
-                                >
-                                  Подтвердить {user.username}
-                                </button>
-                                <button
-                                  type="button"
-                                  className="btn btn--sm btn--ghost"
-                                  onClick={() => setConfirmId(null)}
-                                >
-                                  Отмена
-                                </button>
-                                {user.status !== 'blocked' && (
-                                  <div className="small muted">Все сессии пользователя будут завершены</div>
-                                )}
-                              </>
-                            ) : (
-                              <button
-                                type="button"
-                                className="btn btn--sm btn--ghost"
-                                aria-label={`${user.status === 'blocked' ? 'Разблокировать' : 'Заблокировать'} ${user.username}`}
-                                onClick={() => setConfirmId(user.id)}
-                              >
-                                {user.status === 'blocked' ? 'Разблокировать' : 'Заблокировать'}
-                              </button>
-                            )}
+                            <div className="row-actions">
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                iconOnly
+                                icon="edit"
+                                aria-label={`Изменить ${user.username}`}
+                                onClick={() => setEditingId(user.id)}
+                              />
+                              {confirmId === user.id ? (
+                                <>
+                                  <Button
+                                    size="sm"
+                                    variant="danger"
+                                    disabled={toggle.isPending}
+                                    onClick={() =>
+                                      toggle.mutate(
+                                        {
+                                          id: user.id,
+                                          body: { status: user.status === 'blocked' ? 'active' : 'blocked' },
+                                        },
+                                        { onSettled: () => setConfirmId(null) },
+                                      )
+                                    }
+                                  >
+                                    Подтвердить {user.username}
+                                  </Button>
+                                  <Button size="sm" variant="ghost" onClick={() => setConfirmId(null)}>
+                                    Отмена
+                                  </Button>
+                                  {user.status !== 'blocked' && (
+                                    <div className="small muted">Все сессии пользователя будут завершены</div>
+                                  )}
+                                </>
+                              ) : (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  iconOnly
+                                  icon={user.status === 'blocked' ? 'check-circle' : 'block'}
+                                  aria-label={`${user.status === 'blocked' ? 'Разблокировать' : 'Заблокировать'} ${user.username}`}
+                                  onClick={() => setConfirmId(user.id)}
+                                />
+                              )}
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -168,12 +166,10 @@ function UsersPanel(): React.JSX.Element {
 export function AdminUsersView(): React.JSX.Element {
   return (
     <AdminOnly>
-      <div className="page-head">
-        <div className="page-head__text">
-          <h1 className="h1 h1-sm">Пользователи и роли</h1>
-          <p className="lead">Учётные записи, роли, статусы и виды спорта капитанов.</p>
-        </div>
-      </div>
+      <PageHeader
+        title="Пользователи и роли"
+        description="Учётные записи, роли, статусы и виды спорта капитанов."
+      />
       <div className="stack">
         <UsersPanel />
       </div>

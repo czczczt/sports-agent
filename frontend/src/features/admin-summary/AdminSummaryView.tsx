@@ -1,6 +1,6 @@
 import { paths } from '@/shared/config';
 import { dateTimeRu, formatFullName, integer } from '@/shared/lib';
-import { AdminOnly, AsyncView, EmptyState } from '@/shared/ui';
+import { AdminOnly, AsyncView, EmptyState, PageHeader } from '@/shared/ui';
 import { Link } from 'react-router-dom';
 import styles from './AdminSummaryView.module.css';
 import { useAdminSummary } from './useAdminSummary';
@@ -94,12 +94,10 @@ function SummaryPanel(): React.JSX.Element {
 export function AdminSummaryView(): React.JSX.Element {
   return (
     <AdminOnly>
-      <div className="page-head">
-        <div className="page-head__text">
-          <h1 className="h1 h1-sm">Сводка администратора</h1>
-          <p className="lead">Очереди, требующие внимания, и журнал действий капитанов.</p>
-        </div>
-      </div>
+      <PageHeader
+        title="Сводка администратора"
+        description="Очереди, требующие внимания, и журнал действий капитанов."
+      />
       <SummaryPanel />
     </AdminOnly>
   );

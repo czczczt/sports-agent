@@ -1,4 +1,4 @@
-import { AdminOnly, AsyncView, EmptyState } from '@/shared/ui';
+import { AdminOnly, AsyncView, EmptyState, PageHeader } from '@/shared/ui';
 import { SourceCard } from './SourceCard';
 import { useAdminSources } from './useAdminSources';
 
@@ -24,12 +24,10 @@ function SourcesPanel(): React.JSX.Element {
 export function AdminSourcesView(): React.JSX.Element {
   return (
     <AdminOnly>
-      <div className="page-head">
-        <div className="page-head__text">
-          <h1 className="h1 h1-sm">Источники данных</h1>
-          <p className="lead">Площадки, с которых собираются протоколы: приоритет, включение, виды спорта.</p>
-        </div>
-      </div>
+      <PageHeader
+        title="Источники данных"
+        description="Площадки, с которых собираются протоколы: приоритет, включение, виды спорта."
+      />
       <SourcesPanel />
     </AdminOnly>
   );
