@@ -60,6 +60,12 @@ class RatingBreakdown(BaseModel):
     team_type: str | None = None
 
 
+class DisciplinePace(BaseModel):
+    swim_s_per_100m: float | None = None
+    bike_kmh: float | None = None
+    run_s_per_km: float | None = None
+
+
 class AthleteResultItem(BaseModel):
     result_id: int
     event_id: int
@@ -86,6 +92,7 @@ class AthleteResultItem(BaseModel):
     rating_breakdown: RatingBreakdown | None = None
     sport: str | None = None
     splits: list[SplitItem] | None = None
+    discipline_pace: DisciplinePace | None = None
     team_name: str | None = None
 
 
@@ -131,6 +138,9 @@ class DynamicsPoint(BaseModel):
     time_formatted: str
     pace_formatted: str
     pace_s_per_km: float | None = None
+    swim_s_per_100m: float | None = None
+    bike_kmh: float | None = None
+    run_s_per_km: float | None = None
 
 
 class AthleteSummaryResponse(BaseModel):

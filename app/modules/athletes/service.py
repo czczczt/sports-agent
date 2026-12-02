@@ -7,6 +7,7 @@ from app.modules.athletes.schemas import (
     AthleteCandidate,
     AthleteResultItem,
     AthleteSummaryResponse,
+    DisciplinePace,
     DynamicsPoint,
     PersonalBestItem,
     RatingPlaceholder,
@@ -14,6 +15,7 @@ from app.modules.athletes.schemas import (
 )
 from app.modules.athletes.web_repository import AthletesWebRepository
 from app.modules.rating.periods import ski_season_label
+from parser_running.distance_classification import classify_triathlon
 
 RL_DIVISOR = 7
 SPORT_ORDER = ("run", "ski", "triathlon", "trail")
@@ -33,8 +35,18 @@ DISTANCE_TITLES = {
     "10000m": "10 000 м (10 км)",
     "half_marathon": "Полумарафон (21.1 км)",
     "marathon": "Марафон (42.2 км)",
-    "100k": "100 км",
+    "100km": "100 км",
     "24h": "Суточный бег (24 ч)",
+}
+
+
+MULTISPORT = frozenset({"triathlon", "duathlon", "aquathlon"})
+TRIATHLON_LEGS_M = {
+    "supersprint": (750, 20000, 5000),
+    "sprint": (750, 20000, 5000),
+    "olympic": (1500, 40000, 10000),
+    "half": (1900, 90000, 21100),
+    "full": (3800, 180000, 42200),
 }
 
 
@@ -110,6 +122,35 @@ def get_pace_seconds(time_s: float | None, dist_m: float | None) -> float | None
     if not time_s or not dist_m or dist_m <= 0 or time_s <= 0:
         return None
     return time_s / (dist_m / 1000.0)
+
+
+def has_whole_pace(sport: str | None, team_name: str | None = None) -> bool:
+    """Средний темп по всей дистанции осмыслен только для моновидов; мультиспорт и эстафеты считаются по этапам."""
+    return sport not in MULTISPORT and not team_name
+
+
+def discipline_pace(
+    sport: str | None, distance_name: str | None, distance_m: float | None, splits: list[Any] | None,
+) -> DisciplinePace | None:
+    """Темпы по этапам из сплитов и стандартных длин этапов класса дистанции; None для моновидов."""
+    if sport not in MULTISPORT:
+        return None
+    legs = None
+    if sport == "triathlon":
+        distance_class = classify_triathlon(distance_name, distance_m / 1000 if distance_m else None)
+        legs = TRIATHLON_LEGS_M.get(distance_class)
+    times = {item["code"]: item.get("time_s") for item in splits or [] if isinstance(item, dict)}
+    pace = DisciplinePace()
+    if not legs:
+        return pace
+    swim_m, bike_m, run_m = legs
+    if times.get("swim"):
+        pace.swim_s_per_100m = times["swim"] / (swim_m / 100)
+    if times.get("bike"):
+        pace.bike_kmh = bike_m / 1000 / (times["bike"] / 3600)
+    if times.get("run"):
+        pace.run_s_per_km = times["run"] / (run_m / 1000)
+    return pace
 
 
 async def search_athletes(
@@ -190,7 +231,8 @@ async def get_athlete_results(
         time_s = r["chip_time_s"] if r["chip_time_s"] is not None else r["gun_time_s"]
         dist_m = r["distance_m"]
         time_fmt = format_time(time_s)
-        pace_fmt = format_pace(time_s, dist_m)
+        whole_pace = has_whole_pace(r["sport"], r.get("team_name"))
+        pace_fmt = format_pace(time_s, dist_m) if whole_pace else "-"
         pl_abs = r["place_abs"]
         pl_gender = r["place_gender"]
 
@@ -219,6 +261,7 @@ async def get_athlete_results(
                 bib=r["bib"],
                 sport=r["sport"],
                 splits=r.get("splits"),
+                discipline_pace=discipline_pace(r["sport"], r["distance_name"], dist_m, r.get("splits")),
                 team_name=r.get("team_name"),
                 rating_points=r["rating_points"],
                 rating_reason=r["rating_reason"],
@@ -289,7 +332,7 @@ async def get_athlete_summary(
                 "distance_title": DISTANCE_TITLES.get(nd, nd),
                 "time_s": time_s,
                 "time_formatted": format_time(time_s),
-                "pace_formatted": format_pace(time_s, res.distance_m),
+                "pace_formatted": res.pace_formatted,
                 "event_title": res.event_title,
                 "event_date": res.event_date,
             }
@@ -309,7 +352,7 @@ async def get_athlete_summary(
         "10000m",
         "half_marathon",
         "marathon",
-        "100k",
+        "100km",
         "24h",
     ]
     sorted_pbs = []
@@ -329,6 +372,8 @@ async def get_athlete_summary(
     for r in sorted_by_date:
         time_s = r.chip_time_s if r.chip_time_s is not None else r.gun_time_s
         if time_s and time_s > 0:
+            whole_pace = has_whole_pace(r.sport)
+            per_leg = r.discipline_pace or DisciplinePace()
             dynamics.append(
                 DynamicsPoint(
                     date=r.event_date[:10] if r.event_date else "",
@@ -337,8 +382,11 @@ async def get_athlete_summary(
                     distance_name=r.distance_name,
                     time_s=time_s,
                     time_formatted=format_time(time_s),
-                    pace_formatted=format_pace(time_s, r.distance_m),
-                    pace_s_per_km=get_pace_seconds(time_s, r.distance_m),
+                    pace_formatted=r.pace_formatted,
+                    pace_s_per_km=get_pace_seconds(time_s, r.distance_m) if whole_pace else None,
+                    swim_s_per_100m=per_leg.swim_s_per_100m,
+                    bike_kmh=per_leg.bike_kmh,
+                    run_s_per_km=per_leg.run_s_per_km,
                 )
             )
 

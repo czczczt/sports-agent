@@ -2111,6 +2111,7 @@ export interface components {
             sport?: string | null;
             /** Splits */
             splits?: components["schemas"]["SplitItem"][] | null;
+            discipline_pace?: components["schemas"]["DisciplinePace"] | null;
             /** Team Name */
             team_name?: string | null;
         };
@@ -2211,6 +2212,8 @@ export interface components {
             breakdown?: {
                 [key: string]: number;
             };
+            /** Fields Used */
+            fields_used?: number | null;
         };
         /** CaptainNotEmployeeItem */
         CaptainNotEmployeeItem: {
@@ -2404,6 +2407,15 @@ export interface components {
             /** Deleted Files */
             deleted_files: string[];
         };
+        /** DisciplinePace */
+        DisciplinePace: {
+            /** Swim S Per 100M */
+            swim_s_per_100m?: number | null;
+            /** Bike Kmh */
+            bike_kmh?: number | null;
+            /** Run S Per Km */
+            run_s_per_km?: number | null;
+        };
         /** DistributionBin */
         DistributionBin: {
             /** Bin Start S */
@@ -2458,6 +2470,12 @@ export interface components {
             pace_formatted: string;
             /** Pace S Per Km */
             pace_s_per_km?: number | null;
+            /** Swim S Per 100M */
+            swim_s_per_100m?: number | null;
+            /** Bike Kmh */
+            bike_kmh?: number | null;
+            /** Run S Per Km */
+            run_s_per_km?: number | null;
         };
         /** EventDuplicateCandidate */
         EventDuplicateCandidate: {
@@ -3678,7 +3696,7 @@ export interface components {
          * SourceCode
          * @enum {string}
          */
-        SourceCode: "russiarunning" | "timerman" | "legkovrace" | "pionercup" | "probeg" | "ironstar" | "grom" | "russialoppet" | "myrunstats" | "resultszone" | "myfinish" | "toplist" | "tristats" | "orgeo" | "racetime";
+        SourceCode: "russiarunning" | "timerman" | "legkovrace" | "pionercup" | "probeg" | "ironstar" | "ironstarsite" | "grom" | "russialoppet" | "myrunstats" | "resultszone" | "myfinish" | "toplist" | "tristats" | "orgeo" | "racetime";
         /** SourceProgress */
         SourceProgress: {
             code: components["schemas"]["SourceCode"];

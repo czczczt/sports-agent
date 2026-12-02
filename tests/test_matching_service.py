@@ -143,7 +143,7 @@ def test_member_with_uncertain_candidate_is_left_unlinked(fake):
 
 
 def record(result_id, name="Иванов Иван", year=1985):
-    return (result_id, name, "M", None, year, None, None, None, None, 2026)
+    return (result_id, name, "M", None, year, None, None, None, None, 2026, None, None)
 
 
 def test_relink_links_proposes_and_reports_sports(fake):
@@ -172,7 +172,7 @@ def test_relink_counts_new_proposals_and_relay_members(fake):
 
 
 def test_relink_never_creates_athletes(fake):
-    state = fake(unlinked=[(1, "Иванов Иван", "M", None, 1985, None, None, None, "Сбер", 2026)])
+    state = fake(unlinked=[(1, "Иванов Иван", "M", None, 1985, None, None, None, "Сбер", 2026, None, None)])
     service.relink_unlinked(None, [5])
     assert not state.created
 

@@ -14,6 +14,7 @@ class CandidateOut(BaseModel):
     employee_status: str | None = None
     score: float
     breakdown: dict[str, float] = Field(default_factory=dict)
+    fields_used: int | None = None
 
 
 class ProtocolRowOut(BaseModel):

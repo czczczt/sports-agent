@@ -60,8 +60,8 @@ def test_weights_are_renormalized_over_present_fields():
 
 def test_patronymic_city_and_club_participate_only_when_present_on_both_sides():
     full = score_candidate(
-        row("Иванов Иван Петрович", sber=True, city="Москва", birth_year=1985),
-        athlete(name="Иванов Иван Петрович", city="москва", birth_year=1985),
+        row("Иванов Иван Петрович", sber=True, city="Москва", birth_year=1985, club_raw="Сбер"),
+        athlete(name="Иванов Иван Петрович", city="москва", birth_year=1985, club="Сбер"),
     )
     assert set(full.breakdown) == {"surname", "first_name", "patronymic", "birth", "city", "club"}
     wrong_city = score_candidate(row(city="Казань", birth_year=1985), athlete(city="Москва", birth_year=1985))
@@ -123,8 +123,8 @@ def test_exact_age_year_is_not_tolerant():
 
 
 def test_explicit_year_off_by_one_is_never_auto():
-    info = row("Иванов Иван Петрович", sber=True, city="Москва", birth_year=1986)
-    candidate = athlete(name="Иванов Иван Петрович", city="Москва", birth_year=1985)
+    info = row("Иванов Иван Петрович", sber=True, city="Москва", birth_year=1986, club_raw="Сбер")
+    candidate = athlete(name="Иванов Иван Петрович", city="Москва", birth_year=1985, club="Сбер")
     score = score_candidate(info, candidate)
     assert score.score >= 0.9 and score.year_off
     assert decide(info, [score]).action == "pending"
@@ -174,7 +174,7 @@ def test_alias_name_is_used_for_scoring():
 
 
 def test_rank_candidates_keeps_top_five_descending():
-    people = [athlete(i, name=f"Иванов Иван{'а' * i}", birth_year=1985) for i in range(8)]
+    people = [athlete(i, name=f"Иванов Иван{'а' * i}" if i < 3 else "Иванов Иван", birth_year=1985 if i < 5 else 1986) for i in range(8)]
     scores = rank_candidates(row(birth_year=1985), people)
     assert len(scores) == 5
     assert [item.score for item in scores] == sorted((item.score for item in scores), reverse=True)

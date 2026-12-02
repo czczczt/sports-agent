@@ -8266,6 +8266,16 @@
             ],
             "title": "Splits"
           },
+          "discipline_pace": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DisciplinePace"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "team_name": {
             "anyOf": [
               {
@@ -8431,7 +8441,7 @@
               "$ref": "#/components/schemas/SourceCode"
             },
             "type": "array",
-            "maxItems": 15,
+            "maxItems": 16,
             "minItems": 1,
             "title": "Sources"
           },
@@ -8573,6 +8583,17 @@
             },
             "type": "object",
             "title": "Breakdown"
+          },
+          "fields_used": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fields Used"
           }
         },
         "type": "object",
@@ -9146,6 +9167,45 @@
         ],
         "title": "DeleteResult"
       },
+      "DisciplinePace": {
+        "properties": {
+          "swim_s_per_100m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Swim S Per 100M"
+          },
+          "bike_kmh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bike Kmh"
+          },
+          "run_s_per_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run S Per Km"
+          }
+        },
+        "type": "object",
+        "title": "DisciplinePace"
+      },
       "DistributionBin": {
         "properties": {
           "bin_start_s": {
@@ -9323,6 +9383,39 @@
               }
             ],
             "title": "Pace S Per Km"
+          },
+          "swim_s_per_100m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Swim S Per 100M"
+          },
+          "bike_kmh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bike Kmh"
+          },
+          "run_s_per_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run S Per Km"
           }
         },
         "type": "object",
@@ -13610,6 +13703,7 @@
           "pionercup",
           "probeg",
           "ironstar",
+          "ironstarsite",
           "grom",
           "russialoppet",
           "myrunstats",

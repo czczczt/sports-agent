@@ -6,7 +6,7 @@ import json
 from dataclasses import dataclass
 from typing import Any
 
-from app.core.names import norm_name
+from app.core.names import norm_name, split_fio
 from app.core.repository import ReadRepository
 from app.modules.matching.schemas import (
     CandidateOut,
@@ -63,9 +63,9 @@ ON CONFLICT (athlete_id, name_key) DO NOTHING
 
 CREATE_ATHLETE_SQL = """
 INSERT INTO athlete(display_name, name_key, gender, birth_year, birth_date, city, region, club,
-                    employee_status, not_employee_since)
+                    employee_status, last_name, first_name, middle_name, not_employee_since)
 VALUES (:display_name, :name_key, :gender, :year, CAST(:birth_date AS date), :city, :region, :club,
-        :status, CASE WHEN CAST(:status AS text) = 'not_employee' THEN now() END)
+        :status, :last_name, :first_name, :middle_name, CASE WHEN CAST(:status AS text) = 'not_employee' THEN now() END)
 RETURNING id
 """
 
@@ -160,6 +160,7 @@ class LinkModerationRepository(ReadRepository):
             "display_name": format_display_name(name) or name, "name_key": norm_name(name), "gender": row["gender"],
             "year": year, "birth_date": row["birth_date"], "city": row["city"], "region": row["region"],
             "club": row["club_raw"], "status": status,
+            **dict(zip(("last_name", "first_name", "middle_name"), split_fio(format_display_name(name) or name), strict=True)),
         })
         return created["id"]
 
@@ -188,6 +189,7 @@ def to_proposal(row: Any, athletes: dict[int, Any]) -> LinkProposalOut:
             birth_year=athletes[item["athlete_id"]]["birth_year"], gender=athletes[item["athlete_id"]]["gender"],
             city=athletes[item["athlete_id"]]["city"], employee_status=athletes[item["athlete_id"]]["employee_status"],
             score=item["score"], breakdown=item.get("breakdown", {}),
+            fields_used=item.get("fields_used", len(item.get("breakdown", {}))),
         )
         for item in row["candidates"] if item["athlete_id"] in athletes
     ]
