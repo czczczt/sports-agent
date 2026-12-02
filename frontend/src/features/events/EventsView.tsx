@@ -15,7 +15,6 @@ export interface EventsViewProps {
 }
 
 export function EventsView({ filters, onApply, onReset }: EventsViewProps): React.JSX.Element {
-  const filtersKey = JSON.stringify(filters);
   const { isAdmin, isCaptain } = useAuth();
   const [isPlanModalOpen, setIsPlanModalOpen] = useState(false);
 
@@ -46,13 +45,7 @@ export function EventsView({ filters, onApply, onReset }: EventsViewProps): Reac
 
       <PlanEventModal isOpen={isPlanModalOpen} onClose={() => setIsPlanModalOpen(false)} />
 
-      <EventFiltersForm
-        key={filtersKey}
-        initial={filters}
-        hasFilters={hasFilters}
-        onApply={onApply}
-        onReset={onReset}
-      />
+      <EventFiltersForm initial={filters} hasFilters={hasFilters} onApply={onApply} onReset={onReset} />
 
       <AsyncView query={query}>
         {(events) =>
