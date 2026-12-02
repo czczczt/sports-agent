@@ -50,16 +50,6 @@
 .compact .label {
   display: none;
 }
-@media (max-width: 760px) {
-  .pill {
-    width: var(--btn-h-md);
-    padding: 0;
-    justify-content: center;
-  }
-  .label {
-    display: none;
-  }
-}
 .card {
   box-sizing: border-box;
   width: min(320px, 100%);
