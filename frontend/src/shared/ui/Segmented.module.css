@@ -1,7 +1,8 @@
 .segmented {
   box-sizing: border-box;
   display: flex;
-  width: 100%;
+  width: fit-content;
+  max-width: 100%;
   height: var(--btn-h-md);
   overflow: hidden;
   border: 1px solid var(--border);
@@ -9,8 +10,7 @@
   background: var(--surface-2);
 }
 .item {
-  flex: 1 1 0;
-  min-width: 0;
+  flex: 1 0 auto;
   padding: 0 var(--space-14px);
   border: none;
   border-radius: 0;

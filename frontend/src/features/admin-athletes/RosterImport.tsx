@@ -1,5 +1,5 @@
 import { useId, useRef } from 'react';
-import { FileInput } from '@/shared/ui';
+import { Button, FileInput } from '@/shared/ui';
 import { useImportRoster } from './useAdminAthletes';
 
 export function RosterImport(): React.JSX.Element {
@@ -16,17 +16,16 @@ export function RosterImport(): React.JSX.Element {
       </p>
       <div className="admin-actions">
         <FileInput ref={input} label="Файл ростера" accept=".csv,.xlsx" describedBy={hintId} />
-        <button
-          type="button"
-          className="btn btn--sm btn--primary"
-          disabled={mutation.isPending}
+        <Button
+          variant="primary"
+          loading={mutation.isPending}
           onClick={() => {
             const file = input.current?.files?.[0];
             if (file) mutation.mutate(file);
           }}
         >
           Загрузить
-        </button>
+        </Button>
       </div>
       {mutation.error && (
         <div className="admin-notice" data-error role="alert">
