@@ -7,6 +7,7 @@
   flex-direction: column;
   gap: var(--space-20px);
   min-width: 0;
+  padding-bottom: calc(var(--btn-h-md) + var(--space-32px));
   color: var(--text-primary);
 }
 .ratingPageHead {
@@ -34,6 +35,16 @@
 }
 .ratingSports::-webkit-scrollbar {
   display: none;
+}
+.formulaLink {
+  margin-left: var(--space-8px);
+  color: var(--brand-text);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.formulaLink:hover {
+  text-decoration: underline;
 }
 .ratingSport {
   display: inline-flex;
@@ -79,7 +90,7 @@
   flex: 0 0 auto;
 }
 .ratingFilters :global(.input) {
-  min-height: var(--control-h, 44px);
+  min-height: var(--btn-h-md);
   font-size: 15px;
 }
 .asOfRow {
@@ -96,10 +107,9 @@
   font-weight: 400;
 }
 .ratingLayout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 216px;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-16px);
-  align-items: start;
 }
 .ratingLayout[aria-busy='true'] {
   opacity: 0.65;
@@ -173,18 +183,16 @@
   color: var(--rating-muted);
   font-size: 12px;
 }
-.ratingSidebar {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-12px);
-}
 .ratingSideCard {
-  padding: var(--space-16px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4px) var(--space-16px);
+  padding: var(--space-12px) var(--space-16px);
 }
 .ratingSideCardRank {
   display: block;
-  font: 700 42px var(--font-display);
-  margin: var(--space-6px) 0;
+  font: 700 32px var(--font-display);
 }
 .ratingSideCardMuted,
 .ratingSideCard p {
@@ -200,18 +208,6 @@
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;
-}
-.ratingSideCardTitleLink {
-  display: block;
-  color: var(--text-primary);
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.4;
-  text-decoration: none;
-  transition: color 0.15s ease;
-}
-.ratingSideCardTitleLink:hover {
-  color: var(--brand-text);
 }
 .ratingTable tbody tr:global(.me-row),
 .ratingTable tbody tr:global(.me-row):hover {
@@ -255,12 +251,6 @@
   .ratingFilters > .ratingFilterGender,
   .ratingFilters > .ratingFilterWide {
     grid-column: 1 / -1;
-  }
-  .ratingLayout {
-    display: block;
-  }
-  .ratingSidebar {
-    margin-top: var(--space-12px);
   }
   .ratingTable th,
   .ratingTable td {

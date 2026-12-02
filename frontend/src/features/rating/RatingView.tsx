@@ -1,7 +1,13 @@
-import { parseRatingSport, paths, RATING_SPORTS, SPORT_FORMULA_HINTS } from '@/shared/config';
+import {
+  parseRatingSport,
+  paths,
+  RATING_SPORTS,
+  SPORT_FORMULA_HINTS,
+  SPORT_FORMULA_LINKS,
+} from '@/shared/config';
 import { dateRu, parseId } from '@/shared/lib';
 import { useAuth } from '@/shared/session';
-import { AsyncView, DateInput, SelectField, Segmented } from '@/shared/ui';
+import { AsyncView, DateInput, Hint, SelectField, Segmented } from '@/shared/ui';
 import { Link, useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
 import { RatingBoard } from './RatingBoard';
@@ -66,6 +72,9 @@ export function RatingView(): React.JSX.Element {
             ) : (
               <>Последние 365 дней · обновлён {data ? dateRu(data.period_end) : '…'}</>
             )}
+            <Link className={layout.formulaLink} to={paths.ratingFormulaFor(sport)}>
+              Как считается →
+            </Link>
           </p>
           <p>{SPORT_FORMULA_HINTS[sport]}</p>
         </div>
@@ -141,8 +150,17 @@ export function RatingView(): React.JSX.Element {
       </div>
 
       <AsyncView query={query}>
-        {(rows) => <RatingBoard data={rows} sport={sport} athleteId={athleteId} loading={query.isFetching} />}
+        {(rows) => <RatingBoard data={rows} athleteId={athleteId} loading={query.isFetching} />}
       </AsyncView>
+
+      <Hint
+        label="Как считается рейтинг?"
+        storageKey="rating-formula-hint"
+        href={paths.ratingFormulaFor(sport)}
+        linkLabel={SPORT_FORMULA_LINKS[sport]}
+      >
+        {SPORT_FORMULA_HINTS[sport]}
+      </Hint>
     </div>
   );
 }
