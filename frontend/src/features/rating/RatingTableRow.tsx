@@ -10,10 +10,16 @@ interface RatingTableRowProps {
   plainPlace?: boolean;
 }
 
+const FORMER_TITLE = 'Не работает в Сбере';
+
 export function RatingTableRow({ row, isMe, plainPlace = false }: RatingTableRowProps): React.JSX.Element {
   const medal = !plainPlace && row.rank <= 3 ? row.rank : 'plain';
+  const former = row.employee_status === 'former';
+  const className = [isMe ? 'me-row' : '', former ? layout.formerRow : ''].filter(Boolean).join(' ');
+  const birth = row.birth_year || '—';
+  const club = row.club || '—';
   return (
-    <tr className={isMe ? 'me-row' : undefined} id={isMe ? 'me-row' : undefined}>
+    <tr className={className || undefined} id={isMe ? 'me-row' : undefined}>
       <td>
         <div className={layout.place}>
           <span className={`rating-place rating-place--${medal}`}>{row.rank}</span>
@@ -38,11 +44,22 @@ export function RatingTableRow({ row, isMe, plainPlace = false }: RatingTableRow
         </div>
       </td>
       <td>
-        <Link to={paths.athlete(row.athlete_id)} className={layout.ratingAthlete}>
-          {formatFullName(row.display_name)}
-        </Link>
-        <span className={layout.ratingBirth}>{row.birth_year || 'год не указан'}</span>
+        <div className={layout.athleteCell}>
+          <Link to={paths.athlete(row.athlete_id)} className={layout.ratingAthlete}>
+            {formatFullName(row.display_name)}
+          </Link>
+          {former && (
+            <span className={layout.formerBadge} title={FORMER_TITLE}>
+              Не сотрудник
+            </span>
+          )}
+        </div>
+        <span className={layout.mobileMeta}>
+          {birth} · {club}
+        </span>
       </td>
+      <td className={`${layout.colBirth} muted num`}>{birth}</td>
+      <td className={`${layout.colClub} muted`}>{club}</td>
       <td className="right strong num">{fixed1(row.points)}</td>
       <td className="right muted num">{row.starts_count}</td>
     </tr>
