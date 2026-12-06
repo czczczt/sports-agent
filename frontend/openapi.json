@@ -4976,6 +4976,67 @@
         }
       }
     },
+    "/api/admin/collection/batches/{batch_id}/confirm-distance": {
+      "post": {
+        "tags": [
+          "admin-collection"
+        ],
+        "summary": "Confirm Protocol Distance",
+        "operationId": "confirm_protocol_distance_api_admin_collection_batches__batch_id__confirm_distance_post",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "sid",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DistanceConfirmation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/status": {
       "get": {
         "tags": [
@@ -9511,6 +9572,36 @@
         "type": "object",
         "title": "DisciplinePace"
       },
+      "DistanceConfirmation": {
+        "properties": {
+          "protocol_key": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Protocol Key"
+          },
+          "distance_m": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Distance M"
+          },
+          "preview_revision": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Preview Revision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "protocol_key",
+          "distance_m",
+          "preview_revision"
+        ],
+        "title": "DistanceConfirmation"
+      },
       "DistributionBin": {
         "properties": {
           "bin_start_s": {
@@ -12149,19 +12240,6 @@
             "maxLength": 500,
             "minLength": 1,
             "title": "Protocol Key"
-          },
-          "confirmed_distance_m": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "maximum": 2147483647.0,
-                "exclusiveMinimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Confirmed Distance M"
           }
         },
         "additionalProperties": false,

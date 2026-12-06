@@ -121,7 +121,15 @@ def test_myfinish_requires_admin_distance_before_publication(bulk_client, migrat
     with psycopg.connect(migrated_url) as conn:
         assert conn.execute("SELECT count(*) FROM race").fetchone()[0] == 0
 
-    approval = {**body, "resolutions": [{**resolution, "confirmed_distance_m": 5712}]}
+    confirm_url = f"{BASE}/batches/{batch['id']}/confirm-distance"
+    confirmation = {"protocol_key": resolution["protocol_key"], "preview_revision": batch["preview_revision"]}
+    assert bulk_client.post(confirm_url, json={**confirmation, "distance_m": 0}).status_code == 422
+    assert bulk_client.post(confirm_url, json={**confirmation, "distance_m": 5712}).status_code == 204
+    assert bulk_client.get("/api/events").json() == []
+    refreshed = bulk_client.get(f"{BASE}/batches/{batch['id']}").json()
+    refreshed_protocol = refreshed["events"][0]["races"][0]["protocols"][0]
+    assert refreshed_protocol["distance_m"] == 5712 and not refreshed_protocol["requires_distance_confirmation"]
+    approval = {**body, "preview_revision": refreshed["preview_revision"]}
     response = bulk_client.post(url, json=approval)
     assert response.status_code == 200, response.text
     assert response.json()["published_races"] == 1
@@ -129,8 +137,7 @@ def test_myfinish_requires_admin_distance_before_publication(bulk_client, migrat
     with psycopg.connect(migrated_url) as conn:
         assert conn.execute("SELECT distance_m FROM race").fetchone()[0] == 5712
         assert conn.execute(
-            "SELECT diff->'decisions'->0->>'confirmed_distance_m' FROM audit_log "
-            "WHERE action='approve_bulk_protocols'"
+            "SELECT diff->>'confirmed_distance_m' FROM audit_log WHERE action='confirm_protocol_distance'"
         ).fetchone()[0] == "5712"
         assert conn.execute("SELECT payload->'races'->0->'race'->>'distance_km' FROM bulk_draft").fetchone()[0] == "5.0"
 
@@ -176,6 +183,45 @@ def test_bulk_collection_shows_one_official_competition_before_approval(bulk_cli
     assert updated_event["participants"] == 300
     assert not updated_event["is_new"]
     assert not refresh["drafts"][0]["is_new"]
+
+
+def test_myfinish_distance_review_surfaces_a_published_match_with_a_different_source_length(
+    bulk_client, migrated_url, monkeypatch,
+):
+    from app.modules.bulk_collection import collection
+
+    def external(source, code):
+        payload = _protocol(source, code, "Контрольный забег", [1200, 1300] if source == "resultszone" else [1250, 1350])
+        payload["races"][0]["race"]["distance_km"] = 5.712 if source == "resultszone" else 5.0
+        return payload
+
+    monkeypatch.setattr(collection, "fetch_event", external)
+    official = _bulk_batch(bulk_client, migrated_url, ["resultszone"], [("resultszone", "official")])
+    assert bulk_client.post(f"{BASE}/batches/{official['id']}/approve", json={
+        "draft_ids": official["events"][0]["draft_ids"], "preview_revision": official["preview_revision"],
+    }).json()["published_races"] == 1
+
+    batch = _bulk_batch(bulk_client, migrated_url, ["myfinish"], [("myfinish", "9523")])
+    path = f"{BASE}/batches/{batch['id']}"
+    before = batch["events"][0]["races"][0]
+    assert len(before["protocols"]) == 1
+    assert bulk_client.post(f"{path}/confirm-distance", json={
+        "protocol_key": before["protocols"][0]["key"], "distance_m": 5712,
+        "preview_revision": batch["preview_revision"],
+    }).status_code == 204
+    batch = bulk_client.get(path).json()
+    [event] = batch["events"]
+    [race] = event["races"]
+    assert race["warning"]
+    assert {p["source"] for p in race["protocols"]} == {"resultszone", "myfinish"}
+    myfinish = next(p for p in race["protocols"] if p["source"] == "myfinish")
+    response = bulk_client.post(f"{path}/approve", json={
+        "draft_ids": event["draft_ids"], "preview_revision": batch["preview_revision"],
+        "resolutions": [{"race_key": race["key"], "protocol_key": myfinish["key"]}],
+    })
+    assert response.status_code == 200, response.text
+    [published] = bulk_client.get("/api/events").json()
+    assert published["source_name"] == "myfinish"
 
 
 def test_bulk_collection_defers_conflict_and_publishes_other_competition(bulk_client, migrated_url, monkeypatch):

@@ -2,6 +2,7 @@ import { client, responseData, type components } from '@/shared/api';
 
 export type CollectionStartRequest = components['schemas']['BatchRequest'];
 type CollectionApprovalRequest = components['schemas']['ApprovalRequest'];
+type DistanceConfirmation = components['schemas']['DistanceConfirmation'];
 
 export const collectionApi = {
   sources: (signal?: AbortSignal) => responseData(client.GET('/api/admin/collection/sources', { signal })),
@@ -22,6 +23,12 @@ export const collectionApi = {
         body,
       }),
     ),
+  confirmDistance: async (batchId: number, body: DistanceConfirmation) => {
+    await client.POST('/api/admin/collection/batches/{batch_id}/confirm-distance', {
+      params: { path: { batch_id: batchId } },
+      body,
+    });
+  },
 };
 
 export type CollectionSource = Awaited<ReturnType<typeof collectionApi.sources>>[number];

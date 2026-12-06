@@ -60,7 +60,10 @@ class Protocol:
 
     @property
     def requires_distance_confirmation(self):
-        return self.event.source == SourceCode.myfinish and self.event.draft_id is not None
+        return (
+            self.event.source == SourceCode.myfinish and self.event.draft_id is not None
+            and self.item["race"].get("confirmed_distance_m") is None
+        )
 
     def preview(self):
         event = self.event
@@ -229,9 +232,11 @@ def _drafts(cursor, batch_id):
             race = item["race"]
             external_id = str(race["external_id"])
             if external_id not in draft["resolved_races"] and draft["status"] == "ready":
+                distance_m = (race.get("confirmed_distance_m") if event.source == SourceCode.myfinish
+                              else km_to_m(race.get("distance_km")))
                 event.races.append(Protocol(
                     event, external_id, race.get("name_raw") or "Дистанция",
-                    km_to_m(race.get("distance_km")), race["sport"],
+                    distance_m, race["sport"],
                     race.get("race_type") == "relay", len(item["rows"]), race.get("url"),
                     race.get("is_final"), item=item, results=item["rows"], note=race.get("final_note"),
                 ))
@@ -458,7 +463,11 @@ def build_preview(connection, job_id):
     preview = {
         **batch, "drafts": draft_summaries, "events": result_events,
         "preview_revision": fingerprint(([
-            (draft["id"], draft["status"], draft["payload_hash"], draft["resolved_races"], draft["priority"])
+            (draft["id"], draft["status"], draft["payload_hash"], draft["resolved_races"], draft["priority"], [
+                (item["race"]["external_id"], item["race"]["confirmed_distance_m"])
+                for item in (draft["payload"] or {}).get("races", [])
+                if "confirmed_distance_m" in item["race"]
+            ])
             for draft in drafts
         ], revisions)),
     }

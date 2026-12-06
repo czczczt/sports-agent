@@ -1232,6 +1232,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/collection/batches/{batch_id}/confirm-distance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Protocol Distance */
+        post: operations["confirm_protocol_distance_api_admin_collection_batches__batch_id__confirm_distance_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/status": {
         parameters: {
             query?: never;
@@ -2471,6 +2488,15 @@ export interface components {
             /** Run S Per Km */
             run_s_per_km?: number | null;
         };
+        /** DistanceConfirmation */
+        DistanceConfirmation: {
+            /** Protocol Key */
+            protocol_key: string;
+            /** Distance M */
+            distance_m: number;
+            /** Preview Revision */
+            preview_revision: string;
+        };
         /** DistributionBin */
         DistributionBin: {
             /** Bin Start S */
@@ -3205,8 +3231,6 @@ export interface components {
             race_key: string;
             /** Protocol Key */
             protocol_key: string;
-            /** Confirmed Distance M */
-            confirmed_distance_m?: number | null;
         };
         /**
          * RatingBreakdown
@@ -6471,6 +6495,41 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ApprovalResult"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_protocol_distance_api_admin_collection_batches__batch_id__confirm_distance_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: number;
+            };
+            cookie?: {
+                sid?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DistanceConfirmation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -68,6 +68,9 @@ const disputedRace = {
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/auth/me', (route) => route.fulfill({ json: user }));
+  await page.route('**/api/admin/access-requests/pending-count', (route) =>
+    route.fulfill({ json: { pending: 0 } }),
+  );
 });
 
 test('запускает сбор, восстанавливает предпросмотр и утверждает дистанции с учётом решения по дублю', async ({
@@ -154,6 +157,7 @@ test('запускает сбор, восстанавливает предпро
     });
   });
 
+  await page.route('**/api/events?**', (route) => route.fulfill({ json: [] }));
   await page.goto('/events');
   await page.getByRole('button', { name: 'Админ', exact: true }).click();
   await page.getByRole('link', { name: 'Обновление данных' }).click();
@@ -161,7 +165,8 @@ test('запускает сбор, восстанавливает предпро
   await expect(page.getByRole('checkbox', { name: 'Results.Zone' })).toBeChecked();
   await expect(page.getByRole('checkbox', { name: 'Grom' })).toBeChecked();
   await expect(page.getByText('Нужен код', { exact: true })).toHaveCount(2);
-  await page.getByRole('checkbox', { name: 'Grom' }).uncheck();
+  await page.getByText('Grom', { exact: true }).click();
+  await expect(page.getByRole('checkbox', { name: 'Grom' })).not.toBeChecked();
   await page.getByText('Указать известные коды стартов').click();
   await page.getByLabel('Коды стартов · Results.Zone').fill('fall-2026, fall-2026');
   await expect(page.getByText('По коду', { exact: true })).toBeVisible();
@@ -170,7 +175,7 @@ test('запускает сбор, восстанавливает предпро
   await expect(page.getByText('В работе', { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('checkbox', { name: eventInfo.title })).toHaveCount(1);
   await page.reload();
-  await expect(page.getByRole('combobox', { name: 'Запуск', exact: true })).toHaveValue('9');
+  await expect(page.getByRole('combobox', { name: 'Запуск', exact: true })).toContainText('№ 9');
   await expect(page.getByRole('checkbox', { name: 'Grom' })).toBeChecked();
 
   const preview = page.getByRole('region', { name: 'Предпросмотр и публикация' });
@@ -182,14 +187,14 @@ test('запускает сбор, восстанавливает предпро
   await expect(preview.getByText('число совпавших результатов ниже порога.', { exact: false })).toBeVisible();
   await expect(preview.getByText('Уже опубликован', { exact: true })).toBeVisible();
   await preview.getByRole('radio', { name: 'Отложить решение' }).check();
-  await preview.getByRole('checkbox', { name: eventInfo.title }).check();
+  await preview.getByText(eventInfo.title, { exact: true }).first().click();
   await preview.getByRole('button', { name: 'Утвердить выбранное' }).click();
   await expect(preview.getByText('Черновики, ожидающие решения: 1.', { exact: false })).toBeVisible();
   await expect(preview.getByText('Исходные протоколы')).toHaveCount(0);
   await expect(preview.getByRole('checkbox', { name: eventInfo.title })).toBeDisabled();
 
   await preview.getByRole('radio', { name: /Выбрать RussiaRunning/ }).check();
-  await preview.getByRole('checkbox', { name: eventInfo.title }).check();
+  await preview.getByText(eventInfo.title, { exact: true }).first().click();
   await preview.getByRole('button', { name: 'Утвердить выбранное' }).click();
   await expect(preview.getByText('Опубликовано', { exact: true })).toBeVisible();
   await expect(preview.getByText('Нет черновиков для утверждения.')).toBeVisible();
@@ -201,6 +206,78 @@ test('запускает сбор, восстанавливает предпро
       preview_revision: 'revision-1',
     },
   ]);
+});
+
+test('длина MyFinish подтверждается до утверждения и обновляет предпросмотр', async ({ page }) => {
+  await page.route(`${baseUrl}/sources`, (route) =>
+    route.fulfill({ json: [{ code: 'myfinish', label: 'MyFinish', automatic: false, enabled: true }] }),
+  );
+  await page.route(`${baseUrl}/batches`, (route) =>
+    route.fulfill({ json: [{ id: 9, created_at: createdAt }] }),
+  );
+  let confirmed = false;
+  await page.route(`${baseUrl}/batches/9`, (route) =>
+    route.fulfill({
+      json: {
+        id: 9,
+        created_at: createdAt,
+        preview_revision: confirmed ? 'checked' : 'unchecked',
+        publication_status: 'pending',
+        publication_error: null,
+        sources: [],
+        drafts: [],
+        events: [
+          {
+            ...eventInfo,
+            key: 'myfinish-event',
+            source: 'myfinish',
+            participants: 290,
+            draft_ids: [1],
+            races: [
+              {
+                ...raceInfo,
+                key: 'myfinish-race',
+                distance_m: confirmed ? 5712 : null,
+                participants: 290,
+                warning: null,
+                preferred_protocol_key: 'protocol-1',
+                protocols: [
+                  {
+                    ...protocol(1, 'myfinish', 290),
+                    distance_m: confirmed ? 5712 : null,
+                    requires_distance_confirmation: !confirmed,
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  await page.route(`${baseUrl}/batches/9/confirm-distance`, (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      protocol_key: 'protocol-1',
+      preview_revision: 'unchecked',
+      distance_m: 5712,
+    });
+    confirmed = true;
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto('/admin/collection?batch=9');
+  const preview = page.getByRole('region', { name: 'Предпросмотр и публикация' });
+  const event = preview.getByRole('checkbox', { name: eventInfo.title });
+  await expect(event).toBeDisabled();
+  await preview.getByText('Подтверди длину MyFinish', { exact: true }).click();
+  const length = preview.getByRole('spinbutton', { name: 'Длина MyFinish, м' });
+  const confirm = preview.getByRole('button', { name: 'Подтвердить длину' });
+  await length.fill('5.7');
+  await expect(confirm).toBeDisabled();
+  await expect(preview.getByText(/Введи целое число метров/)).toBeVisible();
+  await length.fill('5712');
+  await confirm.click();
+  await expect(event).toBeEnabled();
+  await expect(preview.getByRole('button', { name: 'Утвердить выбранное' })).toBeDisabled();
 });
 
 test('капитан видит отказ в доступе, запросы к сбору не отправляются', async ({ page }) => {

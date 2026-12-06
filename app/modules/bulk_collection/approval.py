@@ -1,7 +1,6 @@
 """Approve selected bulk protocols and publish their rating in one transaction."""
 import logging
 from collections import defaultdict
-from dataclasses import replace
 from datetime import date, timedelta
 
 from psycopg.types.json import Jsonb
@@ -29,6 +28,28 @@ def preview_job(connection, job_id):
     return preview
 
 
+def confirm_distance(connection, job_id, protocol_key, distance_m, preview_revision, user_id):
+    connection.execute("SELECT id FROM bulk_batch WHERE id=%s FOR UPDATE", (job_id,))
+    connection.execute("LOCK TABLE bulk_draft, competition, race, result IN SHARE ROW EXCLUSIVE MODE")
+    preview, drafts, groups = build_preview(connection, job_id)
+    if preview["preview_revision"] != preview_revision:
+        raise BulkConflict("Данные изменились. Обнови предпросмотр и повтори подтверждение.")
+    protocol = next(
+        (protocol for group in groups.values() for protocol in group.drafts if protocol.key == protocol_key), None,
+    )
+    if protocol is None or protocol.event.source != "myfinish":
+        raise ValueError("Подтверждение длины доступно для черновиков MyFinish.")
+    draft_id = protocol.event.draft_id
+    draft = next(row for row in drafts if row["id"] == draft_id)
+    protocol.item["race"]["confirmed_distance_m"] = distance_m
+    connection.execute("UPDATE bulk_draft SET payload=%s WHERE id=%s", (Jsonb(draft["payload"]), draft_id))
+    connection.execute(
+        """INSERT INTO audit_log(user_id,action,entity,entity_id,diff,created_at)
+           VALUES (%s,'confirm_protocol_distance','bulk_draft',%s,%s,now())""",
+        (user_id, draft_id, Jsonb({"race_key": protocol_key, "confirmed_distance_m": distance_m})),
+    )
+
+
 def _resolve(groups, selected, requested):
     invalid = requested.keys() - groups.keys()
     if invalid:
@@ -36,9 +57,7 @@ def _resolve(groups, selected, requested):
     decisions = []
     for key, group in groups.items():
         selected_drafts = [draft for draft in group.drafts if draft.event.draft_id in selected]
-        resolution = requested.get(key, {})
-        choice = resolution.get("protocol_key")
-        distance_m = resolution.get("confirmed_distance_m")
+        choice = requested.get(key)
         if not selected_drafts:
             if choice:
                 raise ValueError("Выбран протокол дистанции, которая не включена в утверждение.")
@@ -52,25 +71,22 @@ def _resolve(groups, selected, requested):
             if winner and winner.event.draft_id and winner.event.draft_id not in selected:
                 winner = None
         if winner and not winner.event.planned:
-            if winner.requires_distance_confirmation and distance_m is None:
+            if winner.requires_distance_confirmation:
                 if choice:
                     raise ValueError("Подтверди длину дистанции MyFinish в метрах.")
                 continue
-            if distance_m is not None and not winner.requires_distance_confirmation:
-                raise ValueError("Ручное подтверждение длины доступно для черновиков MyFinish.")
-            actual_winner = replace(winner, distance_m=distance_m) if distance_m is not None else winner
             directly_matched = [
                 draft for draft in selected_drafts
                 if draft is winner
-                or (_event_match(winner.event, draft.event) and _race_match(actual_winner, draft))
+                or (_event_match(winner.event, draft.event) and _race_match(winner, draft))
             ]
             if directly_matched:
-                decisions.append((group, winner, directly_matched, distance_m))
+                decisions.append((group, winner, directly_matched))
     return decisions
 
 
 def _reject_superseded_drafts(connection, decisions, drafts):
-    for _, _, selected, _ in decisions:
+    for _, _, selected in decisions:
         for draft in selected:
             draft_row = drafts[draft.event.draft_id]
             newer = connection.execute(
@@ -87,26 +103,25 @@ def _reject_superseded_drafts(connection, decisions, drafts):
 
 
 def _save_winners(connection, decisions, drafts):
-    winners, race_decisions = defaultdict(dict), defaultdict(set)
-    for _, winner, selected, distance_m in decisions:
+    winners, race_decisions = defaultdict(set), defaultdict(set)
+    for _, winner, selected in decisions:
         if winner.event.draft_id is not None:
-            winners[winner.event.draft_id][winner.external_id] = distance_m
+            winners[winner.event.draft_id].add(winner.external_id)
         for draft in selected:
             race_decisions[draft.event.draft_id].add(draft.external_id)
-    for draft_id, distances in winners.items():
+    for draft_id, race_ids in winners.items():
         draft = drafts[draft_id]
         event = draft["payload"]
-        if any(meters is not None for meters in distances.values()):
-            races = []
-            for item in event["races"]:
-                race = item["race"]
-                meters = distances.get(str(race["external_id"]))
-                races.append({**item, "race": {**race, "distance_km": meters / 1000}} if meters is not None else item)
-            event = {**event, "races": races}
+        if draft["source"] == "myfinish":
+            event = {**event, "races": [
+                {**item, "race": {**item["race"], "distance_km": item["race"]["confirmed_distance_m"] / 1000}}
+                if str(item["race"]["external_id"]) in race_ids else item
+                for item in event["races"]
+            ]}
         resolved_keys = draft["resolved_races"].keys() | race_decisions[draft_id]
         save_event(
             connection, draft["source_id"], event,
-            selected_race_ids=set(distances),
+            selected_race_ids=race_ids,
             defer_event_update=len(resolved_keys) < len(event["races"]), reconcile=False,
         )
 
@@ -157,9 +172,8 @@ def _publish_choices(connection, decisions, drafts, job_id, user_id):
     affected_sports = set()
     today = date.today()
     period_start = today - timedelta(days=RATING_PERIOD_DAYS)
-    for group, winner, selected, distance_m in decisions:
+    for group, winner, selected in decisions:
         race_id, event_id = _winner_ids(connection, winner)
-        actual_winner = replace(winner, distance_m=distance_m) if distance_m is not None else winner
         reactivated = connection.execute(
             """UPDATE race SET superseded_by_race_id=NULL
                WHERE id=%s AND superseded_by_race_id IS NOT NULL""",
@@ -168,7 +182,7 @@ def _publish_choices(connection, decisions, drafts, job_id, user_id):
         prior = {
             protocol.race_id for protocol in group.protocols + group.replaced_versions
             if protocol.race_id is not None and protocol.race_id != race_id and not protocol.event.planned
-            and _event_match(winner.event, protocol.event) and _race_match(actual_winner, protocol)
+            and _event_match(winner.event, protocol.event) and _race_match(winner, protocol)
         }
         superseded = connection.execute(
             """UPDATE race SET superseded_by_race_id=%s
@@ -202,8 +216,6 @@ def _publish_choices(connection, decisions, drafts, job_id, user_id):
             }
         audit.append({"race_key": group.key, "protocol_key": winner.key, "race_id": race_id,
                       "superseded_race_ids": sorted(prior), "draft_ids": [p.event.draft_id for p in selected]})
-        if distance_m is not None:
-            audit[-1]["confirmed_distance_m"] = distance_m
 
     version_id = None
     if affected_sports:
@@ -226,15 +238,11 @@ def _publish_choices(connection, decisions, drafts, job_id, user_id):
 
 
 def approve_job(connection, job_id, draft_ids, resolutions, preview_revision, *, user_id=None):
-    requested = {item["race_key"]: item for item in resolutions}
+    requested = {item["race_key"]: item["protocol_key"] for item in resolutions}
     if len(requested) != len(resolutions) or not draft_ids:
         raise ValueError("Выбери черновики и укажи один протокол для каждой спорной дистанции.")
     selected = set(draft_ids)
-    choices = {key: item["protocol_key"] for key, item in requested.items()}
-    lengths = {key: item["confirmed_distance_m"] for key, item in requested.items()
-               if item.get("confirmed_distance_m") is not None}
-    request_data = (preview_revision, sorted(selected), choices)
-    request_key = fingerprint((*request_data, lengths) if lengths else request_data)
+    request_key = fingerprint((preview_revision, sorted(selected), requested))
     connection.execute("SELECT pg_advisory_xact_lock(hashtextextended('collection:publication', 0))")
     batch = connection.execute(
         "SELECT publication_status FROM bulk_batch WHERE id=%s FOR UPDATE", (job_id,),

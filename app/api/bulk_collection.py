@@ -9,7 +9,12 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.api.auth import AdminDep
 from app.modules.bulk_collection.approval import BulkConflict, BulkPublicationFailed
 from app.modules.bulk_collection.collection import EVENT_CODE_PATTERN, create_batch, list_batches, list_sources
-from app.modules.bulk_collection.publication_service import BulkBatchNotFound, publish_batch, read_batch
+from app.modules.bulk_collection.publication_service import (
+    BulkBatchNotFound,
+    confirm_batch_distance,
+    publish_batch,
+    read_batch,
+)
 from app.pipeline.sources import SourceCode
 
 router = APIRouter(prefix="/admin/collection", tags=["admin-collection"])
@@ -125,7 +130,13 @@ class RaceResolution(BaseModel):
     model_config = ConfigDict(extra="forbid")
     race_key: str = Field(min_length=1, max_length=500)
     protocol_key: str = Field(min_length=1, max_length=500)
-    confirmed_distance_m: int | None = Field(default=None, strict=True, gt=0, le=2_147_483_647)
+
+
+class DistanceConfirmation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    protocol_key: str = Field(min_length=1, max_length=500)
+    distance_m: int = Field(strict=True, gt=0, le=2_147_483_647)
+    preview_revision: str = Field(min_length=1, max_length=200)
 
 
 class ApprovalRequest(BaseModel):
@@ -174,7 +185,7 @@ async def approve_batch(batch_id: int, body: ApprovalRequest, admin: AdminDep):
     try:
         return await asyncio.to_thread(
             publish_batch, batch_id, body.draft_ids,
-            [resolution.model_dump(exclude_none=True) for resolution in body.resolutions],
+            [resolution.model_dump() for resolution in body.resolutions],
             body.preview_revision, admin.id,
         )
     except BulkBatchNotFound as exc:
@@ -183,5 +194,19 @@ async def approve_batch(batch_id: int, body: ApprovalRequest, admin: AdminDep):
         raise HTTPException(409, str(exc)) from exc
     except BulkPublicationFailed as exc:
         raise HTTPException(500, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.post("/batches/{batch_id}/confirm-distance", status_code=204)
+async def confirm_protocol_distance(batch_id: int, body: DistanceConfirmation, admin: AdminDep):
+    try:
+        await asyncio.to_thread(
+            confirm_batch_distance, batch_id, body.protocol_key, body.distance_m, body.preview_revision, admin.id,
+        )
+    except BulkBatchNotFound as exc:
+        raise HTTPException(404, "Collection batch not found") from exc
+    except BulkConflict as exc:
+        raise HTTPException(409, str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc

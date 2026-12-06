@@ -3,7 +3,7 @@
 import psycopg
 
 from app.config import DATABASE_URL, normalize_postgres_url
-from app.modules.bulk_collection.approval import BulkPublicationFailed, approve_job, preview_job
+from app.modules.bulk_collection.approval import BulkPublicationFailed, approve_job, confirm_distance, preview_job
 
 
 class BulkBatchNotFound(Exception):
@@ -30,8 +30,7 @@ def read_batch(batch_id: int) -> dict:
 
 
 def publish_batch(
-    batch_id: int, draft_ids: list[int], resolutions: list[dict[str, str | int]],
-    preview_revision: str, user_id: int | None,
+    batch_id: int, draft_ids: list[int], resolutions: list[dict[str, str]], preview_revision: str, user_id: int | None,
 ) -> dict:
     with psycopg.connect(normalize_postgres_url(DATABASE_URL)) as conn:
         if conn.execute("SELECT 1 FROM bulk_batch WHERE id = %s", (batch_id,)).fetchone() is None:
@@ -42,3 +41,13 @@ def publish_batch(
             # The publication rolled back to its savepoint. Preserve the operator-facing error.
             conn.commit()
             raise
+
+
+def confirm_batch_distance(
+    batch_id: int, protocol_key: str, distance_m: int, preview_revision: str, user_id: int,
+) -> None:
+    with psycopg.connect(normalize_postgres_url(DATABASE_URL)) as conn:
+        try:
+            confirm_distance(conn, batch_id, protocol_key, distance_m, preview_revision, user_id)
+        except KeyError as exc:
+            raise BulkBatchNotFound from exc

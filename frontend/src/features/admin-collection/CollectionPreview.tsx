@@ -2,7 +2,7 @@ import { ApiError } from '@/shared/api';
 import { countLabel, dateRu, decimal, integer, safeHref, sportTitle } from '@/shared/lib';
 import { Button, Checkbox } from '@/shared/ui';
 import { useMutation } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { collectionApi, type CollectionBatch, type CollectionProtocol, type CollectionRace } from './api';
 import styles from './AdminCollectionView.module.css';
 
@@ -20,6 +20,47 @@ function distance(meters: number | null | undefined) {
   if (meters == null) return null;
   if (meters < 1_000) return `${integer(meters)} м`;
   return `${decimal(meters / 1_000, 3)} км`;
+}
+
+function DistanceField({
+  onConfirm,
+  initialDistance,
+}: {
+  onConfirm: (meters: number) => void;
+  initialDistance: number | null;
+}): React.JSX.Element {
+  const id = useId();
+  const [value, setValue] = useState(initialDistance === null ? '' : String(initialDistance));
+  const meters = Number(value);
+  const maxMeters = 2_147_483_647;
+  const valid = Number.isInteger(meters) && meters >= 1 && meters <= maxMeters;
+  return (
+    <div className={styles.stack}>
+      <label className="field" htmlFor={id}>
+        Длина MyFinish, м
+        <input
+          className="input"
+          id={id}
+          type="number"
+          min={1}
+          max={maxMeters}
+          step={1}
+          value={value}
+          aria-describedby={`${id}-hint`}
+          aria-invalid={value !== '' && !valid}
+          onChange={(event) => setValue(event.target.value)}
+        />
+      </label>
+      <p className="small muted" id={`${id}-hint`}>
+        {value !== '' && !valid
+          ? 'Введи целое число метров от 1 до 2 147 483 647.'
+          : 'Укажи подтверждённую длину. Предпросмотр обновится перед утверждением.'}
+      </p>
+      <Button disabled={!valid || meters === initialDistance} onClick={() => onConfirm(meters)}>
+        Подтвердить длину
+      </Button>
+    </div>
+  );
 }
 
 function ProtocolVersion({
@@ -68,19 +109,17 @@ function ProtocolVersion({
 function RaceVersions({
   race,
   choice,
-  confirmedDistance,
   disabled,
   sourceLabel,
   onChoice,
-  onDistance,
+  onConfirmDistance,
 }: {
   race: CollectionRace;
   choice: string | undefined;
-  confirmedDistance: string | undefined;
   disabled: boolean;
   sourceLabel: (source: string) => string;
   onChoice: (key: string | undefined) => void;
-  onDistance: (value: string) => void;
+  onConfirmDistance: (protocolKey: string, meters: number) => void;
 }): React.JSX.Element {
   const name = [race.label, distance(race.distance_m), sportTitle(race.sport), race.relay && 'Эстафета']
     .filter(Boolean)
@@ -88,9 +127,7 @@ function RaceVersions({
   const count = race.protocols.find(({ key }) => key === choice)?.participants ?? race.participants;
   const conflicted = Boolean(race.warning);
   const radioGroup = `protocol-${race.key}`;
-  const selectedProtocol = race.protocols.find(
-    ({ key }) => key === (choice ?? (!conflicted ? race.preferred_protocol_key : undefined)),
-  );
+  const needsDistance = race.protocols.some((protocol) => protocol.requires_distance_confirmation);
 
   return (
     <li>
@@ -100,7 +137,7 @@ function RaceVersions({
       </div>
       <details className={styles.protocols}>
         <summary className={conflicted ? styles.warning : undefined}>
-          {conflicted ? 'Возможный дубль' : 'Исходные протоколы'}
+          {conflicted ? 'Возможный дубль' : needsDistance ? 'Подтверди длину MyFinish' : 'Исходные протоколы'}
           {conflicted &&
             race.protocols.some(({ published }) => published) &&
             ' · Есть опубликованный протокол'}
@@ -119,6 +156,13 @@ function RaceVersions({
                     label={label}
                     preferred={protocol.key === race.preferred_protocol_key}
                   />
+                  {protocol.source === 'myfinish' && protocol.draft_id !== null && (
+                    <DistanceField
+                      key={protocol.distance_m}
+                      initialDistance={protocol.distance_m}
+                      onConfirm={(meters) => onConfirmDistance(protocol.key, meters)}
+                    />
+                  )}
                   {conflicted && !protocol.planned && (
                     <label className={styles.choice}>
                       <input
@@ -147,21 +191,6 @@ function RaceVersions({
           )}
         </fieldset>
       </details>
-      {selectedProtocol?.requires_distance_confirmation && (
-        <label className={`field ${styles.inlineField}`}>
-          <span>Подтверждённая длина MyFinish, м</span>
-          <input
-            className="input"
-            type="number"
-            min="1"
-            max="2147483647"
-            step="1"
-            value={confirmedDistance ?? ''}
-            disabled={disabled}
-            onChange={(event) => onDistance(event.target.value)}
-          />
-        </label>
-      )}
     </li>
   );
 }
@@ -181,44 +210,42 @@ export function CollectionPreview({
 }): React.JSX.Element {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [choices, setChoices] = useState<Record<string, { key: string; options: string } | undefined>>({});
-  const [lengths, setLengths] = useState<Record<string, { value: string; revision: string }>>({});
   const choiceFor = (race: CollectionRace) => {
     const choice = choices[race.key];
     return choice && choice.options === reviewOptions(race) ? choice.key : undefined;
   };
-  const protocolFor = (race: CollectionRace) =>
-    race.protocols.find(
-      ({ key }) => key === (choiceFor(race) ?? (!race.warning ? race.preferred_protocol_key : undefined)),
-    );
-  const enteredLength = (race: CollectionRace) => {
-    const protocol = protocolFor(race);
-    const length = protocol && lengths[protocol.key];
-    return length?.revision === batch.preview_revision ? length.value : undefined;
-  };
-  const validLength = (race: CollectionRace) => {
-    const value = Number(enteredLength(race));
-    return Number.isInteger(value) && value > 0 && value <= 2147483647 ? value : undefined;
+  const publicationProtocol = (race: CollectionRace) => {
+    const key = race.warning ? choiceFor(race) : race.preferred_protocol_key;
+    return race.protocols.find((protocol) => protocol.key === key);
   };
   const canPublishRace = (race: CollectionRace) => {
-    const protocol = protocolFor(race);
-    return Boolean(protocol && (!protocol.requires_distance_confirmation || validLength(race) !== undefined));
+    const protocol = publicationProtocol(race);
+    return protocol !== undefined && !protocol.requires_distance_confirmation;
   };
   const availableEvents = batch.events.filter(({ races }) => races.some(canPublishRace));
   const selectedEvents = availableEvents.filter(({ key }) => selected.has(key));
+  const confirmDistance = useMutation({
+    mutationFn: ({ protocolKey, meters }: { protocolKey: string; meters: number }) =>
+      collectionApi.confirmDistance(batch.id, {
+        protocol_key: protocolKey,
+        distance_m: meters,
+        preview_revision: batch.preview_revision,
+      }),
+    onSuccess: onUpdate,
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 409) return onUpdate();
+    },
+  });
   const approve = useMutation({
     mutationFn: () =>
       collectionApi.approve(batch.id, {
         draft_ids: Array.from(new Set(selectedEvents.flatMap(({ draft_ids }) => draft_ids))),
         resolutions: selectedEvents.flatMap(({ races }) =>
           races.flatMap((race) => {
-            const protocol = protocolFor(race);
-            if (!protocol || !canPublishRace(race)) return [];
-            if (protocol.requires_distance_confirmation) {
-              return [
-                { race_key: race.key, protocol_key: protocol.key, confirmed_distance_m: validLength(race) },
-              ];
-            }
-            return race.warning ? [{ race_key: race.key, protocol_key: protocol.key }] : [];
+            const choice = choiceFor(race);
+            return race.warning && choice && canPublishRace(race)
+              ? [{ race_key: race.key, protocol_key: choice }]
+              : [];
           }),
         ),
         preview_revision: batch.preview_revision,
@@ -226,17 +253,16 @@ export function CollectionPreview({
     onSuccess: () => {
       setSelected(new Set());
       setChoices({});
-      setLengths({});
       return onUpdate();
     },
     onError: (error) => {
       if (error instanceof ApiError && error.status === 409) {
         setChoices({});
-        setLengths({});
       }
       return onUpdate();
     },
   });
+  const pending = approve.isPending || confirmDistance.isPending;
   const [statusLabel, statusTone] = publicationStatus[batch.publication_status] ?? [
     'Публикация ожидается',
     'muted',
@@ -264,6 +290,11 @@ export function CollectionPreview({
             : approve.error.message}
         </p>
       )}
+      {confirmDistance.error && (
+        <p role="alert" className={styles.error}>
+          {confirmDistance.error.message}
+        </p>
+      )}
       {approve.data && (
         <p className="small muted" role="status">
           Опубликованные дистанции: {approve.data.published_races}. Черновики, ожидающие решения:{' '}
@@ -283,7 +314,7 @@ export function CollectionPreview({
                     <Checkbox
                       className={styles.choice}
                       checked={available && selected.has(event.key)}
-                      disabled={!available || approve.isPending}
+                      disabled={!available || pending}
                       onChange={({ target: { checked } }) => {
                         setSelected((previous) => {
                           const next = new Set(previous);
@@ -315,8 +346,7 @@ export function CollectionPreview({
                         key={race.key}
                         race={race}
                         choice={choiceFor(race)}
-                        confirmedDistance={enteredLength(race)}
-                        disabled={approve.isPending}
+                        disabled={pending}
                         sourceLabel={sourceLabel}
                         onChoice={(key) =>
                           setChoices((previous) => ({
@@ -324,15 +354,9 @@ export function CollectionPreview({
                             [race.key]: key ? { key, options: reviewOptions(race) } : undefined,
                           }))
                         }
-                        onDistance={(value) => {
-                          const protocol = protocolFor(race);
-                          if (protocol) {
-                            setLengths((previous) => ({
-                              ...previous,
-                              [protocol.key]: { value, revision: batch.preview_revision },
-                            }));
-                          }
-                        }}
+                        onConfirmDistance={(protocolKey, meters) =>
+                          confirmDistance.mutate({ protocolKey, meters })
+                        }
                       />
                     ))}
                   </ul>
@@ -343,7 +367,7 @@ export function CollectionPreview({
           <Button
             variant="primary"
             className={styles.action}
-            disabled={selectedEvents.length === 0 || approve.isPending}
+            disabled={selectedEvents.length === 0 || pending}
             onClick={() => approve.mutate()}
           >
             Утвердить выбранное
