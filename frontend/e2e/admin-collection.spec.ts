@@ -155,15 +155,16 @@ test('запускает сбор, восстанавливает предпро
   });
 
   await page.goto('/events');
+  await page.getByRole('button', { name: 'Админ', exact: true }).click();
   await page.getByRole('link', { name: 'Обновление данных' }).click();
   await expect(page.getByRole('checkbox', { name: 'RussiaRunning' })).toBeChecked();
   await expect(page.getByRole('checkbox', { name: 'Results.Zone' })).toBeChecked();
   await expect(page.getByRole('checkbox', { name: 'Grom' })).toBeChecked();
-  await expect(page.getByText('Автопоиск недоступен · нужен код старта', { exact: true })).toHaveCount(2);
+  await expect(page.getByText('Нужен код', { exact: true })).toHaveCount(2);
   await page.getByRole('checkbox', { name: 'Grom' }).uncheck();
   await page.getByText('Указать известные коды стартов').click();
   await page.getByLabel('Коды стартов · Results.Zone').fill('fall-2026, fall-2026');
-  await expect(page.getByText('Автопоиск недоступен · сбор по коду старта', { exact: true })).toBeVisible();
+  await expect(page.getByText('По коду', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Обновить данные', exact: true }).click();
   await expect(page).toHaveURL(/batch=9/);
   await expect(page.getByText('В работе', { exact: true }).first()).toBeVisible();

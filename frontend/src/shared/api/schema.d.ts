@@ -3059,6 +3059,11 @@ export interface components {
             published: boolean;
             /** Planned */
             planned: boolean;
+            /**
+             * Requires Distance Confirmation
+             * @default false
+             */
+            requires_distance_confirmation: boolean;
         };
         /** QueueStatus */
         QueueStatus: {
@@ -3200,6 +3205,8 @@ export interface components {
             race_key: string;
             /** Protocol Key */
             protocol_key: string;
+            /** Confirmed Distance M */
+            confirmed_distance_m?: number | null;
         };
         /**
          * RatingBreakdown

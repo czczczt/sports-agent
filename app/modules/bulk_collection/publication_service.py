@@ -30,7 +30,8 @@ def read_batch(batch_id: int) -> dict:
 
 
 def publish_batch(
-    batch_id: int, draft_ids: list[int], resolutions: list[dict[str, str]], preview_revision: str, user_id: int | None,
+    batch_id: int, draft_ids: list[int], resolutions: list[dict[str, str | int]],
+    preview_revision: str, user_id: int | None,
 ) -> dict:
     with psycopg.connect(normalize_postgres_url(DATABASE_URL)) as conn:
         if conn.execute("SELECT 1 FROM bulk_batch WHERE id = %s", (batch_id,)).fetchone() is None:

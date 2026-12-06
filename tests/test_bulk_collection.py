@@ -33,7 +33,8 @@ def test_bulk_collection_source_catalog_is_admin_only(bulk_client):
 
 
 def _protocol(source, code, title, seconds, *, canonical_url=None):
-    site = {"resultszone": "https://results.zone", "probeg": "https://probeg.org", "grom": "https://grom.place"}
+    site = {"resultszone": "https://results.zone", "probeg": "https://probeg.org", "grom": "https://grom.place",
+            "myfinish": "https://new.myfinish.info"}
     url = f"{site[source]}/{code}"
     return {
         "competition": {
@@ -98,23 +99,63 @@ def _bulk_batch(client, url, sources, starts):
     return response.json()
 
 
+def test_myfinish_requires_admin_distance_before_publication(bulk_client, migrated_url, monkeypatch):
+    import psycopg
+
+    from app.modules.bulk_collection import collection
+
+    payload = _protocol("myfinish", "9523", "Контрольный забег MyFinish", [1200, 1300])
+    monkeypatch.setattr(collection, "fetch_event", lambda *_: payload)
+    batch = _bulk_batch(bulk_client, migrated_url, ["myfinish"], [("myfinish", "9523")])
+    event = batch["events"][0]
+    race = event["races"][0]
+    assert race["protocols"][0]["requires_distance_confirmation"]
+    url = f"{BASE}/batches/{batch['id']}/approve"
+    body = {"draft_ids": event["draft_ids"], "preview_revision": batch["preview_revision"]}
+    resolution = {"race_key": race["key"], "protocol_key": race["preferred_protocol_key"]}
+
+    response = bulk_client.post(url, json=body)
+    assert response.status_code == 200 and response.json()["published_races"] == 0
+    response = bulk_client.post(url, json={**body, "resolutions": [resolution]})
+    assert response.status_code == 422
+    with psycopg.connect(migrated_url) as conn:
+        assert conn.execute("SELECT count(*) FROM race").fetchone()[0] == 0
+
+    approval = {**body, "resolutions": [{**resolution, "confirmed_distance_m": 5712}]}
+    response = bulk_client.post(url, json=approval)
+    assert response.status_code == 200, response.text
+    assert response.json()["published_races"] == 1
+    assert bulk_client.post(url, json=approval).json() == response.json()
+    with psycopg.connect(migrated_url) as conn:
+        assert conn.execute("SELECT distance_m FROM race").fetchone()[0] == 5712
+        assert conn.execute(
+            "SELECT diff->'decisions'->0->>'confirmed_distance_m' FROM audit_log "
+            "WHERE action='approve_bulk_protocols'"
+        ).fetchone()[0] == "5712"
+        assert conn.execute("SELECT payload->'races'->0->'race'->>'distance_km' FROM bulk_draft").fetchone()[0] == "5.0"
+
+
 def test_bulk_collection_shows_one_official_competition_before_approval(bulk_client, migrated_url, monkeypatch):
     from app.modules.bulk_collection import collection
 
+    official_times = list(range(1200, 1500))
+    mirror_times = official_times[:298]
+
     def external(source, event_code):
         if source == "resultszone":
-            return _protocol(source, event_code, "Летний тестовый забег", [1200, 1300])
-        return _protocol(source, event_code, "Летний тестовый забег", [1200],
+            return _protocol(source, event_code, "Летний тестовый забег", official_times)
+        return _protocol(source, event_code, "Летний тестовый забег", mirror_times,
                          canonical_url="https://results.zone/official")
 
     monkeypatch.setattr(collection, "fetch_event", external)
     batch = _bulk_batch(bulk_client, migrated_url, ["resultszone", "probeg", "toplist"],
                         [("resultszone", "official"), ("probeg", "mirror")])
     [event] = batch["events"]
-    assert event["participants"] == 2
+    assert event["participants"] == 300
     assert event["source"] == "resultszone"
     [race] = event["races"]
     assert not race["warning"] and len(race["protocols"]) == 2
+    assert {p["source"]: p["participants"] for p in race["protocols"]} == {"resultszone": 300, "probeg": 298}
     assert bulk_client.get("/api/events").json() == []
 
     path = f"{BASE}/batches/{batch['id']}/approve"
@@ -127,7 +168,14 @@ def test_bulk_collection_shows_one_official_competition_before_approval(bulk_cli
     [published] = bulk_client.get("/api/events").json()
     [race] = published["races"]
     assert published["source_name"] == "resultszone"
-    assert len(bulk_client.get(f"/api/races/{race['id']}/results").json()) == 2
+    assert len(bulk_client.get(f"/api/races/{race['id']}/results?limit=500").json()) == 300
+
+    mirror_times.append(1498)
+    refresh = _bulk_batch(bulk_client, migrated_url, ["probeg"], [("probeg", "mirror")])
+    [updated_event] = refresh["events"]
+    assert updated_event["participants"] == 300
+    assert not updated_event["is_new"]
+    assert not refresh["drafts"][0]["is_new"]
 
 
 def test_bulk_collection_defers_conflict_and_publishes_other_competition(bulk_client, migrated_url, monkeypatch):

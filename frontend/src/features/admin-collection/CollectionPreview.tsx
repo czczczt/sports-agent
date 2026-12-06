@@ -68,15 +68,19 @@ function ProtocolVersion({
 function RaceVersions({
   race,
   choice,
+  confirmedDistance,
   disabled,
   sourceLabel,
   onChoice,
+  onDistance,
 }: {
   race: CollectionRace;
   choice: string | undefined;
+  confirmedDistance: string | undefined;
   disabled: boolean;
   sourceLabel: (source: string) => string;
   onChoice: (key: string | undefined) => void;
+  onDistance: (value: string) => void;
 }): React.JSX.Element {
   const name = [race.label, distance(race.distance_m), sportTitle(race.sport), race.relay && 'Эстафета']
     .filter(Boolean)
@@ -84,6 +88,9 @@ function RaceVersions({
   const count = race.protocols.find(({ key }) => key === choice)?.participants ?? race.participants;
   const conflicted = Boolean(race.warning);
   const radioGroup = `protocol-${race.key}`;
+  const selectedProtocol = race.protocols.find(
+    ({ key }) => key === (choice ?? (!conflicted ? race.preferred_protocol_key : undefined)),
+  );
 
   return (
     <li>
@@ -140,6 +147,21 @@ function RaceVersions({
           )}
         </fieldset>
       </details>
+      {selectedProtocol?.requires_distance_confirmation && (
+        <label className={`field ${styles.inlineField}`}>
+          <span>Подтверждённая длина MyFinish, м</span>
+          <input
+            className="input"
+            type="number"
+            min="1"
+            max="2147483647"
+            step="1"
+            value={confirmedDistance ?? ''}
+            disabled={disabled}
+            onChange={(event) => onDistance(event.target.value)}
+          />
+        </label>
+      )}
     </li>
   );
 }
@@ -159,11 +181,28 @@ export function CollectionPreview({
 }): React.JSX.Element {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [choices, setChoices] = useState<Record<string, { key: string; options: string } | undefined>>({});
+  const [lengths, setLengths] = useState<Record<string, { value: string; revision: string }>>({});
   const choiceFor = (race: CollectionRace) => {
     const choice = choices[race.key];
     return choice && choice.options === reviewOptions(race) ? choice.key : undefined;
   };
-  const canPublishRace = (race: CollectionRace) => !race.warning || choiceFor(race) !== undefined;
+  const protocolFor = (race: CollectionRace) =>
+    race.protocols.find(
+      ({ key }) => key === (choiceFor(race) ?? (!race.warning ? race.preferred_protocol_key : undefined)),
+    );
+  const enteredLength = (race: CollectionRace) => {
+    const protocol = protocolFor(race);
+    const length = protocol && lengths[protocol.key];
+    return length?.revision === batch.preview_revision ? length.value : undefined;
+  };
+  const validLength = (race: CollectionRace) => {
+    const value = Number(enteredLength(race));
+    return Number.isInteger(value) && value > 0 && value <= 2147483647 ? value : undefined;
+  };
+  const canPublishRace = (race: CollectionRace) => {
+    const protocol = protocolFor(race);
+    return Boolean(protocol && (!protocol.requires_distance_confirmation || validLength(race) !== undefined));
+  };
   const availableEvents = batch.events.filter(({ races }) => races.some(canPublishRace));
   const selectedEvents = availableEvents.filter(({ key }) => selected.has(key));
   const approve = useMutation({
@@ -172,8 +211,14 @@ export function CollectionPreview({
         draft_ids: Array.from(new Set(selectedEvents.flatMap(({ draft_ids }) => draft_ids))),
         resolutions: selectedEvents.flatMap(({ races }) =>
           races.flatMap((race) => {
-            const choice = choiceFor(race);
-            return race.warning && choice ? [{ race_key: race.key, protocol_key: choice }] : [];
+            const protocol = protocolFor(race);
+            if (!protocol || !canPublishRace(race)) return [];
+            if (protocol.requires_distance_confirmation) {
+              return [
+                { race_key: race.key, protocol_key: protocol.key, confirmed_distance_m: validLength(race) },
+              ];
+            }
+            return race.warning ? [{ race_key: race.key, protocol_key: protocol.key }] : [];
           }),
         ),
         preview_revision: batch.preview_revision,
@@ -181,11 +226,13 @@ export function CollectionPreview({
     onSuccess: () => {
       setSelected(new Set());
       setChoices({});
+      setLengths({});
       return onUpdate();
     },
     onError: (error) => {
       if (error instanceof ApiError && error.status === 409) {
         setChoices({});
+        setLengths({});
       }
       return onUpdate();
     },
@@ -268,6 +315,7 @@ export function CollectionPreview({
                         key={race.key}
                         race={race}
                         choice={choiceFor(race)}
+                        confirmedDistance={enteredLength(race)}
                         disabled={approve.isPending}
                         sourceLabel={sourceLabel}
                         onChoice={(key) =>
@@ -276,6 +324,15 @@ export function CollectionPreview({
                             [race.key]: key ? { key, options: reviewOptions(race) } : undefined,
                           }))
                         }
+                        onDistance={(value) => {
+                          const protocol = protocolFor(race);
+                          if (protocol) {
+                            setLengths((previous) => ({
+                              ...previous,
+                              [protocol.key]: { value, revision: batch.preview_revision },
+                            }));
+                          }
+                        }}
                       />
                     ))}
                   </ul>

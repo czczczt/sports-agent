@@ -11543,6 +11543,11 @@
           "planned": {
             "type": "boolean",
             "title": "Planned"
+          },
+          "requires_distance_confirmation": {
+            "type": "boolean",
+            "title": "Requires Distance Confirmation",
+            "default": false
           }
         },
         "type": "object",
@@ -12144,6 +12149,19 @@
             "maxLength": 500,
             "minLength": 1,
             "title": "Protocol Key"
+          },
+          "confirmed_distance_m": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed Distance M"
           }
         },
         "additionalProperties": false,

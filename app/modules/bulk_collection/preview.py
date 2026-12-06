@@ -11,6 +11,7 @@ from psycopg.rows import dict_row
 
 from app.core.names import norm_name
 from app.pipeline.duplicates import AGGREGATORS
+from app.pipeline.sources import SourceCode
 from parser_running.normalize import km_to_m
 
 
@@ -57,6 +58,10 @@ class Protocol:
     def key(self):
         return f"{self.event.key}:{self.external_id}"
 
+    @property
+    def requires_distance_confirmation(self):
+        return self.event.source == SourceCode.myfinish and self.event.draft_id is not None
+
     def preview(self):
         event = self.event
         return {
@@ -66,6 +71,7 @@ class Protocol:
             "distance_m": self.distance_m, "sport": self.sport, "relay": self.relay,
             "participants": self.participants, "is_final": self.final,
             "published": event.competition_id is not None, "planned": event.planned,
+            "requires_distance_confirmation": self.requires_distance_confirmation,
         }
 
 
@@ -398,17 +404,9 @@ def build_preview(connection, job_id):
         drafts, draft_events = _drafts(cursor, job_id)
         published, revisions = _published(cursor, draft_events)
     published_identities = {event.identity for event in published.values()}
-    draft_summaries = []
-    for draft in drafts:
-        summary = {key: draft[key] for key in ("id", "source", "event_code", "status", "error")}
-        summary.update(draft["summary"] or {})
-        if event := draft_events.get(draft["id"]):
-            summary.update(
-                title=event.title, date=event.date.isoformat(), city=event.city,
-                participants=sum(len(item["rows"]) for item in draft["payload"]["races"]),
-                is_new=event.identity not in published_identities,
-            )
-        draft_summaries.append(summary)
+    updated_draft_ids = {
+        draft_id for draft_id, event in draft_events.items() if event.identity in published_identities
+    }
 
     events = {event.key: event for event in draft_events.values() if event.races}
     events.update((event.key, event) for event in published.values())
@@ -425,6 +423,13 @@ def build_preview(connection, job_id):
             continue
         groups.update((group.key, group) for group in race_groups)
         ids = sorted({p.event.draft_id for group in race_groups for p in group.drafts})
+        updated_draft_ids.update(
+            draft.event.draft_id
+            for group in race_groups
+            if group.warning is None
+            and any(p.event.competition_id is not None and not p.event.planned for p in group.protocols)
+            for draft in group.drafts
+        )
         representative = min(
             (group.preferred or group.drafts[0] for group in race_groups),
             key=lambda p: _preference(p, [q for group in race_groups for q in group.protocols]),
@@ -434,9 +439,21 @@ def build_preview(connection, job_id):
             "date": representative.date.isoformat() if representative.date else None,
             "city": representative.city, "source": representative.source,
             "participants": sum((group.preferred or group.drafts[0]).participants for group in race_groups),
-            "is_new": all(draft_events[key].identity not in published_identities for key in ids),
+            "is_new": updated_draft_ids.isdisjoint(ids),
             "races": [group.preview() for group in race_groups],
         })
+
+    draft_summaries = []
+    for draft in drafts:
+        summary = {key: draft[key] for key in ("id", "source", "event_code", "status", "error")}
+        summary.update(draft["summary"] or {})
+        if event := draft_events.get(draft["id"]):
+            summary.update(
+                title=event.title, date=event.date.isoformat(), city=event.city,
+                participants=sum(len(item["rows"]) for item in draft["payload"]["races"]),
+                is_new=draft["id"] not in updated_draft_ids,
+            )
+        draft_summaries.append(summary)
 
     preview = {
         **batch, "drafts": draft_summaries, "events": result_events,

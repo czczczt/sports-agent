@@ -75,6 +75,8 @@ async def collect_event(run_id: int, *, final_attempt: bool = True) -> dict:
             await repo.phase(run_id, 'fetching')
             event = await asyncio.to_thread(fetch_event, run['source'], run['event_code'])
             validate_event(event)
+            if run['source'] == 'myfinish':
+                raise PilotRejected('Подтверди длину дистанции MyFinish в предпросмотре массового сбора.')
             await repo.phase(run_id, 'publishing')
             phase = 'publishing'
             write = asyncio.create_task(asyncio.to_thread(_save_and_publish, run_id, run['source_id'], event))

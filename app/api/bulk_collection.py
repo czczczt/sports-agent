@@ -84,6 +84,7 @@ class ProtocolSummary(BaseModel):
     is_final: bool | None
     published: bool
     planned: bool
+    requires_distance_confirmation: bool = False
 
 
 class RacePreview(BaseModel):
@@ -124,6 +125,7 @@ class RaceResolution(BaseModel):
     model_config = ConfigDict(extra="forbid")
     race_key: str = Field(min_length=1, max_length=500)
     protocol_key: str = Field(min_length=1, max_length=500)
+    confirmed_distance_m: int | None = Field(default=None, strict=True, gt=0, le=2_147_483_647)
 
 
 class ApprovalRequest(BaseModel):
@@ -171,7 +173,8 @@ async def get_batch(batch_id: int, _: AdminDep):
 async def approve_batch(batch_id: int, body: ApprovalRequest, admin: AdminDep):
     try:
         return await asyncio.to_thread(
-            publish_batch, batch_id, body.draft_ids, [resolution.model_dump() for resolution in body.resolutions],
+            publish_batch, batch_id, body.draft_ids,
+            [resolution.model_dump(exclude_none=True) for resolution in body.resolutions],
             body.preview_revision, admin.id,
         )
     except BulkBatchNotFound as exc:
