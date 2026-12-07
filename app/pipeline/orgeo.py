@@ -59,7 +59,7 @@ def _get(session: requests.Session, path: str, *, stream: bool = False) -> reque
     return response
 
 
-def _official_paths(page: BeautifulSoup, event_id: str) -> list[str]:
+def _attachment_paths(page: BeautifulSoup, event_id: str, labels: set[str]) -> list[str]:
     pattern = rf"/files/event/file/{event_id}_[a-f0-9]{{10}}\.[a-z0-9]+"
     return list(
         dict.fromkeys(
@@ -67,7 +67,7 @@ def _official_paths(page: BeautifulSoup, event_id: str) -> list[str]:
             for link in page.find_all("a", href=True)
             if isinstance(link["href"], str)
             and re.fullmatch(pattern, link["href"], re.I)
-            and " ".join(link.stripped_strings).casefold() in {"официальные результаты", "итоговый протокол"}
+            and " ".join(link.stripped_strings).casefold() in labels
         )
     )
 
@@ -146,7 +146,7 @@ def fetch_event(event_code: str) -> dict[str, object]:
         if event_code.isascii() and event_code.isdecimal() and event_code != event_id:
             raise PilotRejected(f"Orgeo event identity could not be verified; {MANUAL}")
         soup = BeautifulSoup(html, "html.parser")
-        paths = _official_paths(soup, event_id)
+        paths = _attachment_paths(soup, event_id, {"официальные результаты", "итоговый протокол"})
         if paths:
             return _fetch_official(session, soup, event_id, paths)
         allowed_codes = {event_code, event_id}
@@ -154,6 +154,8 @@ def fetch_event(event_code: str) -> dict[str, object]:
             allowed_codes.update(page.live_codes)
         sub_ids = {sub_id for code, sub_id in page.live if code in allowed_codes}
         if not sub_ids:
+            if _attachment_paths(soup, event_id, {"предварительные результаты", "предварительный протокол"}):
+                raise PilotRejected("Orgeo опубликовал предварительные результаты. Дождись итогового протокола.")
             raise PilotRejected(f"Orgeo has no public Live JSON protocol for this event; {MANUAL}")
 
         # Orgeo exports a dictionary indexed by bib for each published Live

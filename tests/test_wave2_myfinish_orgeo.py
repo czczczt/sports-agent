@@ -154,6 +154,15 @@ def test_orgeo_reports_event_with_only_official_file(orgeo_get):
     orgeo_get.assert_called_once()
 
 
+def test_orgeo_reports_preliminary_file_without_importing_it(orgeo_get):
+    orgeo_get.return_value = _response(
+        body=ORGEO_EVENT + '<a href="/files/event/file/111_0123456789.pdf">Предварительные результаты</a>'
+    )
+    with pytest.raises(PilotRejected, match="предварительные результаты"):
+        orgeo.fetch_event("example-run")
+    orgeo_get.assert_called_once()
+
+
 def test_orgeo_partial_export_reports_unfinished_sub_event(orgeo_get):
     orgeo_get.side_effect = [
         _response(body=ORGEO_EVENT + _orgeo_live_sub(1) + _orgeo_live_sub(3)),

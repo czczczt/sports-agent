@@ -20,15 +20,16 @@ def response(payload, status=200):
 @pytest.mark.parametrize("incomplete", [False, True])
 def test_toplist_keeps_reference_points_and_unknown_elevation(monkeypatch, incomplete):
     distances = [
+        {"id": 10, "length": 6, "climb": 50, "resultsCount": None},
         {"id": 11, "length": 24, "climb": 1400, "resultsCount": 1},
-        {"id": 12, "length": 15, "climb": 0, "resultsCount": 1},
+        {"id": 12, "length": 15, "climb": 0, "resultsCount": 2},
     ]
 
     def external(self, url, **kwargs):
         if url.endswith("/race/7"):
             return response({
                 "id": 7, "kindOfSport": {"id": 10}, "name": "Trail",
-                "beginDate": "2025-05-01", "resultsCount": 2, "distances": distances,
+                "beginDate": "2025-05-01", "resultsCount": 3, "distances": distances,
             })
         distance = int(url.rsplit("/", 1)[1])
         assert kwargs["params"] == {"from": 0, "length": 50, "sort": "position"}
@@ -38,7 +39,13 @@ def test_toplist_keeps_reference_points_and_unknown_elevation(monkeypatch, incom
             "rating": 42.5 if distance == 11 else None,
             "athlete": {"surname": "Test", "name": "Runner", "gender": {"id": 1}},
         }]
-        return response({"from": 0, "length": 50, "total": 1,
+        if distance == 12:
+            rows.append({
+                "id": 13, "raceId": 7, "raceDistanceId": 12,
+                "resultStatus": {"id": 0, "name": "-"}, "raceResult": None, "resultType": None,
+                "position": None, "groupPlace": None, "rating": None,
+            })
+        return response({"from": 0, "length": 50, "total": len(rows),
                          "competition": [] if incomplete and distance == 12 else rows})
 
     monkeypatch.setattr(requests.Session, "get", external)
@@ -52,6 +59,8 @@ def test_toplist_keeps_reference_points_and_unknown_elevation(monkeypatch, incom
     validate_event(event)
     assert [item["race"]["elevation_gain_m"] for item in event["races"]] == [1400, None]
     assert [item["rows"][0]["toplist_points"] for item in event["races"]] == [42.5, None]
+    assert [item["race"]["total_count"] for item in event["races"]] == [1, 1]
+    assert "1" in event["races"][1]["race"]["final_note"]
 
 
 @pytest.fixture

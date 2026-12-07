@@ -10,9 +10,10 @@ BASE = "/api/admin/collection"
 
 @pytest.fixture
 def bulk_client(pilot_client, migrated_url, monkeypatch):
-    from app.modules.bulk_collection import publication_service
+    from app.modules.bulk_collection import collection, publication_service
 
     monkeypatch.setattr(publication_service, "DATABASE_URL", migrated_url)
+    monkeypatch.setattr(collection, "discover_public_catalog", lambda *_: ([], {}))
     return pilot_client
 
 
@@ -26,9 +27,7 @@ def test_bulk_collection_source_catalog_is_admin_only(bulk_client):
     response = bulk_client.get(f"{BASE}/sources")
     assert response.status_code == 200, response.text
     catalog = {source["code"]: source for source in response.json()}
-    assert catalog["russiarunning"]["automatic"]
-    assert not catalog["toplist"]["automatic"]
-    assert catalog["tristats"]["enabled"]
+    assert catalog and all(source["automatic"] for source in catalog.values())
 
 
 
@@ -155,7 +154,7 @@ def test_bulk_collection_shows_one_official_competition_before_approval(bulk_cli
                          canonical_url="https://results.zone/official")
 
     monkeypatch.setattr(collection, "fetch_event", external)
-    batch = _bulk_batch(bulk_client, migrated_url, ["resultszone", "probeg", "toplist"],
+    batch = _bulk_batch(bulk_client, migrated_url, ["resultszone", "probeg"],
                         [("resultszone", "official"), ("probeg", "mirror")])
     [event] = batch["events"]
     assert event["participants"] == 300
@@ -300,15 +299,49 @@ def test_bulk_collection_catalog_continues_after_failed_source(bulk_client, migr
         return event
 
     monkeypatch.setattr(collection, "fetch_event", external)
-    batch = _bulk_batch(bulk_client, migrated_url, ["russiarunning", "orgeo", "toplist"], [("orgeo", "live")])
+    batch = _bulk_batch(bulk_client, migrated_url, ["russiarunning", "orgeo"], [("orgeo", "live")])
     assert {row["code"]: row["status"] for row in batch["sources"]} == {
-        "orgeo": "failed", "russiarunning": "completed", "toplist": "unsupported",
+        "orgeo": "failed", "russiarunning": "completed",
     }
     assert [row["title"] for row in batch["events"]] == ["Тестовый старт recent"]
 
     catalog[1]["title"] = "В каталоге изменились данные старта"
     subsequent = _bulk_batch(bulk_client, migrated_url, ["russiarunning"], [])
     assert [row["title"] for row in subsequent["events"]] == ["Тестовый старт old"]
+
+
+def test_bulk_discovers_tristats_racetime_and_myfinish_without_known_codes(bulk_client, migrated_url, monkeypatch):
+    from app.modules.bulk_collection import collection
+
+    codes = {"tristats": "ironstar__sirius__half__2026", "racetime": "TestClassicRace", "myfinish": "9523"}
+    discovered = []
+
+    def catalog(source, since, until, previous):
+        discovered.append(source)
+        return [codes[source]], {codes[source]: "fixture"}
+
+    monkeypatch.setattr(collection, "discover_public_catalog", catalog)
+    monkeypatch.setattr(collection, "fetch_event", lambda source, code: _protocol("grom", code, source, [1200]))
+    batch = _bulk_batch(bulk_client, migrated_url, list(codes), [])
+    assert set(discovered) == set(codes)
+    assert {row["source"]: row["event_code"] for row in batch["drafts"]} == codes
+    assert all(row["status"] == "completed" for row in batch["sources"])
+    assert bulk_client.get("/api/events").json() == []
+
+
+def test_catalog_failure_does_not_skip_explicitly_requested_start(bulk_client, migrated_url, monkeypatch):
+    from app.modules.bulk_collection import collection
+    from app.pipeline.errors import PilotRejected
+
+    def unavailable(*_):
+        raise PilotRejected("Каталог временно недоступен")
+
+    monkeypatch.setattr(collection, "discover_public_catalog", unavailable)
+    monkeypatch.setattr(collection, "fetch_event", lambda source, code: _protocol("grom", code, source, [1200]))
+    batch = _bulk_batch(bulk_client, migrated_url, ["myfinish"], [("myfinish", "9523")])
+    assert batch["sources"][0]["status"] == "failed"
+    [draft] = batch["drafts"]
+    assert draft["event_code"] == "9523" and draft["status"] == "ready"
 
 
 def test_bulk_collection_recovers_from_unstorable_payload(migrated_url, monkeypatch):

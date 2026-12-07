@@ -18,6 +18,7 @@ STATUSES = {"DNS", "DNF", "DSQ", "NC", "LAP"}
 
 def _protocol(get, event_id, distance_id, total):
     rows = []
+    seen = set()
     path = f"/competition/{event_id}/{distance_id}"
     for offset in range(0, total, PAGE_SIZE):
         page = get(path, {"from": offset, "length": PAGE_SIZE, "sort": "position"})
@@ -28,9 +29,16 @@ def _protocol(get, event_id, distance_id, total):
         for raw in records:
             if raw["raceId"] != event_id or raw["raceDistanceId"] != distance_id:
                 raise PilotRejected("TopList result belongs to another protocol")
+            result_id = raw["id"]
+            if type(result_id) is not int or result_id <= 0 or result_id in seen:
+                raise PilotRejected("Missing or duplicate TopList result ID")
+            seen.add(result_id)
+            status = raw["resultStatus"]
+            if status.get("id") == 0 and status.get("name") == "-" and all(
+                raw.get(field) is None for field in ("resultType", "raceResult", "position", "groupPlace", "rating")
+            ):
+                continue
             rows.append(_row(raw))
-    if len({row["external_participant_id"] for row in rows}) != total:
-        raise PilotRejected("Duplicate TopList result ID")
     return rows
 
 
@@ -109,29 +117,36 @@ def fetch_event(event_code: str) -> dict:
                 "sport": "trail", "url": event_url,
             }
             races, seen = [], set()
+            reported_rows = 0
             for raw_distance in raw["distances"]:
                 distance_id, count = raw_distance["id"], raw_distance["resultsCount"]
                 if (type(distance_id) is not int or distance_id <= 0 or distance_id in seen
-                        or type(count) is not int or count < 0):
+                        or (count is not None and (type(count) is not int or count < 0))):
                     raise PilotRejected("Invalid or duplicate TopList distance")
                 seen.add(distance_id)
-                if count == 0:
+                if count is None or count == 0:
                     continue
                 length, climb = raw_distance["length"], raw_distance.get("climb")
                 if type(length) not in (float, int) or not math.isfinite(length) or length <= 0:
                     raise PilotRejected("Invalid TopList distance length")
                 if climb is not None and (type(climb) is not int or climb < 0):
                     raise PilotRejected("Invalid TopList elevation gain")
+                rows = _protocol(get, event_id, distance_id, count)
+                reported_rows += count
+                if not rows:
+                    continue
                 # The public UI omits D+ for a null or zero climb value.
                 name = f"{length:g} km" + (f" / +{climb} m" if climb else "")
                 race = {
                     "external_id": str(distance_id), "name_raw": name,
                     "distance_km": length, "elevation_gain_m": climb or None,
                     "sport": "trail", "race_type": "individual", "place_by": "official",
-                    "is_final": None, "total_count": count, "url": f"{event_url}/protocol/{distance_id}",
+                    "is_final": None, "total_count": len(rows), "url": f"{event_url}/protocol/{distance_id}",
                 }
-                races.append({"race": race, "rows": _protocol(get, event_id, distance_id, count)})
-            if not races or sum(item["race"]["total_count"] for item in races) != raw["resultsCount"]:
+                if len(rows) < count:
+                    race["final_note"] = f"Строки без времени, места и статуса: {count - len(rows)}"
+                races.append({"race": race, "rows": rows})
+            if not races or reported_rows != raw["resultsCount"]:
                 raise PilotRejected("Missing or incomplete TopList protocols")
             return {"competition": competition, "races": races}
         except PilotRejected:

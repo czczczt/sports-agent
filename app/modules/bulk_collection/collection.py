@@ -12,15 +12,17 @@ from requests import HTTPError
 
 from app.modules.runs.repository import RunRepository
 from app.modules.runs.service import connection
+from app.pipeline.catalogs import CATALOG_READERS, DISCOVERY_WINDOW, EVENT_CODE_PATTERN, discover_public_catalog
 from app.pipeline.errors import PilotRejected
+from app.pipeline.russia_running import SPORTS as RR_SPORTS
 from app.pipeline.sources import SOURCE_CONFIG, SourceCode, fetch_event
 from app.pipeline.validation import validate_event
+from parser_running.rr_platform import SOURCES as RR_SOURCES
 from parser_running.rr_platform import RRClient
 
 logger = logging.getLogger(__name__)
-EVENT_CODE_PATTERN = r"^[a-zA-Z0-9_-]{1,200}$"
 AUTOMATIC_SOURCE = SourceCode.russiarunning
-DISCOVERY_WINDOW = timedelta(days=30)
+AUTOMATIC_SOURCES = set(RR_SOURCES) | CATALOG_READERS.keys() | {SourceCode.ironstar}
 LABELS = {
     "russiarunning": "RussiaRunning", "timerman": "Timerman", "legkovrace": "Гонка Легкова",
     "pionercup": "Pioner Cup", "probeg": "ПроБЕГ", "ironstar": "IRONSTAR", "ironstarsite": "IRONSTAR (iron-star.com)", "grom": "Grom",
@@ -31,10 +33,10 @@ LABELS = {
 
 
 def discover_russia_running(
-    since: datetime, until: datetime, previous: dict[str, str] | None,
+    since: datetime, until: datetime, previous: dict[str, str] | None, *, source=AUTOMATIC_SOURCE,
 ) -> tuple[list[str], dict[str, str]]:
     """RR exposes catalog data without a protocol modification timestamp."""
-    client = RRClient(AUTOMATIC_SOURCE, cache=False)
+    client = RRClient(AUTOMATIC_SOURCE if source == SourceCode.ironstar else source, cache=False)
     catalog = {}
     codes = []
     seen = set()
@@ -56,7 +58,11 @@ def discover_russia_running(
                 if not event_id or event_id in seen:
                     raise PilotRejected("Duplicate or missing RussiaRunning catalog event ID")
                 seen.add(event_id)
-                if item["disciplineCode"] != "run":
+                sport = item["disciplineCode"]
+                if source == SourceCode.ironstar:
+                    if sport != "triathlon" or not re.search(r"\bIRONSTAR\b", item.get("title", ""), re.I):
+                        continue
+                elif sport not in RR_SPORTS or (source == AUTOMATIC_SOURCE and sport != "run"):
                     continue
                 if not re.fullmatch(EVENT_CODE_PATTERN, code) or code in catalog:
                     raise PilotRejected("Duplicate or invalid RussiaRunning catalog event code")
@@ -80,6 +86,14 @@ def discover_russia_running(
         client.s.close()
 
 
+def discover_source(source, since, until, previous):
+    if source == AUTOMATIC_SOURCE:
+        return discover_russia_running(since, until, previous)
+    if source in RR_SOURCES or source == SourceCode.ironstar:
+        return discover_russia_running(since, until, previous, source=source)
+    return discover_public_catalog(source, since, until, previous)
+
+
 async def _one(conn, sql, params=()):
     return await (await conn.execute(sql, params)).fetchone()
 
@@ -93,7 +107,7 @@ async def list_sources() -> list[dict]:
         rows = await _all(conn, "SELECT name, enabled FROM source WHERE name = ANY(%s)", (list(SOURCE_CONFIG),))
     enabled = {row["name"]: row["enabled"] for row in rows}
     return [
-        {"code": code, "label": LABELS[code], "automatic": code == AUTOMATIC_SOURCE,
+        {"code": code, "label": LABELS[code], "automatic": code in AUTOMATIC_SOURCES,
          "enabled": enabled.get(code, True)}
         for code in SOURCE_CONFIG
     ]
@@ -123,7 +137,7 @@ async def create_batch(sources: list[SourceCode], starts: dict[SourceCode, list[
         for code in sorted(set(sources)):
             source = await repo.prepare_source(code, *SOURCE_CONFIG[code])
             source_id = source["id"]
-            automatic = code == AUTOMATIC_SOURCE
+            automatic = code in AUTOMATIC_SOURCES
             codes = starts.get(code, [])
             status = "queued"
             if not source["enabled"]:
@@ -217,8 +231,9 @@ async def collect_catalog(batch_id: int, source_id: int, *, final_attempt: bool)
         await RunRepository(conn).claim_collection_source(source_id)
         source = await _one(
             conn,
-            """SELECT status, scan_until, error FROM bulk_source
-               WHERE batch_id = %s AND source_id = %s""",
+            """SELECT b.status, b.scan_until, b.error, s.name
+               FROM bulk_source b JOIN source s ON s.id = b.source_id
+               WHERE b.batch_id = %s AND b.source_id = %s""",
             (batch_id, source_id),
         )
         if not source or source["status"] not in {"queued", "running"} or source["scan_until"] or source["error"]:
@@ -231,7 +246,7 @@ async def collect_catalog(batch_id: int, source_id: int, *, final_attempt: bool)
         since = saved["scanned_until"] if saved else until - DISCOVERY_WINDOW
         try:
             codes, catalog = await _fetch_in_thread(
-                discover_russia_running, since, until, saved["catalog"] if saved else None,
+                discover_source, source["name"], since, until, saved["catalog"] if saved else None,
             )
             async with conn.transaction():
                 await _insert_drafts(conn, batch_id, source_id, codes)
@@ -246,9 +261,10 @@ async def collect_catalog(batch_id: int, source_id: int, *, final_attempt: bool)
             logger.warning("Bulk discovery failed for batch %s source %s (%s)", batch_id, source_id, type(exc).__name__)
             async with conn.transaction():
                 await conn.execute(
-                    "UPDATE bulk_source SET error = %s, status = 'failed' WHERE batch_id = %s AND source_id = %s",
+                    "UPDATE bulk_source SET error = %s WHERE batch_id = %s AND source_id = %s",
                     (_error(exc), batch_id, source_id),
                 )
+                await _enqueue_next(conn, batch_id, source_id)
             return
 
 

@@ -82,10 +82,10 @@ def test_myrunstats_published_pagination_and_official_source(monkeypatch, duplic
             payload = {
                 "page": page, "size": 1, "pages": 2, "total": 2,
                 "items": [{"protocol_id": 837, "protocol_id_seq": 7 if duplicate else 6 + page,
-                           "public_id": None, "status_id": 1, "is_relay": False,
+                           "public_id": None, "status_id": 1 if page == 1 else None, "is_relay": False,
                            "bib": str(page), "first_name": "Алекс", "last_name": "Примеров", "gender": "M",
                            "finish_chip_time": f"18:3{page}", "finish_gun_time": f"18:4{page}",
-                           "finish_position_overall": page, "club_main": "SBER Team"}],
+                           "finish_position_overall": page if page == 1 else None, "club_main": "SBER Team"}],
             }
         return Mock(status_code=200, **{"json.return_value": payload})
 
@@ -101,6 +101,8 @@ def test_myrunstats_published_pagination_and_official_source(monkeypatch, duplic
         assert item["race"]["distance_km"] == 5
         assert [r["external_participant_id"] for r in item["rows"]] == ["7", "8"]
         assert item["rows"][0]["chip_time_s"] == 1111
+        assert item["rows"][1]["status"] == "FIN"
+        assert item["rows"][1]["place_abs"] is None
         assert item["rows"][0]["club_raw"] == "SBER Team"
     assert calls == [1, 2]
 
@@ -110,3 +112,9 @@ def test_myrunstats_preserves_verified_non_finish_statuses(source_status, expect
     row = myrunstats._row({"protocol_id_seq": 7, "status_id": source_status, "finish_position_overall": 123})
     assert row["status"] == expected
     assert row["place_abs"] is None
+
+
+@pytest.mark.parametrize("source_status", [None, 99])
+def test_myrunstats_rejects_missing_result_or_unrecognized_status(source_status):
+    with pytest.raises(PilotRejected, match="Unknown MyRunStats result status"):
+        myrunstats._row({"protocol_id_seq": 7, "status_id": source_status, "finish_position_overall": 1})

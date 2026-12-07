@@ -8,6 +8,7 @@ from time import monotonic, sleep
 import requests
 
 from app.pipeline.errors import PilotRejected
+from parser_running.http_cache import UA
 from parser_running.normalize import infer_place_by, to_seconds
 from parser_running.request_pacing import pace_request
 
@@ -44,7 +45,15 @@ def _published_rows(get, protocol_id):
 
 
 def _row(raw):
-    status = STATUSES.get(raw["status_id"])
+    status_id = raw["status_id"]
+    status = STATUSES.get(status_id)
+    if status_id is None:
+        position = raw.get("finish_position_overall")
+        # Some published protocols omit the status even when both finish clocks are present.
+        times = (to_seconds(raw.get(clock)) for clock in ("finish_chip_time", "finish_gun_time"))
+        valid_clocks = sum(t is not None and t > 0 and math.isfinite(t) for t in times)
+        if valid_clocks == 2 or (valid_clocks == 1 and type(position) is int and position > 0):
+            status = "FIN"
     if status is None:
         raise PilotRejected("Unknown MyRunStats result status")
     return {
@@ -89,12 +98,21 @@ def _official_event_url(races):
     return next(iter(roots)) if len(roots) == 1 else None
 
 
+def is_published_running_event(raw: dict) -> bool:
+    event_type = (raw.get("event_type") or {}).get("type_name")
+    sport = (raw.get("sport") or {}).get("sport_code")
+    return raw.get("has_published_protocol") is True and (
+        event_type == "Run" or (sport == "run" and event_type == "Road")
+    )
+
+
 def fetch_event(event_code: str) -> dict:
     if not isinstance(event_code, str) or not re.fullmatch(r"[1-9][0-9]{0,17}", event_code):
         raise PilotRejected("Invalid MyRunStats event ID")
 
     deadline = monotonic() + 180
     with requests.Session() as session:
+        session.headers.update(UA)
         def get(path, params=None):
             pace_request(BASE, sleep=sleep)
             if monotonic() >= deadline:
@@ -107,8 +125,7 @@ def fetch_event(event_code: str) -> dict:
 
         try:
             raw = get(f"/events/{event_code}")
-            if (raw["event_id"] != int(event_code) or not raw["event_name"]
-                    or raw["has_published_protocol"] is not True or raw["event_type"]["type_name"] != "Run"):
+            if raw["event_id"] != int(event_code) or not raw["event_name"] or not is_published_running_event(raw):
                 raise PilotRejected("MyRunStats entry has no published running protocol")
             date.fromisoformat(raw["event_date"])
             comp = {"external_id": event_code, "code": event_code, "title": raw["event_name"],
