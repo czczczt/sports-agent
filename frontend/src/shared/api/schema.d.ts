@@ -2254,12 +2254,18 @@ export interface components {
         };
         /** Body_import_athletes_roster_api_admin_athletes_import_post */
         Body_import_athletes_roster_api_admin_athletes_import_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_preview_manual_import_api_admin_races__race_id__manual_import_preview_post */
         Body_preview_manual_import_api_admin_races__race_id__manual_import_preview_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
             /** Mapping */
             mapping?: string | null;
