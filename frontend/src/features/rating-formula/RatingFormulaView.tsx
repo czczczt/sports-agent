@@ -1,9 +1,9 @@
-import type { RatingNorm } from '@/shared/api';
 import { parseRatingSport, paths, TRIATHLON_CLASSES, TRIATHLON_STARTS } from '@/shared/config';
-import { decimal, fixed1, integer } from '@/shared/lib';
+import { decimal, integer } from '@/shared/lib';
 import { AsyncView, EmptyState } from '@/shared/ui';
 import { Link, useSearchParams } from 'react-router-dom';
 import layout from './RatingFormulaView.module.css';
+import { RunningNormsTable } from './RunningNormsTable';
 import { useRatingFormula } from './useRatingFormula';
 
 const sportTabs = [
@@ -13,17 +13,6 @@ const sportTabs = [
   ['triathlon', 'Триатлон'],
   ['trail', 'Трейл'],
 ] as const;
-
-const DISTANCE_TITLES: Record<string, string> = {
-  '24h': '24 часа',
-  half_marathon: 'Полумарафон',
-  marathon: 'Марафон',
-  '1mile': '1 миля',
-  '100km': '100 км',
-};
-
-const distanceTitle = (cls: string) => DISTANCE_TITLES[cls] ?? cls.replace(/m/g, ' м');
-const normValue = (n: RatingNorm) => fixed1(n.unit === 's' ? n.value : Math.round(n.value));
 
 export function RatingFormulaView(): React.JSX.Element {
   const [params, setParams] = useSearchParams();
@@ -312,35 +301,7 @@ export function RatingFormulaView(): React.JSX.Element {
               data.norms.length === 0 ? (
                 <EmptyState title="Нормативов пока нет" />
               ) : (
-                <div className={layout.formulaSimpleTableWrap}>
-                  <table className={layout.formulaSimpleTable}>
-                    <thead>
-                      <tr>
-                        <th scope="col">Дистанция</th>
-                        <th scope="col">Мужчины</th>
-                        <th scope="col">Женщины</th>
-                        <th scope="col">Единица</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {data.norms
-                        .filter((n) => n.gender === 'M')
-                        .map((m) => {
-                          const f = data.norms.find(
-                            (n) => n.gender === 'F' && n.distance_class === m.distance_class,
-                          );
-                          return (
-                            <tr key={m.distance_class}>
-                              <th scope="row">{distanceTitle(m.distance_class)}</th>
-                              <td>{normValue(m)}</td>
-                              <td>{f ? normValue(f) : '—'}</td>
-                              <td>{m.unit === 'km' ? 'км' : 'с'}</td>
-                            </tr>
-                          );
-                        })}
-                    </tbody>
-                  </table>
-                </div>
+                <RunningNormsTable norms={data.norms} />
               )
             }
           </AsyncView>

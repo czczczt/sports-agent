@@ -99,6 +99,90 @@ test('каталог на телефоне сохраняет фильтры и 
   await expect(page.getByRole('heading', { name: 'Старты' })).toBeVisible();
 });
 
+test.describe('Таблица нормативов бега', () => {
+  test.beforeEach(async ({ page }) => {
+    signedIn = true;
+    await page.route('**/api/rating/formula', (route) =>
+      route.fulfill({
+        json: {
+          year: 2026,
+          norms: [
+            { distance_class: 'half_marathon', gender: 'M', value: 3900, unit: 's' },
+            { distance_class: '100km', gender: 'M', value: 24960, unit: 's' },
+            { distance_class: '100km', gender: 'F', value: 28800, unit: 's' },
+            { distance_class: '24h', gender: 'F', value: 216, unit: 'km' },
+          ],
+        },
+      }),
+    );
+    await page.goto('/rating/formula?sport=run');
+  });
+
+  test('наведение только подсвечивает строку, подробности открываются по нажатию', async ({ page }) => {
+    const table = page.getByRole('table', { name: 'Нормативы бега' });
+    await expect(table.getByRole('columnheader')).toHaveCount(3);
+    const ultra = table.getByRole('button', { name: '100 км' });
+    const row = table.getByRole('row', { name: /100 км/ });
+    const cells = row.getByRole('cell');
+    await expect(cells.first()).toHaveText(/24\s960,0\sс/);
+    await cells.last().scrollIntoViewIfNeeded();
+    const timePosition = await cells.last().evaluate((el) => el.getBoundingClientRect().toJSON());
+    const x = timePosition.x + timePosition.width / 2;
+    const y = timePosition.y + timePosition.height / 2;
+    await page.mouse.move(x, y);
+    await expect(cells.last()).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(row.getByRole('rowheader')).toHaveCSS('border-top-left-radius', '8px');
+    await expect(cells.last()).toHaveCSS('border-bottom-right-radius', '8px');
+    const detail = table.getByText('Мужчины — 6 ч 56 мин · Женщины — 8 ч', { exact: true });
+    await expect(detail).toBeHidden();
+    await expect(ultra).toHaveAttribute('aria-expanded', 'false');
+    await page.mouse.click(x, y);
+    await expect(detail).toBeVisible();
+    await page.mouse.click(x, y);
+    await expect(detail).toBeHidden();
+    await ultra.focus();
+    await page.keyboard.press('Enter');
+    await expect(detail).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(detail).toBeHidden();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(ultra.locator('svg')).toHaveCSS('transition-duration', '0s');
+  });
+
+  test.describe('На телефоне', () => {
+    test.use({ hasTouch: true });
+    test('обе колонки помещаются и подробности раскрываются касанием строки', async ({ page }) => {
+      const table = page.getByRole('table', { name: 'Нормативы бега' });
+      await page.evaluate(() => document.fonts.ready);
+      for (const width of [320, 375, 390, 768]) {
+        await page.setViewportSize({ width, height: 800 });
+        expect(
+          await table.evaluate((el) => {
+            const bounds = el.getBoundingClientRect();
+            return (
+              bounds.left >= 0 &&
+              bounds.right <= document.documentElement.clientWidth &&
+              el.scrollWidth <= el.clientWidth + 1
+            );
+          }),
+        ).toBe(true);
+      }
+      await page.setViewportSize({ width: 320, height: 680 });
+      const day = table.getByRole('button', { name: '24 часа' });
+      const distance = table.getByRole('row', { name: /^24 часа/ }).getByRole('cell');
+      await expect(distance.first()).toHaveText('—');
+      await expect(distance.last()).toHaveText(/216,0\sкм/);
+      await distance.last().scrollIntoViewIfNeeded();
+      const kmPosition = await distance.last().evaluate((el) => el.getBoundingClientRect().toJSON());
+      await page.touchscreen.tap(kmPosition.x + kmPosition.width / 2, kmPosition.y + kmPosition.height / 2);
+      await expect(day).toHaveAttribute('aria-expanded', 'true');
+      await expect(table.getByRole('cell', { name: /пробежать за 24 часа/ })).toBeVisible();
+      await day.tap();
+      await expect(day).toHaveAttribute('aria-expanded', 'false');
+    });
+  });
+});
+
 test('все разделы администратора доступны при смене ширины экрана', async ({ page }) => {
   signedIn = true;
   await page.route('**/api/auth/me', (route) =>
