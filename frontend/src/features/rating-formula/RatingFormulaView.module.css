@@ -141,14 +141,12 @@
   .formulaSimpleNorms {
     margin-top: var(--space-16px);
   }
-  .formulaSimpleTableWrap {
-    overflow-x: auto;
-    margin-top: var(--space-20px);
-  }
   .formulaSimpleTable {
     width: 100%;
-    border-collapse: collapse;
-    min-width: 500px;
+    border-collapse: separate;
+    border-spacing: 0;
+    margin-top: var(--space-20px);
+    font-variant-numeric: tabular-nums;
   }
   .formulaSimpleTable th,
   .formulaSimpleTable td {
@@ -172,13 +170,120 @@
     color: var(--text-primary);
     font-weight: 600;
   }
-  .formulaSimpleTable tbody td {
-    color: var(--palette-f0a04b);
+  .normRow td {
+    white-space: nowrap;
+    color: var(--text-primary);
     font-weight: 600;
   }
-  .formulaSimpleTable tbody td:last-child {
+  .normUnit {
     color: var(--formula-muted);
     font-weight: 400;
+  }
+  .normShortLabel {
+    display: none;
+  }
+  .normRow {
+    position: relative;
+  }
+  .normGroup {
+    --norm-highlight: color-mix(in srgb, var(--formula-accent) 9%, var(--formula-surface));
+    --norm-fill: transparent;
+  }
+  @media (hover: hover) {
+    .normGroup:hover {
+      --norm-fill: var(--norm-highlight);
+    }
+  }
+  .normGroup[data-open='true'],
+  .normGroup:has(.normToggle:focus-visible) {
+    --norm-fill: var(--norm-highlight);
+  }
+  .normRow > *,
+  .normDetail td {
+    background-color: var(--norm-fill);
+    transition: background-color 140ms ease-out;
+  }
+  .normRow > :first-child {
+    border-radius: var(--radius-8px) 0 0 var(--radius-8px);
+  }
+  .normRow > :last-child {
+    border-radius: 0 var(--radius-8px) var(--radius-8px) 0;
+  }
+  .normGroup[data-open='true'] .normRow > * {
+    border-bottom-color: transparent;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+  .formulaSimpleTable .normRow th {
+    padding-block: 0;
+  }
+  .normToggle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-6px);
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .normToggle::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .normToggle:focus-visible {
+    outline: 2px solid var(--formula-accent);
+    outline-offset: 1px;
+  }
+  .normChevron {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    color: var(--formula-accent);
+    transition: transform 180ms ease-out;
+  }
+  .normToggle[aria-expanded='true'] .normChevron {
+    transform: rotate(90deg);
+  }
+  .formulaSimpleTable .normDetail td {
+    padding: 0;
+    border: 0;
+    border-radius: 0 0 var(--radius-8px) var(--radius-8px);
+    color: var(--text-primary);
+    font-weight: 400;
+  }
+  .normCollapse {
+    display: grid;
+    grid-template-rows: 0fr;
+    visibility: hidden;
+    transition:
+      grid-template-rows 180ms ease-out,
+      visibility 0s linear 180ms;
+  }
+  .normGroup[data-open='true'] .normCollapse {
+    grid-template-rows: 1fr;
+    visibility: visible;
+    transition-delay: 0s;
+  }
+  .normClip {
+    min-height: 0;
+    overflow: hidden;
+  }
+  .normClip p {
+    margin: 0;
+    padding: 0 var(--space-10px) var(--space-12px);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .normRow > *,
+    .normDetail td,
+    .normChevron,
+    .normCollapse {
+      transition: none;
+    }
   }
   .formulaSimpleTableNote {
     color: var(--formula-muted);
@@ -253,12 +358,6 @@
   }
   .formulaSimpleNote {
     border-top-color: var(--formula-line);
-  }
-  .formulaSimpleTable tbody td {
-    color: var(--text-primary);
-  }
-  .formulaSimpleTable tbody td:last-child {
-    color: var(--formula-muted);
   }
 
   @media (max-width: 760px) {
@@ -337,9 +436,16 @@
       flex-wrap: wrap;
     }
   }
-  @media (max-width: 760px) {
-    .formulaSimpleTable {
-      min-width: 500px;
+  @media (max-width: 480px) {
+    .formulaSimpleTable th,
+    .formulaSimpleTable td {
+      padding-inline: var(--space-3px);
+    }
+    .normFullLabel {
+      display: none;
+    }
+    .normShortLabel {
+      display: inline;
     }
   }
 }
