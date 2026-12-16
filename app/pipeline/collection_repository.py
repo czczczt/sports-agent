@@ -34,7 +34,9 @@ def save_race_rows(
         source_class = classify_triathlon(race.get("name_raw"), race.get("distance_km"))
     effective_elevation = con.execute(
         """UPDATE race SET sport_type=%s, sport=%s, source_url=%s,
-                  elevation_gain_m=COALESCE(%s, elevation_gain_m), season=%s, series=%s,
+                  elevation_gain_m=CASE WHEN elevation_reviewed THEN elevation_gain_m
+                                        ELSE COALESCE(%s, elevation_gain_m) END,
+                  season=%s, series=%s,
                   source_discipline=%s, is_final_protocol=%s, source_distance_class=%s
            WHERE id=%s RETURNING elevation_gain_m""",
         (race["sport"], race["sport"], race.get("url"), race.get("elevation_gain_m"),

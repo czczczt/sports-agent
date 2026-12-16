@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from typing import Any
 
@@ -20,12 +21,14 @@ from app.api.auth import AdminDep, CaptainOrAdminDep, check_captain_sport_scope
 from app.core.postgres import SessionDep
 from app.core.repository import ReadRepository
 from app.modules.events.schemas import AdminRaceDetail, AdminRaceUpdate
+from app.modules.events.trail import TrailConflict, correct_trail
 from app.modules.manual_import.schemas import (
     DeleteProtocolResponse,
     ManualProtocolUploadRequest,
     ManualProtocolUploadResponse,
 )
 from app.modules.rating.distance_classes import ALL_CLASSES, validate_class_for_sport
+from app.pipeline.errors import PilotRejected
 
 router = APIRouter(prefix="/admin/races", tags=["admin-races"])
 
@@ -38,7 +41,7 @@ class AdminRacesRepository(ReadRepository):
     async def get_race_with_sport(self, race_id: int) -> dict[str, Any] | None:
         return await self.row(
             """
-            SELECT r.*, COALESCE(r.sport, c.sport_type, 'run') AS effective_sport
+            SELECT r.*, r.xmin::text AS revision, COALESCE(r.sport, c.sport_type, 'run') AS effective_sport
             FROM race r
             LEFT JOIN competition c ON c.id = r.competition_id
             WHERE r.id = :race_id
@@ -187,26 +190,29 @@ async def update_admin_race(
     if "special" in raw_data:
         updates["special"] = raw_data["special"]
 
-    if updates:
-        await repo.update_race(race_id, updates)
-
-    await repo.log_audit(
-        user_id=current_user.id,
-        action="update_race",
-        entity="race",
-        entity_id=race_id,
-        diff={
-            "updates": raw_data,
-            "old": {
-                "scoring_class": race.get("scoring_class"),
-                "elevation_gain_m": race.get("elevation_gain_m"),
-                "is_rl_series": race.get("is_rl_series"),
-                "sport": effective_sport,
-                "special": race.get("special"),
-            },
+    diff = {
+        "updates": raw_data,
+        "old": {
+            "scoring_class": race.get("scoring_class"),
+            "elevation_gain_m": race.get("elevation_gain_m"),
+            "is_rl_series": race.get("is_rl_series"),
+            "sport": effective_sport,
+            "special": race.get("special"),
         },
-    )
-    await session.commit()
+    }
+    if target_sport == "trail" and "elevation_gain_m" in updates:
+        # The rating publisher owns a synchronous psycopg transaction.
+        dsn = session.bind.url.set(drivername="postgresql").render_as_string(hide_password=False)
+        await session.rollback()
+        try:
+            await asyncio.to_thread(correct_trail, dsn, race_id, race["revision"], updates, current_user.id, diff)
+        except (TrailConflict, PilotRejected) as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+    else:
+        if updates:
+            await repo.update_race(race_id, updates)
+        await repo.log_audit(current_user.id, "update_race", "race", race_id, diff)
+        await session.commit()
 
     updated = await repo.get_race_with_sport(race_id)
     return AdminRaceDetail(

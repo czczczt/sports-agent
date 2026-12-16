@@ -7074,7 +7074,8 @@
           "elevation_gain_m": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "number",
+                "minimum": 0.0
               },
               {
                 "type": "null"
@@ -11637,6 +11638,17 @@
             "type": "boolean",
             "title": "Planned"
           },
+          "elevation_gain_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elevation Gain M"
+          },
           "requires_distance_confirmation": {
             "type": "boolean",
             "title": "Requires Distance Confirmation",
@@ -11723,6 +11735,28 @@
       },
       "RaceInfo": {
         "properties": {
+          "sport": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sport"
+          },
+          "elevation_gain_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elevation Gain M"
+          },
           "id": {
             "type": "integer",
             "title": "Id"

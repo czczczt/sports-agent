@@ -423,3 +423,57 @@ def test_bulk_approval_rebuilds_running_rating_once_per_package(bulk_client, mig
     replay = bulk_client.post(path, json=command)
     assert replay.status_code == 200 and replay.json() == result
     assert bulk_client.get("/api/rating").json() == current
+
+
+def test_trail_preview_distinguishes_zero_and_missing_elevation(bulk_client, migrated_url, monkeypatch):
+    from datetime import date
+
+    from app.modules.bulk_collection import collection
+
+    payload = _protocol("resultszone", "forest", "Лесной трейл", [3600])
+    payload["competition"].update(sport="trail", date_begin=date.today().isoformat())
+    [short] = payload["races"]
+    short["race"].update(sport="trail", elevation_gain_m=0)
+    [long] = _protocol("resultszone", "forest", "Лесной трейл", [3600])["races"]
+    long["race"].update(sport="trail", external_id="10k", name_raw="10 км", distance_km=10)
+    long["rows"][0].update(club_raw="Сбер", birth_year=1990)
+    payload["races"].append(long)
+    monkeypatch.setattr(collection, "fetch_event", lambda *_: payload)
+    batch = _bulk_batch(bulk_client, migrated_url, ["resultszone"], [("resultszone", "forest")])
+    [event] = batch["events"]
+    protocols = {race["distance_m"]: race["protocols"][0] for race in event["races"]}
+    assert protocols[5000]["elevation_gain_m"] == 0
+    assert protocols[10000]["elevation_gain_m"] is None
+    response = bulk_client.post(f"{BASE}/batches/{batch['id']}/approve", json={
+        "draft_ids": event["draft_ids"], "preview_revision": batch["preview_revision"],
+    })
+    assert response.status_code == 200, response.text
+    [published] = bulk_client.get("/api/events").json()
+    race = next(r for r in published["races"] if r["distance_m"] == 10000)
+    [result] = bulk_client.get(f"/api/races/{race['id']}/results").json()
+    assert result["points"] is None
+    race_path = f"/api/races/{race['id']}"
+    page = bulk_client.get(race_path).json()
+    assert page["race"]["sport"] == "trail"
+    assert page["race"]["elevation_gain_m"] is None
+    url = f"/api/admin/races/{race['id']}"
+    for invalid in (-1, "NaN", "Infinity"):
+        assert bulk_client.patch(url, json={"elevation_gain_m": invalid}).status_code == 422
+    corrected = bulk_client.patch(url, json={"elevation_gain_m": 500})
+    assert corrected.status_code == 200, corrected.text
+    [athlete] = bulk_client.get("/api/rating?sport=trail").json()["rows"]
+    assert athlete["points"] == 150
+    assert bulk_client.get(race_path).json()["race"]["elevation_gain_m"] == 500
+
+    # A corrected source must not silently overwrite the reviewed D+.
+    long["race"].update(elevation_gain_m=200, distance_km=11)
+    refreshed = _bulk_batch(bulk_client, migrated_url, ["resultszone"], [("resultszone", "forest")])
+    [changed] = refreshed["events"]
+    [protocol] = next(r["protocols"] for r in changed["races"] if r["distance_m"] == 11000)
+    assert protocol["elevation_gain_m"] == 500
+    response = bulk_client.post(f"{BASE}/batches/{refreshed['id']}/approve", json={
+        "draft_ids": changed["draft_ids"], "preview_revision": refreshed["preview_revision"],
+    })
+    assert response.status_code == 200, response.text
+    [athlete] = bulk_client.get("/api/rating?sport=trail").json()["rows"]
+    assert athlete["points"] == 160
