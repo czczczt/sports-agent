@@ -3091,6 +3091,8 @@ export interface components {
             published: boolean;
             /** Planned */
             planned: boolean;
+            /** Elevation Gain M */
+            elevation_gain_m?: number | null;
             /**
              * Requires Distance Confirmation
              * @default false
@@ -3122,6 +3124,10 @@ export interface components {
         };
         /** RaceInfo */
         RaceInfo: {
+            /** Sport */
+            sport?: string | null;
+            /** Elevation Gain M */
+            elevation_gain_m?: number | null;
             /** Id */
             id: number;
             /** Event Id */

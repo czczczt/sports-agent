@@ -89,6 +89,7 @@ class ProtocolSummary(BaseModel):
     is_final: bool | None
     published: bool
     planned: bool
+    elevation_gain_m: float | None = None
     requires_distance_confirmation: bool = False
 
 

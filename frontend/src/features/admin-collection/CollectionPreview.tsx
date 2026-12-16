@@ -22,6 +22,14 @@ function distance(meters: number | null | undefined) {
   return `${decimal(meters / 1_000, 3)} км`;
 }
 
+function elevation(protocol: CollectionProtocol) {
+  if (protocol.sport !== 'trail') return null;
+  const gain = protocol.elevation_gain_m;
+  if (gain == null) return 'Нет D+. До подтверждения набора высоты баллы не начисляются.';
+  if (gain === 0) return 'D+ 0 м. Для начисления баллов нужен положительный набор.';
+  return `D+ ${decimal(gain, 2)} м`;
+}
+
 function DistanceField({
   onConfirm,
   initialDistance,
@@ -82,6 +90,7 @@ function ProtocolVersion({
       <p className="small">
         {[
           protocol.race_name,
+          elevation(protocol),
           distance(protocol.distance_m),
           sportTitle(protocol.sport),
           protocol.relay && 'Эстафета',
@@ -124,7 +133,8 @@ function RaceVersions({
   const name = [race.label, distance(race.distance_m), sportTitle(race.sport), race.relay && 'Эстафета']
     .filter(Boolean)
     .join(' · ');
-  const count = race.protocols.find(({ key }) => key === choice)?.participants ?? race.participants;
+  const selected = race.protocols.find(({ key }) => key === (choice ?? race.preferred_protocol_key));
+  const count = selected?.participants ?? race.participants;
   const conflicted = Boolean(race.warning);
   const radioGroup = `protocol-${race.key}`;
   const needsDistance = race.protocols.some((protocol) => protocol.requires_distance_confirmation);
@@ -135,6 +145,9 @@ function RaceVersions({
         <span className={styles.raceName}>{name}</span>
         <span className="small muted">{participants(count)}</span>
       </div>
+      {selected && selected.sport === 'trail' && (
+        <p className={selected.elevation_gain_m ? 'small' : styles.warning}>{elevation(selected)}</p>
+      )}
       <details className={styles.protocols}>
         <summary className={conflicted ? styles.warning : undefined}>
           {conflicted ? 'Возможный дубль' : needsDistance ? 'Подтверди длину MyFinish' : 'Исходные протоколы'}

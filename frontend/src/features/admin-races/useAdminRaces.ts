@@ -6,7 +6,11 @@ function useRaceMutation<V, R>(raceId: number, fn: (raceId: number, value: V) =>
   const cache = useQueryClient();
   return useMutation({
     mutationFn: (value: V) => fn(raceId, value),
-    onSuccess: () => cache.invalidateQueries({ queryKey: ['race', raceId] }),
+    onSuccess: () =>
+      Promise.all([
+        cache.invalidateQueries({ queryKey: ['race', raceId] }),
+        cache.invalidateQueries({ queryKey: ['rating'] }),
+      ]),
   });
 }
 

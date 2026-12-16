@@ -12,9 +12,13 @@ export function RacePage(): React.JSX.Element {
   return (
     <RaceView
       raceId={raceId}
-      header={(data) => <RaceToolsHint sport={data.event?.sport} />}
+      header={(data) => <RaceToolsHint sport={data.race.sport ?? data.event?.sport} />}
       footer={(data) => (
-        <AdminRaceTools raceId={raceId} sport={data.event?.sport} special={data.race.special} />
+        <AdminRaceTools
+          raceId={raceId}
+          sport={data.race.sport ?? data.event?.sport}
+          special={data.race.special}
+        />
       )}
     />
   );

@@ -53,6 +53,8 @@ class Protocol:
     race_id: int | None = None
     results: list = field(default_factory=list)
     note: str | None = None
+    elevation_gain_m: float | None = None
+    elevation_reviewed: bool = False
 
     @property
     def key(self):
@@ -72,6 +74,7 @@ class Protocol:
             "title": event.title, "date": event.date.isoformat() if event.date else None,
             "city": event.city, "url": self.url or event.url, "race_name": self.label,
             "distance_m": self.distance_m, "sport": self.sport, "relay": self.relay,
+            "elevation_gain_m": self.elevation_gain_m,
             "participants": self.participants, "is_final": self.final,
             "published": event.competition_id is not None, "planned": event.planned,
             "requires_distance_confirmation": self.requires_distance_confirmation,
@@ -239,6 +242,7 @@ def _drafts(cursor, batch_id):
                     distance_m, race["sport"],
                     race.get("race_type") == "relay", len(item["rows"]), race.get("url"),
                     race.get("is_final"), item=item, results=item["rows"], note=race.get("final_note"),
+                    elevation_gain_m=race.get("elevation_gain_m"),
                 ))
         events[draft["id"]] = event
     return rows, events
@@ -279,7 +283,7 @@ def _published(cursor, drafts):
             revisions.append((event.key, row["revision"], row["priority"]))
             sports[row["id"]] = row["sport"]
     rows = cursor.execute(
-        """SELECT ra.id, ra.competition_id, ra.external_id, ra.name, ra.distance_m,
+        """SELECT ra.id, ra.competition_id, ra.external_id, ra.name, ra.distance_m, ra.elevation_gain_m, ra.elevation_reviewed,
                   COALESCE(ra.sport_type,ra.sport) AS sport, ra.race_type, ra.source_url,
                   ra.is_final_protocol, ra.xmin::text AS revision,
                   COUNT(r.id) AS participants,
@@ -296,6 +300,7 @@ def _published(cursor, drafts):
             event, row["external_id"], row["name"] or "Дистанция", row["distance_m"],
             row["sport"] or sports[event.competition_id], row["race_type"] == "relay",
             row["participants"], row["source_url"], row["is_final_protocol"], race_id=row["id"],
+            elevation_gain_m=row["elevation_gain_m"], elevation_reviewed=row["elevation_reviewed"],
         )
         event.races.append(protocol)
         races[row["id"]] = protocol
@@ -346,6 +351,11 @@ def _race_groups(events, event_edges):
         if b.event.competition_id is not None and not b.event.planned
         and a.event.identity == b.event.identity and a.external_id == b.external_id
     }
+    previous = {(p.event.identity, p.external_id): p for p in same_identity_published.values()}
+    for draft in draft_races:
+        old = previous.get((draft.event.identity, draft.external_id))
+        if old and draft.sport == "trail" and (old.elevation_reviewed or draft.elevation_gain_m is None):
+            draft.elevation_gain_m = old.elevation_gain_m
     # A published copy of the same source protocol is the previous version of an update.
     for key in same_identity_published:
         protocols.pop(key)
