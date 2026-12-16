@@ -281,7 +281,29 @@ def _russialoppet_catalog(session, since, until):
                     yield f"{year}-{event[1]}", dates[0], (title, count.get_text(" ", strip=True))
 
 
+def _sbr_calendar(session, since, until):
+    # Race IDs are already in the season calendar, alongside the local race dates.
+    for year in range(since.year - (since.month < 7), until.year + (until.month >= 7)):
+        url = f"https://biathlonrus.com/sorevnovaniya/rossiyskie/all/{year}-{year + 1}/"
+        page = _soup(session, url)
+        links = page.find_all("a", href=re.compile(r"^/sorevnovaniya/races/[0-9]+/$"))
+        if not links:
+            raise PilotRejected("СБР: в календаре нет ссылок на гонки, проверьте сезон")
+        for link in links:
+            day = None
+            for node in link.next_elements:
+                if getattr(node, "name", None) == "a":
+                    break
+                if isinstance(node, str) and (match := re.search(r"(\d{1,2} [А-Яа-я]{3}) (20\d\d),", node)):
+                    day = _russian_day(match[1], int(match[2]))
+                    break
+            if day is None:
+                raise PilotRejected("СБР: пропущена дата гонки")
+            yield link["href"].split("/")[-2], day, link.get_text(" ", strip=True)
+
+
 CATALOG_READERS = {
+    SourceCode.sbr: _sbr_calendar,
     SourceCode.grom: _grom_catalog,
     SourceCode.ironstarsite: _ironstarsite_catalog,
     SourceCode.myfinish: _myfinish_index,

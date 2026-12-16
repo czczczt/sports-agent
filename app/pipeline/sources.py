@@ -20,6 +20,7 @@ class SourceCode(StrEnum):
     myfinish = "myfinish"
     toplist = "toplist"
     tristats = "tristats"
+    sbr = "sbr"
     orgeo = "orgeo"
     racetime = "racetime"
 
@@ -38,6 +39,7 @@ SOURCE_CONFIG = {
     SourceCode.myfinish: ("https://new.myfinish.info", "myfinish", "api", "run,ski,trail,triathlon"),
     SourceCode.toplist: ("https://toplist.run", "toplist", "api", "trail"),
     SourceCode.tristats: ("https://tristats.ru", "tristats", "api", "triathlon"),
+    SourceCode.sbr: ("https://biathlonrus.com", "sbr", "html", "ski"),
     SourceCode.orgeo: ("https://orgeo.ru", "orgeo", "api", "run,ski,trail,triathlon"),
     SourceCode.racetime: ("https://results.racetime.online", "racetime", "api", "run,ski,trail,triathlon"),
 }

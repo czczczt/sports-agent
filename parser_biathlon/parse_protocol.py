@@ -19,7 +19,10 @@ from pathlib import Path
 
 import pdfplumber
 
-from schema import Race, Result
+if __package__:
+    from .schema import Race, Result
+else:
+    from schema import Race, Result
 
 MONTHS = {"ЯНВ": 1, "ФЕВ": 2, "МАР": 3, "АПР": 4, "МАЙ": 5, "МАЯ": 5, "ИЮН": 6,
           "ИЮЛ": 7, "АВГ": 8, "СЕН": 9, "ОКТ": 10, "НОЯ": 11, "ДЕК": 12}
@@ -205,6 +208,10 @@ def _header_meta(lines: list[str]) -> dict:
 def parse_pdf(path: Path, race_id: str, season: str, source_url: str) -> ParsedProtocol:
     with pdfplumber.open(path) as pdf:
         pages = [(p.extract_text() or "").splitlines() for p in pdf.pages]
+    return parse_pages(pages, race_id, season, source_url)
+
+
+def parse_pages(pages: list[list[str]], race_id: str, season: str, source_url: str) -> ParsedProtocol:
     first = pages[0] if pages else []
     meta = _header_meta(first)
     race = Race(race_id=race_id, season=season, source_url=source_url,

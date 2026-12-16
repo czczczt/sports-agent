@@ -28,6 +28,7 @@ LABELS = {
     "pionercup": "Pioner Cup", "probeg": "ПроБЕГ", "ironstar": "IRONSTAR", "ironstarsite": "IRONSTAR (iron-star.com)", "grom": "Grom",
     "russialoppet": "Russialoppet", "myrunstats": "MyRunStats", "resultszone": "Results.zone",
     "myfinish": "MyFinish", "toplist": "TopList", "tristats": "TriStats",
+    "sbr": "СБР",
     "orgeo": "Orgeo", "racetime": "RaceTime",
 }
 
