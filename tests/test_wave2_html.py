@@ -74,6 +74,7 @@ def _guid(number):
 
 @pytest.mark.parametrize(("change", "error"), [
     ("none", "final protocol is unconfirmed"),
+    ("no_finishers", "RaceTime category has no finishers"),
     ("short", "Incomplete RaceTime"),
     ("missing_count", "RaceTime category row count is unconfirmed"),
     ("next_page", "Incomplete RaceTime"),
@@ -116,6 +117,8 @@ def test_racetime_rejects_unconfirmed_or_incomplete_protocol(monkeypatch, change
                           "isDisqualified": False, "isOtl": False, "isOnStart": True, "isFinished": True,
                           "resultTime": "00:42:10" if second else "00:20:10"}],
             }
+            if second and change == "no_finishers":
+                payload["data"][0].update(isFinished=False, position=None, resultTime=None)
             if second and change == "missing_count":
                 del payload["totalCount"]
             if second and change == "next_page":
