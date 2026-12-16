@@ -63,6 +63,8 @@ def _triathlon_news(session, since, until):
         route = entry["Url"]
         if not route.startswith("/"):
             raise PilotRejected("Invalid TriStats catalog link")
+        if route.count("/") != 4 or "__" in route:
+            continue
         code = "__".join(route[1:].split("/"))
         match = tristats.EVENT_CODE.fullmatch(code)
         if match:
@@ -92,6 +94,51 @@ def _racetime_calendar(session, since, until):
 
 
 def _myfinish_index(session, since, until):
+    failures = []
+    found = {}
+    for reader in (_ski66_index, _arta_index):
+        try:
+            entries = list(reader(session, since, until))
+        except (requests.RequestException, PilotRejected) as exc:
+            failures.append(exc)
+            continue
+        for code, day, metadata in entries:
+            if code in found and day != found[code]:
+                raise PilotRejected("Conflicting MyFinish event dates")
+            if code not in found:
+                found[code] = day
+                yield code, day, metadata
+    if failures and not any(since <= day <= until for day in found.values()):
+        raise failures[0]
+
+
+def _arta_index(session, since, until):
+    base = "https://arta-sport.ru"
+    archive = "/galereya-meropriyatiy/"
+    for page in range(1, 11):
+        soup = _soup(session, base + archive, params={"page": page} if page > 1 else None)
+        cards = soup.select(".event-body")
+        if not cards:
+            raise PilotRejected("Missing ARTA Sport event cards")
+        for card in cards:
+            label = card.select_one(".event-date")
+            start = ru_date(label.get_text(" ", strip=True)) if label else None
+            link = card.select_one("h3 a[href]")
+            if not start or not link or not re.fullmatch(r"/event_?[0-9]+[.]html", link["href"]):
+                raise PilotRejected("Invalid ARTA Sport event card")
+            day = date.fromisoformat(start)
+            if since <= day <= until:
+                event = _soup(session, base + link["href"])
+                for anchor in event.select("a[href]"):
+                    match = re.fullmatch(r"https://new[.]myfinish[.]info/([1-9][0-9]{0,17})/?", anchor["href"])
+                    if match:
+                        yield match[1], day, (anchor["href"], link.get_text(" ", strip=True))
+        if day < since or not soup.select_one(f'a[href="{archive}?page={page + 1}"]'):
+            return
+    raise PilotRejected("ARTA Sport catalog pagination limit exceeded")
+
+
+def _ski66_index(session, since, until):
     # Ski66 publishes dated links to MyFinish protocols for regional starts.
     for page in range(1, 11):
         soup = _soup(session, _MYFINISH_INDEX, params={"page": page} if page > 1 else None)
