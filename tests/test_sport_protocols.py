@@ -67,3 +67,34 @@ def test_published_biathlon_scores_official_gender_order(pilot_client, migrated_
             SELECT shooting, misses_total, ski_time_s, official_time_s, chip_time_s, gun_time_s
             FROM result WHERE external_participant_id='2'
         """).fetchone() == ([0, 1], 1, 1102, 1202, None, None)
+
+
+@pytest.mark.parametrize(("sport", "race_patch", "row_patch", "reason"), [
+    ("trail", {"distance_km": None}, {}, "distance"),
+    ("trail", {"elevation_gain_m": -1}, {}, "elevation"),
+    ("trail", {"elevation_gain_m": float("inf")}, {}, "elevation"),
+    ("trail", {}, {"place_abs": 0}, "place_abs"),
+    ("ski", {}, {"place_abs": 12}, "place_abs"),
+    ("ski", {}, {"official_time_s": None, "gun_time_s": 1201}, "official_time_s"),
+    ("ski", {}, {"members": [{"full_name_raw": "Leg One"}]}, "relay"),
+    ("ski", {}, {"shooting": [1, 0], "misses_total": 2}, "shooting"),
+    ("ski", {"race_type": "relay"}, {"place_gender": -1}, "place_gender"),
+    ("run", {}, {}, "ski-biathlon"),
+])
+def test_sport_protocol_rejects_bad_data(sport, race_patch, row_patch, reason):
+    event = protocol()
+    item = event["races"][0]
+    item["race"].update(sport=sport, **race_patch)
+    if sport == "trail":
+        item["race"].pop("source_discipline")
+    item["rows"][0].update(row_patch)
+    with pytest.raises(PilotRejected, match=reason):
+        validate_event(event)
+
+
+@pytest.mark.parametrize("elevation", [None, 0, 500])
+def test_trail_accepts_positive_nonstandard_distance(elevation):
+    event = protocol()
+    race = event["races"][0]["race"]
+    race.update(sport="trail", source_discipline="trail", distance_km=10.372, elevation_gain_m=elevation)
+    validate_event(event)

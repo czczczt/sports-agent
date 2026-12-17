@@ -28,6 +28,8 @@ def save_race_rows(
     created: list[int] | None = None,
 ) -> int:
     """Upsert one race and its rows; returns race_id. Caller owns the transaction."""
+    if race.get("source_discipline") == "ski-biathlon":
+        race = {**race, "place_by": "official"}
     race_id = store.save_race(con, competition_id, race)
     source_class = race.get("distance_class")
     if source_class is None and race["sport"] == "triathlon":
