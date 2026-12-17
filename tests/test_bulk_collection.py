@@ -459,17 +459,18 @@ def test_trail_preview_distinguishes_zero_and_missing_elevation(bulk_client, mig
     url = f"/api/admin/races/{race['id']}"
     for invalid in (-1, "NaN", "Infinity"):
         assert bulk_client.patch(url, json={"elevation_gain_m": invalid}).status_code == 422
-    corrected = bulk_client.patch(url, json={"elevation_gain_m": 500})
+    corrected = bulk_client.patch(url, json={"elevation_gain_m": 500, "sport": "trail"})
     assert corrected.status_code == 200, corrected.text
     [athlete] = bulk_client.get("/api/rating?sport=trail").json()["rows"]
     assert athlete["points"] == 150
     assert bulk_client.get(race_path).json()["race"]["elevation_gain_m"] == 500
 
     # A corrected source must not silently overwrite the reviewed D+.
-    long["race"].update(elevation_gain_m=200, distance_km=11)
+    long["race"].update(elevation_gain_m=200, distance_km=11, sport="run")
     refreshed = _bulk_batch(bulk_client, migrated_url, ["resultszone"], [("resultszone", "forest")])
     [changed] = refreshed["events"]
     [protocol] = next(r["protocols"] for r in changed["races"] if r["distance_m"] == 11000)
+    assert protocol["sport"] == "trail" and protocol["sport_reviewed"]
     assert protocol["elevation_gain_m"] == 500
     response = bulk_client.post(f"{BASE}/batches/{refreshed['id']}/approve", json={
         "draft_ids": changed["draft_ids"], "preview_revision": refreshed["preview_revision"],
@@ -479,7 +480,8 @@ def test_trail_preview_distinguishes_zero_and_missing_elevation(bulk_client, mig
     assert athlete["points"] == 160
 
 
-def test_sbr_collection_scores_official_result_once(pilot_client, migrated_url, monkeypatch):
+@pytest.fixture
+def sbr_pages(migrated_url, monkeypatch):
     from datetime import datetime
     from pathlib import Path
 
@@ -521,6 +523,41 @@ def test_sbr_collection_scores_official_result_once(pilot_client, migrated_url, 
         return response
 
     monkeypatch.setattr(requests.Session, "get", get)
+    return pages, base, pdf
+
+
+def test_sbr_single_archive_updates_season_only(pilot_client, migrated_url, monkeypatch, sbr_pages):
+    from app.pipeline import pilot
+    from app.worker import pilot_collect_task
+
+    class ArchiveDate(pilot.date):
+        @classmethod
+        def today(cls):
+            return cls(2026, 12, 17)
+
+    monkeypatch.setattr(pilot, "date", ArchiveDate)
+    monkeypatch.setattr(pilot, "DATABASE_URL", migrated_url)
+    client = pilot_client
+    assert client.post("/api/auth/login", json={"username": "admin", "password": "admin"}).status_code == 200
+    response = client.post("/api/v1/runs", json={"kind": "collect", "source": "sbr", "event_code": "2722914"})
+    assert response.status_code == 202
+
+    async def consume():
+        worker = App(connector=PsycopgConnector(conninfo=migrated_url))
+        worker.task(name=pilot_collect_task.name, queue="collect", pass_context=True)(pilot_collect_task.func)
+        async with worker.open_async():
+            await worker.run_worker_async(queues=["collect"], wait=False)
+
+    asyncio.run(consume())
+    status = client.get(f"/api/v1/runs/{response.json()['run_id']}").json()
+    assert status["status"] == "succeeded", status
+    assert status["rating_version_id"] is None
+    [athlete] = client.get("/api/rating?sport=ski&period=ski_2025_26").json()["rows"]
+    assert athlete["points"] == 90
+
+
+def test_sbr_collection_scores_official_result_once(pilot_client, migrated_url, sbr_pages):
+    pages, base, pdf = sbr_pages
     client = pilot_client
     batch = _bulk_batch(client, migrated_url, ["sbr"], [])
     assert {"code": "sbr", "label": "СБР", "automatic": True, "enabled": True} in client.get(
@@ -529,6 +566,12 @@ def test_sbr_collection_scores_official_result_once(pilot_client, migrated_url, 
     assert len(batch["events"]) == 1, batch["drafts"]
     [event] = batch["events"]
     assert event["participants"] == 11
+    [protocol] = event["races"][0]["protocols"]
+    assert protocol["status_counts"] == {"FIN": 10, "DNF": 1, "DNS": 0, "DSQ": 0}
+    assert protocol["source_discipline"] == "ski-biathlon"
+    sample = protocol["official_samples"][1]
+    assert set(sample) == {"place", "official_time_s", "shooting"}
+    assert sample["place"] == 2 and sample["official_time_s"] == 1639.5
     assert client.get("/api/events").json() == []
     path = f"{BASE}/batches/{batch['id']}/approve"
     command = {"draft_ids": event["draft_ids"], "preview_revision": batch["preview_revision"]}
@@ -541,6 +584,8 @@ def test_sbr_collection_scores_official_result_once(pilot_client, migrated_url, 
     assert results[1]["place_gender"] == 2 and results[1]["official_time_s"] == 1639.5
     assert results[-1]["status"] == "DNF" and results[-1]["points"] is None
     assert len(results) == 11
+    distribution = client.get(f"/api/races/{race['id']}/competition").json()
+    assert distribution["total_finishers"] == 10 and distribution["min_time_s"] == 1618.4
     rating_path = "/api/rating?sport=ski&period=ski_2025_26"
     [athlete] = client.get(rating_path).json()["rows"]
     assert athlete["points"] == 90

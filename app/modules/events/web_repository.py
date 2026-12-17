@@ -345,8 +345,10 @@ class EventsWebRepository(ReadRepository):
     async def finishers(self, race_id):
         return await self.rows(
             """
-            SELECT r.id, r.chip_time_s, r.gun_time_s, r.place_abs, r.athlete_id
-            FROM web_result r
+            SELECT r.id, r.chip_time_s, r.gun_time_s, r.place_abs, r.athlete_id,
+                   timing.official_time_s, timing_race.place_by
+            FROM web_result r JOIN result timing ON timing.id=r.id
+            JOIN race timing_race ON timing_race.id=r.race_id
             WHERE r.race_id = :race_id
               AND r.status = 'FIN'
               AND r.duplicate_of IS NULL

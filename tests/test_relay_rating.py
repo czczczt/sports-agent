@@ -47,7 +47,7 @@ class FakeConnection:
 def _team(rid, gender, chip, age_group):
     return (
         rid, 5, "FIN", None, gender, chip, None, None, None, None,
-        None, None, "triathlon", "olympic", None, False, "regular", date(2026, 6, 1), age_group, True,
+        None, None, "triathlon", "olympic", None, False, "regular", date(2026, 6, 1), age_group, True, False,
     )
 
 

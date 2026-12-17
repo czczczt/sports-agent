@@ -10905,6 +10905,53 @@
         ],
         "title": "MessageResponse"
       },
+      "OfficialSample": {
+        "properties": {
+          "place": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          },
+          "official_time_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Official Time S"
+          },
+          "shooting": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shooting"
+          }
+        },
+        "type": "object",
+        "required": [
+          "place",
+          "official_time_s",
+          "shooting"
+        ],
+        "title": "OfficialSample"
+      },
       "PasswordResetConfirm": {
         "properties": {
           "token": {
@@ -11522,6 +11569,44 @@
       },
       "ProtocolSummary": {
         "properties": {
+          "sport_reviewed": {
+            "type": "boolean",
+            "title": "Sport Reviewed",
+            "default": false
+          },
+          "status_counts": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Counts"
+          },
+          "source_discipline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Discipline"
+          },
+          "official_samples": {
+            "items": {
+              "$ref": "#/components/schemas/OfficialSample"
+            },
+            "type": "array",
+            "title": "Official Samples",
+            "default": []
+          },
           "key": {
             "type": "string",
             "title": "Key"

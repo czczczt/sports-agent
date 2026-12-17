@@ -252,8 +252,8 @@ async def collect_catalog(batch_id: int, source_id: int, *, final_attempt: bool)
             async with conn.transaction():
                 await _insert_drafts(conn, batch_id, source_id, codes)
                 await conn.execute(
-                    "UPDATE bulk_source SET scan_until = %s, catalog = %s WHERE batch_id = %s AND source_id = %s",
-                    (until, Jsonb(catalog), batch_id, source_id),
+                    "UPDATE bulk_source SET scan_until = %s, catalog = %s, error = %s WHERE batch_id = %s AND source_id = %s",
+                    (until, Jsonb(catalog), getattr(catalog, "error", None), batch_id, source_id),
                 )
                 await _enqueue_next(conn, batch_id, source_id)
         except Exception as exc:

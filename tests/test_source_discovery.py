@@ -74,7 +74,7 @@ def test_myfinish_finds_arta_protocol_when_regional_catalog_is_unavailable(monke
             html = '<a href="https://new.myfinish.info/9570">new.myfinish.info/9570</a>'
         elif params == {"page": 2}:
             html = """<div class="event-body"><h3><a href="/event_1370.html">Старт</a></h3>
-                <span class="event-date">13 декабря 2026 г.</span></div>"""
+                <span class="event-date">13 декабря 2026 г.</span></div><div class="event-body"></div>"""
         else:
             html = """<div class="event-body"><h3><a href="/event_1371.html">Старт</a></h3>
                 <span class="event-date">14 декабря 2026 г.</span></div>
@@ -84,7 +84,9 @@ def test_myfinish_finds_arta_protocol_when_regional_catalog_is_unavailable(monke
 
     monkeypatch.setattr(Session, "get", get)
     now = datetime(2026, 12, 16, tzinfo=UTC)
-    assert catalogs.discover_public_catalog("myfinish", NOW, now, None)[0] == ["9570"]
+    codes, catalog = catalogs.discover_public_catalog("myfinish", NOW, now, None)
+    assert codes == ["9570"]
+    assert "Ski66" in catalog.error
 
 
 def test_tristats_only_collects_canonical_race_paths(monkeypatch):

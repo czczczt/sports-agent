@@ -186,6 +186,8 @@ async def update_admin_race(
         new_sport = raw_data["sport"]
         check_captain_sport_scope(current_user, new_sport, "смена вида спорта")
         updates["sport"] = new_sport
+        updates["sport_type"] = new_sport
+        updates["sport_reviewed"] = new_sport is not None
 
     if "special" in raw_data:
         updates["special"] = raw_data["special"]

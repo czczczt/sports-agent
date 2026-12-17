@@ -11,6 +11,13 @@ from app.pipeline.errors import PilotRejected
 logger = logging.getLogger(__name__)
 
 
+def refresh_archive_scores(connection, as_of, archived_sports, current_sports):
+    """Past seasons read scores directly and must not replace rolling snapshots."""
+    sports = (archived_sports - current_sports) & {"ski", "trail"}
+    if sports:
+        recalculate_rating_sync(connection, as_of=as_of, commit=False, scores_only=True, affected_sports=sports)
+
+
 def publish_rating(
     connection, run_id: int, *, as_of: date | None = None, affected_sports: set[str] | None = None,
     require_running: bool = True,

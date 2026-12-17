@@ -6,9 +6,9 @@ from io import BytesIO
 import pdfplumber
 import requests
 
-from app.pipeline.catalogs import _soup
+from app.pipeline.catalogs import _soup, sbr_date
 from app.pipeline.errors import PilotRejected
-from parser_biathlon.parse_protocol import MONTHS, parse_pages
+from parser_biathlon.parse_protocol import parse_pages
 from parser_running.request_pacing import pace_request
 
 BASE = "https://biathlonrus.com"
@@ -55,16 +55,18 @@ def fetch_event(event_code: str) -> dict:
             raise PilotRejected(f"СБР: проверьте страницу {number}, скан требует ручного импорта")
         if "окончательные результаты" not in [line.lower() for line in lines[:12]]:
             raise PilotRejected("СБР: дождитесь окончательных результатов")
-    parsed = parse_pages(pages, event_code, "", url)
+    try:
+        parsed = parse_pages(pages, event_code, "", url)
+    except ValueError as exc:
+        raise PilotRejected("СБР: проверьте время и формат полей в PDF") from exc
     race = parsed.race
     if (not race.race_date or not race.gender or not race.distance_km
             or race.discipline not in {"individual", "sprint", "mass_start"}
             or any(race.discipline_raw not in lines[:12] for lines in pages)):
         raise PilotRejected("СБР: проверьте заголовок и формат гонки, нужен ручной импорт")
-    month = next(label for label, number in MONTHS.items() if number == race.race_date.month)
-    date_pattern = rf"\(0?{race.race_date.day} {month} {race.race_date.year},"
+    season = race.race_date.year - (race.race_date.month < 7)
     card_text = " ".join(page.stripped_strings).upper()
-    if not re.search(date_pattern, card_text) or race.discipline_raw.upper() not in card_text:
+    if sbr_date(card_text, season, card=True) != race.race_date or race.discipline_raw.upper() not in card_text:
         raise PilotRejected("СБР: проверьте дату и название гонки в карточке и PDF")
     if (parsed.unparsed_lines or not all(parsed.checks().values())
             or not {"ВСЕГО", "ФИН", "НС", "НФ", "ДСКВ", "КРУГ"} <= parsed.footer_counts.keys()):

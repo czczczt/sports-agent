@@ -7,11 +7,10 @@ from psycopg.types.json import Jsonb
 
 from app.modules.bulk_collection.preview import _event_match, _race_match, build_preview, fingerprint
 from app.modules.rating.calculator import RATING_PERIOD_DAYS
-from app.modules.rating.recalculation import recalculate_rating_sync
 from app.modules.runs.repository import complete
 from app.pipeline.collection_repository import save_event
 from app.pipeline.errors import PilotRejected
-from app.pipeline.rating_publication import publish_rating
+from app.pipeline.rating_publication import publish_rating, refresh_archive_scores
 
 logger = logging.getLogger(__name__)
 
@@ -213,7 +212,7 @@ def _publish_choices(connection, decisions, drafts, job_id, user_id):
                 sport = "ski" if protocol.sport == "biathlon" else protocol.sport
                 if day and period_start <= day <= today:
                     affected_sports.add(sport)
-                elif day and day < period_start and sport in {"ski", "trail"}:
+                elif day and day < period_start:
                     archived_sports.add(sport)
         for draft in selected:
             resolved[draft.event.draft_id][draft.external_id] = {
@@ -223,10 +222,7 @@ def _publish_choices(connection, decisions, drafts, job_id, user_id):
                       "superseded_race_ids": sorted(prior), "draft_ids": [p.event.draft_id for p in selected]})
 
     version_id = None
-    # Archived periods read rating_score directly. Leave rolling entries and snapshots unchanged.
-    if archived_sports - affected_sports:
-        recalculate_rating_sync(connection, as_of=today, commit=False, scores_only=True,
-                                affected_sports=archived_sports - affected_sports)
+    refresh_archive_scores(connection, today, archived_sports, affected_sports)
     if affected_sports:
         run_id = connection.execute(
             """INSERT INTO pilot_run(source_id,event_code,status,phase)
