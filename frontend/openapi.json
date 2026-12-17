@@ -8808,7 +8808,7 @@
               "$ref": "#/components/schemas/SourceCode"
             },
             "type": "array",
-            "maxItems": 16,
+            "maxItems": 17,
             "minItems": 1,
             "title": "Sources"
           },
@@ -14192,6 +14192,7 @@
           "myfinish",
           "toplist",
           "tristats",
+          "sbr",
           "orgeo",
           "racetime"
         ],
