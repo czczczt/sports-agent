@@ -218,7 +218,7 @@ async def get_rating_norms(session: Any, year: int = 2026) -> dict[str, Any]:
 
 def recalculate_rating_sync(
     conn: Any = None, *, as_of: Any = None, formula_version: str = FORMULA_VERSION,
-    commit: bool = True, affected_sports: set[str] | None = None,
+    commit: bool = True, affected_sports: set[str] | None = None, scores_only: bool = False,
 ) -> dict[str, Any]:
     """Синхронный пересчёт для CLI/фоновых скриптов через psycopg; affected_sports=None — все виды."""
     import json
@@ -395,7 +395,7 @@ def recalculate_rating_sync(
 
         rated: dict[str, dict[str, Any]] = {}
         for sp, f_ver, sports in sport_definitions:
-            if sp not in scoring_groups:
+            if scores_only or sp not in scoring_groups:
                 continue
             cur.execute(f"""
                 SELECT a.id AS athlete_id, SUM(s.points) AS points,
