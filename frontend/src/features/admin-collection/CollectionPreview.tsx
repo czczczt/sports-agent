@@ -1,5 +1,5 @@
 import { ApiError } from '@/shared/api';
-import { countLabel, dateRu, decimal, integer, safeHref, sportTitle } from '@/shared/lib';
+import { countLabel, dateRu, decimal, integer, safeHref, sportTitle, trailElevation } from '@/shared/lib';
 import { Button, Checkbox } from '@/shared/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useId, useState } from 'react';
@@ -20,14 +20,6 @@ function distance(meters: number | null | undefined) {
   if (meters == null) return null;
   if (meters < 1_000) return `${integer(meters)} м`;
   return `${decimal(meters / 1_000, 3)} км`;
-}
-
-function elevation(protocol: CollectionProtocol) {
-  if (protocol.sport !== 'trail') return null;
-  const gain = protocol.elevation_gain_m;
-  if (gain == null) return 'Нет D+. До подтверждения набора высоты баллы не начисляются.';
-  if (gain === 0) return 'D+ 0 м. Для начисления баллов нужен положительный набор.';
-  return `D+ ${decimal(gain, 2)} м`;
 }
 
 function DistanceField({
@@ -90,7 +82,7 @@ function ProtocolVersion({
       <p className="small">
         {[
           protocol.race_name,
-          elevation(protocol),
+          protocol.sport === 'trail' && trailElevation(protocol.elevation_gain_m),
           distance(protocol.distance_m),
           sportTitle(protocol.sport),
           protocol.relay && 'Эстафета',
@@ -103,6 +95,24 @@ function ProtocolVersion({
         {protocol.is_final === true && ' · Финальный протокол'}
         {protocol.is_final === false && ' · Предварительный протокол'}
       </p>
+      <p className="small">
+        {protocol.sport_reviewed ? 'Вид спорта подтверждён вручную' : 'По данным источника'} ·{' '}
+        {protocol.source_discipline ?? sportTitle(protocol.sport)}
+      </p>
+      {protocol.status_counts && (
+        <p className="small">
+          {Object.entries(protocol.status_counts)
+            .map(([status, count]) => `${status} ${count}`)
+            .join(' · ')}
+        </p>
+      )}
+      {protocol.official_samples?.map((row, i) => (
+        <p className="small" key={`${row.place}-${row.official_time_s}-${i}`}>
+          Место {row.place} · Официальное время{' '}
+          {row.official_time_s == null ? '—' : `${decimal(row.official_time_s, 3)} с`}
+          {row.shooting?.length ? ` · Промахи ${row.shooting.join(' + ')}` : ''}
+        </p>
+      ))}
       {protocol.published && <span className="small">Уже опубликован</span>}
       {protocol.planned && <span className="small">Запланированный старт</span>}
       {preferred && <span className="small strong">Рекомендованный протокол</span>}
@@ -146,7 +156,9 @@ function RaceVersions({
         <span className="small muted">{participants(count)}</span>
       </div>
       {selected && selected.sport === 'trail' && (
-        <p className={selected.elevation_gain_m ? 'small' : styles.warning}>{elevation(selected)}</p>
+        <p className={selected.elevation_gain_m ? 'small' : styles.warning}>
+          {trailElevation(selected.elevation_gain_m)}
+        </p>
       )}
       <details className={styles.protocols}>
         <summary className={conflicted ? styles.warning : undefined}>

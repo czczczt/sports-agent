@@ -49,11 +49,15 @@ const confirmedRace = {
   participants: 300,
   warning: null,
   preferred_protocol_key: 'protocol-1',
-  protocols: [protocol(1, 'russiarunning', 300), protocol(2, 'resultszone', 298)],
+  protocols: [
+    { ...protocol(1, 'russiarunning', 300), sport: 'trail', elevation_gain_m: null },
+    { ...protocol(2, 'resultszone', 298), sport: 'trail', elevation_gain_m: 450 },
+  ],
 };
 
 const disputedRace = {
   ...raceInfo,
+  sport: 'trail',
   key: 'disputed',
   label: 'Пять километров',
   distance_m: 5000,
@@ -61,8 +65,20 @@ const disputedRace = {
   warning: 'Возможный дубль: число совпавших результатов ниже порога.',
   preferred_protocol_key: null,
   protocols: [
-    { ...protocol(1, 'russiarunning', 120), race_name: 'Пять километров', distance_m: 5000 },
-    { ...protocol(null, 'grom', 80, true), race_name: 'Пять километров', distance_m: 5000 },
+    {
+      ...protocol(1, 'russiarunning', 120),
+      sport: 'trail',
+      elevation_gain_m: 500,
+      race_name: 'Пять километров',
+      distance_m: 5000,
+    },
+    {
+      ...protocol(null, 'grom', 80, true),
+      sport: 'trail',
+      elevation_gain_m: 0,
+      race_name: 'Пять километров',
+      distance_m: 5000,
+    },
   ],
 };
 
@@ -180,12 +196,19 @@ test('запускает сбор, восстанавливает предпро
 
   const preview = page.getByRole('region', { name: 'Предпросмотр и публикация' });
   await expect(preview.getByText('21.11.2026 · Екатеринбург · RussiaRunning · 300 участников')).toBeVisible();
+  await expect(preview.getByText(/Набор высоты .* не подтверждён/).first()).toBeVisible();
   await preview.getByText('Исходные протоколы').click();
   await expect(preview.getByRole('link', { name: 'Протокол на Results.Zone' })).toBeVisible();
   await expect(preview.getByText('298 участников', { exact: false })).toBeVisible();
   await preview.getByText('Возможный дубль · Есть опубликованный протокол', { exact: true }).click();
   await expect(preview.getByText('число совпавших результатов ниже порога.', { exact: false })).toBeVisible();
   await expect(preview.getByText('Уже опубликован', { exact: true })).toBeVisible();
+  const currentGain = preview.locator('li > p').filter({ hasText: /D\+/ });
+  await preview.getByRole('radio', { name: /Выбрать Grom/ }).check();
+  await expect(currentGain.filter({ hasText: 'D+ 0 м' })).toBeVisible();
+  await preview.getByRole('radio', { name: /Выбрать RussiaRunning/ }).check();
+  await expect(currentGain.filter({ hasText: 'D+ 500 м' })).toBeVisible();
+  await expect(currentGain.filter({ hasText: 'D+ 0 м' })).toHaveCount(0);
   await preview.getByRole('radio', { name: 'Отложить решение' }).check();
   await preview.getByText(eventInfo.title, { exact: true }).first().click();
   await preview.getByRole('button', { name: 'Утвердить выбранное' }).click();
