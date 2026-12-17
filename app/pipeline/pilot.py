@@ -34,6 +34,7 @@ def _save_and_publish(run_id: int, source_id: int, event: dict) -> tuple[int, in
                 row['status'] == 'FIN'
                 and (row.get('gender') in {'M', 'F'} or item['race']['race_type'] == 'relay')
                 and (item['race']['place_by'] != 'official'
+                     or item['race']['sport'] in {'ski', 'trail'}
                      or row.get('chip_time_s') is not None or row.get('gun_time_s') is not None)
                 for row in item['rows']
             )

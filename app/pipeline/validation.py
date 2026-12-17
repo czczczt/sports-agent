@@ -7,6 +7,17 @@ from parser_running import store
 from parser_running.normalize import km_to_m
 
 
+def _check_places(rows, field, clock):
+    ordered = sorted(rows, key=lambda row: row[clock])
+    for index, row in enumerate(ordered, 1):
+        if index == 1 or row[clock] != ordered[index - 2][clock]:
+            first = index
+        place = row.get(field)
+        if place is not None and (type(place) is not int or not first <= place <= len(rows)
+                                  or ordered[place - 1][clock] != row[clock]):
+            raise PilotRejected(f"Invalid {field} for participant {row['external_participant_id']}")
+
+
 def _validate_protocol(race: dict, rows: list[dict]) -> None:
     total = race.get("total_count")
     if not rows or (total is not None and (type(total) is not int or total != len(rows))):
@@ -34,6 +45,12 @@ def _validate_protocol(race: dict, rows: list[dict]) -> None:
         # Apply the existing checks to the official clock without replacing source timings.
         place_by = "gun"
         rows = [{**row, "gun_time_s": row.get("official_time_s")} for row in rows]
+    if race.get("source_discipline") == "ski-biathlon":
+        finishers = [row for row in rows if row["status"] == "FIN"]
+        if any(row.get("official_time_s") is None for row in finishers):
+            raise PilotRejected("Missing official_time_s for biathlon finisher")
+        for gender in ("M", "F"):
+            _check_places([r for r in finishers if r.get("gender") == gender], "place_gender", "official_time_s")
     visible = sorted(
         (row for row in rows if row["status"] == "FIN" and row.get("place_abs")),
         key=lambda row: row["place_abs"],

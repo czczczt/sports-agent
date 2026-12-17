@@ -5,6 +5,7 @@ Schema setup belongs to Alembic. Recalculation operates atomically over PostgreS
 from __future__ import annotations
 
 import logging
+from bisect import bisect_left
 from collections.abc import Sequence
 from typing import Any
 
@@ -275,16 +276,19 @@ def recalculate_rating_sync(
             for row in cur.fetchall()
         }
 
+        official = "(ra.source_discipline = 'ski-biathlon' OR (ra.sport = 'trail' AND ra.place_by = 'official'))"
         cur.execute(f"""
-            SELECT r.id, r.race_id, r.status, r.duplicate_of, r.gender, r.chip_time_s,
-                   CASE WHEN {SPORT_SQL} <> 'run'
+            SELECT r.id, r.race_id, r.status, r.duplicate_of, r.gender,
+                   CASE WHEN {official} THEN NULL ELSE r.chip_time_s END,
+                   CASE WHEN {official} THEN r.official_time_s
+                        WHEN {SPORT_SQL} <> 'run'
                         THEN COALESCE(r.gun_time_s, r.official_time_s) ELSE r.gun_time_s END,
                    COALESCE(r.distance_km, ra.distance_km_raw), r.position, r.position_gender,
                    ra.distance_type, ra.discipline, {SPORT_SQL},
                    CASE WHEN ra.class_source = 'manual' THEN ra.scoring_class
                         ELSE COALESCE(ra.scoring_class, ra.source_distance_class) END,
                    ra.elevation_gain_m, ra.is_rl_series, ra.special, c.date_begin, r.age_group,
-                   ra.race_type = 'relay'
+                   ra.race_type = 'relay', {official}
             FROM result r
             JOIN race ra ON ra.id = r.race_id
             JOIN competition c ON c.id = ra.competition_id
@@ -301,6 +305,7 @@ def recalculate_rating_sync(
             for row in rows
         )
 
+        sorted_times = {}
         score_rows = []
         relay_scores: dict[int, tuple[str, float | None, str | None, dict[str, Any]]] = {}
         scored_count = 0
@@ -308,7 +313,7 @@ def recalculate_rating_sync(
             (
                 rid, race_id, status, dup, gender, chip_s, gun_s, dist_km,
                 pos, pos_gender, dist_type, disc, sport, scoring_class,
-                elevation_m, is_rl_series, special, dbegin, age_group, is_relay,
+                elevation_m, is_rl_series, special, dbegin, age_group, is_relay, use_official,
             ) = row
             sport_val = sport or "run"
             group_label, stats = pick_group_stats(
@@ -320,6 +325,11 @@ def recalculate_rating_sync(
             )
             norm = norms.get((dist_class, gender))
             place = pos_gender or pos
+            if use_official and sport_val == "ski" and pos_gender is None:
+                key = (race_id, gender)
+                if key not in sorted_times:
+                    sorted_times[key] = sorted(stats.get("times", []))
+                place = 1 + bisect_left(sorted_times[key], gun_s) if gun_s is not None else None
             finishers_count = group_stats.get((race_id, gender, None), {}).get("count")
             leader_time_s = stats.get("leader_time_s")
             median_time_s = stats.get("median_time_s")
@@ -350,6 +360,8 @@ def recalculate_rating_sync(
                 relay=bool(is_relay),
                 formula_version=formula_version if sport_val == "run" else None,
             )
+            if use_official and breakdown.get("time_kind"):
+                breakdown["time_kind"] = "official"
             f_ver = breakdown.get("formula_version") or formula_version
             breakdown_json = json.dumps(breakdown, ensure_ascii=False, allow_nan=False)
             score_rows.append((rid, f_ver, points, reason, breakdown_json))
