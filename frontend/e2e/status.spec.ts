@@ -44,6 +44,9 @@ async function checkWidth(page: Page) {
 }
 
 async function signInAs(page: Page, role: 'admin' | 'captain' | 'user') {
+  await page.route('**/api/admin/access-requests/pending-count', (route) =>
+    route.fulfill({ json: { pending: 0 } }),
+  );
   await page.route('**/api/auth/me', (route) =>
     route.fulfill({ json: { id: 1, username: role, display_name: role, role } }),
   );
@@ -60,7 +63,7 @@ test.describe('Статус на телефоне', () => {
     await page.getByRole('link', { name: 'Статус', exact: true }).click();
     const adapters = page.getByRole('region', { name: /Адаптеры источников/ });
     const source = adapters.getByRole('listitem').first();
-    await expect(source.getByRole('link', { name: 'Grom' })).toHaveAttribute('href', 'https://grom.example');
+    await expect(source.getByRole('link', { name: 'Grom' })).toHaveAttribute('href', 'https://grom.example/');
     await expect(source.getByText('Бег, Трейл')).toBeVisible();
     await expect(source.getByText('Требует внимания')).toBeVisible();
     await expect(source.locator('dd')).toHaveText(['grom', 'Бег, Трейл', '41', '10 388', '2']);
