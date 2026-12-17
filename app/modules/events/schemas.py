@@ -195,6 +195,10 @@ class AdminRaceUpdate(BaseModel):
     special: RaceSpecial | None = None
 
 
+class QueuedCorrection(BaseModel):
+    job_id: int
+
+
 class AdminRaceDetail(BaseModel):
     id: int
     competition_id: int
@@ -208,3 +212,8 @@ class AdminRaceDetail(BaseModel):
     is_rl_series: bool = False
     special: RaceSpecial | None = "regular"
     total_count: int | None = 0
+
+
+class CorrectionStatus(BaseModel):
+    status: str
+    race: AdminRaceDetail | None = None

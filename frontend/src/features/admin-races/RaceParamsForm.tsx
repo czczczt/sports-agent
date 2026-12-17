@@ -108,6 +108,7 @@ export function RaceParamsForm({
           </div>
         )}
       </div>
+      {mutation.isPending && <p role="status">Сохраняем параметры и ожидаем завершения задачи…</p>}
       {mutation.error && (
         <div className="admin-notice" data-error role="alert">
           {mutation.error.message}

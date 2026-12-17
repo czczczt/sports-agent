@@ -11,24 +11,26 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, status
 
+from fastapi.responses import JSONResponse
+from procrastinate.exceptions import AlreadyEnqueued
+
 from app.api.auth import AdminDep, CaptainOrAdminDep, check_captain_sport_scope
 from app.core.postgres import SessionDep
 from app.core.repository import ReadRepository
-from app.modules.events.schemas import AdminRaceDetail, AdminRaceUpdate
-from app.modules.events.trail import TrailConflict, correct_trail
+from app.modules.events.schemas import AdminRaceDetail, AdminRaceUpdate, CorrectionStatus, QueuedCorrection
+from app.modules.events.trail import queue_correction
+from app.modules.events.trail_repository import correction_status
 from app.modules.manual_import.schemas import (
     DeleteProtocolResponse,
     ManualProtocolUploadRequest,
     ManualProtocolUploadResponse,
 )
 from app.modules.rating.distance_classes import ALL_CLASSES, validate_class_for_sport
-from app.pipeline.errors import PilotRejected
 
 router = APIRouter(prefix="/admin/races", tags=["admin-races"])
 
@@ -127,7 +129,18 @@ class AdminRacesRepository(ReadRepository):
         return deleted or 0
 
 
-@router.patch("/{race_id}", response_model=AdminRaceDetail)
+@router.get("/{race_id}/corrections/{job_id}", response_model=CorrectionStatus)
+async def read_correction(race_id: int, job_id: int, current_user: CaptainOrAdminDep, session: SessionDep):
+    repo = AdminRacesRepository(session)
+    state = await correction_status(repo, race_id, job_id, current_user.id)
+    race = await repo.get_race_with_sport(race_id)
+    if not state or not race:
+        raise HTTPException(404, "Задача не найдена")
+    check_captain_sport_scope(current_user, race["effective_sport"], "редактирование дистанции")
+    return CorrectionStatus(status=state, race=_detail(race) if state == "succeeded" else None)
+
+
+@router.patch("/{race_id}", response_model=AdminRaceDetail, responses={202: {"model": QueuedCorrection}})
 async def update_admin_race(
     race_id: int,
     data: AdminRaceUpdate,
@@ -203,20 +216,20 @@ async def update_admin_race(
         },
     }
     if target_sport == "trail" and "elevation_gain_m" in updates:
-        # The rating publisher owns a synchronous psycopg transaction.
-        dsn = session.bind.url.set(drivername="postgresql").render_as_string(hide_password=False)
         await session.rollback()
         try:
-            await asyncio.to_thread(correct_trail, dsn, race_id, race["revision"], updates, current_user.id, diff)
-        except (TrailConflict, PilotRejected) as exc:
-            raise HTTPException(status_code=409, detail=str(exc)) from exc
-    else:
-        if updates:
-            await repo.update_race(race_id, updates)
-        await repo.log_audit(current_user.id, "update_race", "race", race_id, diff)
-        await session.commit()
+            job_id = await queue_correction(race_id, race["revision"], updates, current_user.id, diff)
+        except AlreadyEnqueued:
+            raise HTTPException(409, "Изменение этой дистанции уже в очереди") from None
+        return JSONResponse(status_code=202, content={"job_id": job_id})
+    if updates:
+        await repo.update_race(race_id, updates)
+    await repo.log_audit(current_user.id, "update_race", "race", race_id, diff)
+    await session.commit()
+    return _detail(await repo.get_race_with_sport(race_id))
 
-    updated = await repo.get_race_with_sport(race_id)
+
+def _detail(updated):
     return AdminRaceDetail(
         id=updated["id"],
         competition_id=updated["competition_id"],

@@ -7,7 +7,8 @@ import psycopg
 from requests import HTTPError
 
 from app.config import DATABASE_URL, normalize_postgres_url
-from app.modules.rating.calculator import RATING_PERIOD_DAYS, RATING_SPORTS
+from app.modules.matching.service import rating_groups
+from app.modules.rating.calculator import RATING_PERIOD_DAYS
 from app.modules.runs.repository import RunRepository, complete
 from app.modules.runs.service import connection
 from app.pipeline.errors import PilotRejected
@@ -26,7 +27,7 @@ def _save_and_publish(run_id: int, source_id: int, event: dict) -> tuple[int, in
         competition = event['competition']
         event_date = date.fromisoformat(competition['date_begin'][:10])
         overrides = reviewed_sports(conn, source_id, competition["external_id"])
-        affected_sports = {
+        affected_sports = rating_groups({
             overrides.get(str(item['race']['external_id']), item['race']['sport'])
             for item in event['races']
             if (item['race']['race_type'] == 'individual'
@@ -39,7 +40,7 @@ def _save_and_publish(run_id: int, source_id: int, event: dict) -> tuple[int, in
                      or row.get('chip_time_s') is not None or row.get('gun_time_s') is not None)
                 for row in item['rows']
             )
-        } & set(RATING_SPORTS)
+        })
         in_period = period_start <= event_date <= as_of
         if affected_sports and not in_period:
             # A date correction can remove an already counted start from the current rating.

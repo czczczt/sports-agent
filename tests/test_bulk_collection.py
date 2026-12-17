@@ -460,7 +460,26 @@ def test_trail_preview_distinguishes_zero_and_missing_elevation(bulk_client, mig
     for invalid in (-1, "NaN", "Infinity"):
         assert bulk_client.patch(url, json={"elevation_gain_m": invalid}).status_code == 422
     corrected = bulk_client.patch(url, json={"elevation_gain_m": 500, "sport": "trail"})
-    assert corrected.status_code == 200, corrected.text
+    assert corrected.status_code == 202, corrected.text
+    job_url = f"{url}/corrections/{corrected.json()['job_id']}"
+    assert bulk_client.get(job_url).json()["status"] == "todo"
+    assert bulk_client.get(race_path).json()["race"]["elevation_gain_m"] is None
+
+    from app import worker
+
+    monkeypatch.setattr(worker, "DATABASE_URL", migrated_url)
+
+    async def consume():
+        jobs = App(connector=PsycopgConnector(conninfo=migrated_url))
+        task = worker.correct_trail_task
+        jobs.task(name=task.name, queue="rebuild")(task.func)
+        async with jobs.open_async():
+            await jobs.run_worker_async(queues=["rebuild"], wait=False)
+
+    asyncio.run(consume())
+    status = bulk_client.get(job_url).json()
+    assert status["status"] == "succeeded", status
+    assert status["race"]["elevation_gain_m"] == 500
     [athlete] = bulk_client.get("/api/rating?sport=trail").json()["rows"]
     assert athlete["points"] == 150
     assert bulk_client.get(race_path).json()["race"]["elevation_gain_m"] == 500
@@ -478,6 +497,17 @@ def test_trail_preview_distinguishes_zero_and_missing_elevation(bulk_client, mig
     assert response.status_code == 200, response.text
     [athlete] = bulk_client.get("/api/rating?sport=trail").json()["rows"]
     assert athlete["points"] == 160
+    # Another edit submitted after enqueue invalidates this correction.
+    pending = bulk_client.patch(url, json={"elevation_gain_m": 800})
+    assert pending.status_code == 202
+    pending_url = f"{url}/corrections/{pending.json()['job_id']}"
+    assert bulk_client.patch(url, json={"is_rl_series": False}).status_code == 200
+    asyncio.run(consume())
+    assert bulk_client.get(pending_url).json()["status"] == "failed"
+    assert bulk_client.get(race_path).json()["race"]["elevation_gain_m"] == 500
+    assert bulk_client.get("/api/rating?sport=trail").json()["rows"] == [athlete]
+    assert bulk_client.post("/api/auth/login", json={"username": "user", "password": "user"}).status_code == 200
+    assert bulk_client.get(pending_url).status_code == 403
 
 
 @pytest.fixture

@@ -3130,6 +3130,73 @@
         }
       }
     },
+    "/api/admin/races/{race_id}/corrections/{job_id}": {
+      "get": {
+        "tags": [
+          "admin-races"
+        ],
+        "summary": "Read Correction",
+        "operationId": "read_correction_api_admin_races__race_id__corrections__job_id__get",
+        "parameters": [
+          {
+            "name": "race_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Race Id"
+            }
+          },
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "sid",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/races/{race_id}": {
       "patch": {
         "tags": [
@@ -3185,6 +3252,16 @@
                 }
               }
             }
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueuedCorrection"
+                }
+              }
+            },
+            "description": "Accepted"
           },
           "422": {
             "description": "Validation Error",
@@ -9403,6 +9480,29 @@
         ],
         "title": "CompetitionDistribution"
       },
+      "CorrectionStatus": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "race": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminRaceDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "CorrectionStatus"
+      },
       "DatabaseStatus": {
         "properties": {
           "connected": {
@@ -11798,6 +11898,19 @@
           "jobs_done"
         ],
         "title": "QueueStatus"
+      },
+      "QueuedCorrection": {
+        "properties": {
+          "job_id": {
+            "type": "integer",
+            "title": "Job Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id"
+        ],
+        "title": "QueuedCorrection"
       },
       "QueuedRun": {
         "properties": {

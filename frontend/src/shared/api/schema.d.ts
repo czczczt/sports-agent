@@ -756,6 +756,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/races/{race_id}/corrections/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Correction */
+        get: operations["read_correction_api_admin_races__race_id__corrections__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/races/{race_id}": {
         parameters: {
             query?: never;
@@ -2428,6 +2445,12 @@ export interface components {
             distribution_bins: components["schemas"]["DistributionBin"][];
             athlete_result?: components["schemas"]["CompetitionAthleteResult"] | null;
         };
+        /** CorrectionStatus */
+        CorrectionStatus: {
+            /** Status */
+            status: string;
+            race?: components["schemas"]["AdminRaceDetail"] | null;
+        };
         /** DatabaseStatus */
         DatabaseStatus: {
             /** Connected */
@@ -3136,6 +3159,11 @@ export interface components {
             jobs_failed: number;
             /** Jobs Done */
             jobs_done: number;
+        };
+        /** QueuedCorrection */
+        QueuedCorrection: {
+            /** Job Id */
+            job_id: number;
         };
         /** QueuedRun */
         QueuedRun: {
@@ -5547,6 +5575,40 @@ export interface operations {
             };
         };
     };
+    read_correction_api_admin_races__race_id__corrections__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                race_id: number;
+                job_id: number;
+            };
+            cookie?: {
+                sid?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorrectionStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     update_admin_race_api_admin_races__race_id__patch: {
         parameters: {
             query?: never;
@@ -5571,6 +5633,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminRaceDetail"];
+                };
+            };
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueuedCorrection"];
                 };
             };
             /** @description Validation Error */

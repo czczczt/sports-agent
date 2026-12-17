@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -16,6 +17,38 @@ const raceDetail = {
   is_rl_series: false,
   special: 'regular',
 };
+
+it('показывает новый рейтинг только после завершения пересчёта трейла', async () => {
+  let complete = false;
+  let polls = 0;
+  function Rating() {
+    const { data } = useQuery({ queryKey: ['rating', 'trail'], queryFn: async () => (complete ? 150 : 0) });
+    return <span>Баллы {data}</span>;
+  }
+  server.use(
+    http.patch(`${API}/api/admin/races/5`, () => HttpResponse.json({ job_id: 7 }, { status: 202 })),
+    http.get(`${API}/api/admin/races/5/corrections/7`, () => {
+      if (polls++ === 0) return HttpResponse.json({ status: 'doing' });
+      complete = true;
+      return HttpResponse.json({ status: 'succeeded', race: raceDetail });
+    }),
+  );
+  renderAs(
+    'admin',
+    <>
+      <Rating />
+      <AdminRaceTools raceId={5} sport="trail" />
+    </>,
+  );
+  await openTools();
+  expect(await screen.findByText('Баллы 0')).toBeTruthy();
+  await userEvent.type(screen.getByLabelText('Набор высоты, м'), '350');
+  await userEvent.click(screen.getByRole('button', { name: 'Сохранить параметры' }));
+  expect(await screen.findByText(/ожидаем завершения задачи/)).toBeTruthy();
+  expect(screen.getByText('Баллы 0')).toBeTruthy();
+  expect(await screen.findByText('Баллы 150', {}, { timeout: 3000 })).toBeTruthy();
+  expect(await screen.findByText(/Сохранено:.*350 м/)).toBeTruthy();
+});
 
 async function openTools() {
   await screen.findByRole('heading', { name: 'Управление дистанцией' });
