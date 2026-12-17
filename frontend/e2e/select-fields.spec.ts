@@ -1,6 +1,9 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
+  await page.route('**/api/admin/access-requests/pending-count', (route) =>
+    route.fulfill({ json: { pending: 0 } }),
+  );
   await page.route('**/api/auth/me', (route) =>
     route.fulfill({
       json: { id: 1, username: 'admin', role: 'admin', display_name: 'Администратор' },

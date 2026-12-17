@@ -58,10 +58,10 @@ for (const width of [390, 1280]) {
       await page.route('**/api/rating?*', (route) => route.fulfill({ json: rating('Участник') }));
       await page.goto('/rating');
       await expect(page.getByRole('link', { name: 'Участник 1', exact: true })).toBeVisible();
-      const filter = page.getByRole('link', { name: 'Женщины' });
+      const filter = page.getByRole('radio', { name: 'Женщины' });
       const before = await switchWhileScrolled(page, filter, '**/api/rating?*gender=F*', rating('Участница'));
       await expect(page.getByRole('link', { name: 'Участница 1', exact: true })).toBeVisible();
-      await expect(filter).toHaveAttribute('aria-current', 'page');
+      await expect(filter).toBeChecked();
       expect(Math.abs((await page.evaluate(() => window.scrollY)) - before)).toBeLessThanOrEqual(2);
     });
 

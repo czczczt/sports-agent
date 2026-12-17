@@ -71,14 +71,15 @@ test('вход, поиск спортсмена, открытие профиля
 test('фильтр рейтинга переживает обновление и возврат со страницы формулы', async ({ page }) => {
   signedIn = true;
   await page.goto('/rating');
-  await page.getByRole('link', { name: 'Женщины' }).click();
+  await page.getByRole('radio', { name: 'Женщины' }).click();
   await expect(page).toHaveURL(/gender=F/);
   await page.reload();
-  await expect(page.getByRole('link', { name: 'Женщины' })).toHaveClass(/is-active/);
+  await expect(page.getByRole('radio', { name: 'Женщины' })).toBeChecked();
+  await page.getByRole('button', { name: 'Как считается рейтинг?' }).click();
   await page.getByRole('link', { name: 'Как считается беговой рейтинг' }).click();
   await expect(page.getByRole('heading', { name: 'Как посчитано' })).toBeVisible();
   await page.getByRole('button', { name: 'Триатлон', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Триатлон (TriStats)' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Триатлон', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Нормативы бега' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Все виды' }).click();
   await expect(page.getByRole('heading', { name: 'Лыжный рейтинг и биатлон' })).toBeVisible();
@@ -93,6 +94,7 @@ test('каталог на телефоне сохраняет фильтры и 
   signedIn = true;
   await page.goto('/events');
   await page.getByLabel('Название забега').fill('Марафон');
+  await expect(page).toHaveURL((url) => url.searchParams.get('query') === 'Марафон');
   await expect(page.getByText('Стартов не найдено')).toBeVisible();
   await page.reload();
   await expect(page.getByLabel('Название забега')).toHaveValue('Марафон');
@@ -195,34 +197,34 @@ test('все разделы администратора доступны при
   await page.evaluate(() => document.fonts.ready);
   for (const width of [320, 390, 760, 761, 955, 1185, 1440, 1920]) {
     await page.setViewportSize({ width, height: 800 });
-    const header = page.locator('.app-header');
-    if (width <= 760) {
-      await page.getByText('Меню', { exact: true }).click();
-      await expect(
-        page.getByRole('navigation', { name: 'Дополнительные разделы' }).getByRole('link'),
-      ).toHaveCount(3);
-      await expect(page.locator('.bottom-nav a')).toHaveCount(4);
-    }
-    for (const name of [
-      'Старты',
-      'Рейтинг',
-      'Найти себя',
-      'Заявки',
-      'Правки агента',
-      'Обновление данных',
-      'Статус',
-    ]) {
+    const mobile = width <= 760;
+    const sections = page.getByRole('navigation', { name: 'Разделы', exact: true });
+    const checkLink = async (name: string) => {
       const link = page.getByRole('link', { name, exact: true });
       await expect(link).toBeInViewport();
       await link.click({ trial: true });
+    };
+    for (const name of ['Старты', 'Рейтинг', 'Найти себя']) await checkLink(name);
+    if (mobile) {
+      await expect(sections.getByRole('link')).toHaveCount(4);
+      await checkLink('Данные');
+      await page.getByRole('button', { name: 'Меню', exact: true }).click();
+      await expect(
+        page.getByRole('navigation', { name: 'Дополнительные разделы' }).getByRole('link'),
+      ).toHaveCount(4);
+    } else {
+      await page.getByRole('button', { name: 'Админ' }).click();
+      await checkLink('Обновление данных');
     }
-    await expect(header.getByRole('button', { name: 'Выйти' })).toBeInViewport();
+    for (const name of ['Модерация', 'Правки агента', 'Управление', 'Статус']) await checkLink(name);
+    const account = mobile ? page.getByRole('dialog', { name: 'Меню' }) : page.getByRole('banner');
+    await expect(account.getByRole('button', { name: 'Выйти' })).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    if (width <= 760) await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
   }
   await page.setViewportSize({ width: 320, height: 568 });
   await page.getByText('Меню', { exact: true }).click();
-  await page.getByRole('link', { name: 'Заявки', exact: true }).click();
+  await page.getByRole('link', { name: 'Модерация', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Модерация заявок' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Дополнительные разделы' })).toBeHidden();
 });
@@ -255,7 +257,7 @@ test('мобильное меню показывает разделы по ро�
     await page.getByText('Меню', { exact: true }).click();
     const menu = page.getByRole('navigation', { name: 'Дополнительные разделы' });
     await expect(menu.getByRole('link', { name: 'Статус' })).toHaveCount(0);
-    await expect(menu.getByRole('link', { name: 'Заявки' })).toHaveCount(role === 'captain' ? 1 : 0);
+    await expect(menu.getByRole('link', { name: 'Модерация' })).toHaveCount(role === 'captain' ? 1 : 0);
     await expect(menu.getByRole('link', { name: 'Правки агента' })).toHaveCount(0);
     await page.unroute('**/api/auth/me');
   }
@@ -301,9 +303,10 @@ test('заявка на регистрацию валидирует поля и 
   await page.getByLabel('Логин *').fill('test');
   await page.getByLabel('Email *').fill('ivan@example.test');
   await page.getByLabel('Пароль *').fill('123');
-  await page.getByRole('checkbox').check();
+  await page.getByText('Я даю согласие').click();
+  await expect(page.getByRole('checkbox')).toBeChecked();
   await page.getByRole('button', { name: 'Подать заявку', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('не менее 6');
+  await expect(page.getByRole('alert')).toContainText('не менее 10');
   await page.getByLabel('Пароль *').fill('example-password');
   const sent = page.waitForRequest((req) => req.url().endsWith('/api/auth/register'));
   await page.getByRole('button', { name: 'Подать заявку', exact: true }).click();
@@ -378,12 +381,14 @@ test('очередь сотрудников применяет фильтры и
     });
   });
   await page.goto('/admin/requests?tab=reports');
-  await page.getByRole('button', { name: 'Очередь «не проверен»' }).click();
-  await page.getByRole('button', { name: '20', exact: true }).click();
-  await page.getByRole('button', { name: 'Все', exact: true }).click();
+  await page.getByRole('tab', { name: 'Очередь «не проверен»' }).click();
+  await page.getByRole('radio', { name: '20', exact: true }).click();
+  await page.getByRole('radio', { name: 'Все', exact: true }).click();
   await expect(page.getByRole('link', { name: 'Иван Иванов' })).toBeVisible();
   await page.reload();
-  await page.getByLabel('Примечание проверки в «Пульсе»').fill('Проверено');
+  const note = 'Примечание проверки в «Пульсе»';
+  await page.getByRole('button', { name: note }).click();
+  await page.getByRole('textbox', { name: note }).fill('Проверено');
   await page.getByRole('button', { name: 'Не сотрудник', exact: true }).click();
   await expect(page.getByText('Очередь проверки пуста')).toBeVisible();
   await expect(page.getByRole('status')).toContainText('связанный пользователь заблокирован');
