@@ -477,3 +477,87 @@ def test_trail_preview_distinguishes_zero_and_missing_elevation(bulk_client, mig
     assert response.status_code == 200, response.text
     [athlete] = bulk_client.get("/api/rating?sport=trail").json()["rows"]
     assert athlete["points"] == 160
+
+
+def test_sbr_collection_scores_official_result_once(pilot_client, migrated_url, monkeypatch):
+    from datetime import datetime
+    from pathlib import Path
+
+    import psycopg
+    import requests
+
+    from app.modules.bulk_collection import collection, publication_service
+
+    class CollectionClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2025, 11, 30, tzinfo=tz)
+
+    monkeypatch.setattr(collection, "datetime", CollectionClock)
+    monkeypatch.setattr(publication_service, "DATABASE_URL", migrated_url)
+    with psycopg.connect(migrated_url) as db:
+        db.execute("""INSERT INTO athlete(display_name, name_key, gender, birth_year, employee_status)
+                      VALUES ('Второв Иван Александрович','второв иван александрович','M',2000,'confirmed')""")
+
+    base = "https://biathlonrus.com"
+    card = "/sorevnovaniya/races/2722914/"
+    pdf = "/upload/iblock/test/20251129_M_Sprint_RS.pdf"
+    pages = {
+        base + "/sorevnovaniya/rossiyskie/all/2025-2026/": f"""
+            <a href="{card}">Спринт 10 км Мужчины</a>
+            <div>29 Ноя 2025, 09:00 UTC+3 (Moscow)</div>""".encode(),
+        base + card: f"""
+            <h1>Спринт 10 км Мужчины, Мужчины (29 Ноя 2025, 09:00)</h1>
+            <a href="{pdf}">Итоговый протокол</a>""".encode(),
+        # Shortened anonymised sprint with ten finishers and a DNF.
+        base + pdf: Path("tests/fixtures/sbr_ten.pdf").read_bytes(),
+    }
+
+    def get(self, url, **kwargs):
+        response = requests.Response()
+        response.status_code = 200
+        response._content = pages[url]
+        response._content_consumed = True
+        return response
+
+    monkeypatch.setattr(requests.Session, "get", get)
+    client = pilot_client
+    batch = _bulk_batch(client, migrated_url, ["sbr"], [])
+    assert {"code": "sbr", "label": "СБР", "automatic": True, "enabled": True} in client.get(
+        f"{BASE}/sources"
+    ).json()
+    assert len(batch["events"]) == 1, batch["drafts"]
+    [event] = batch["events"]
+    assert event["participants"] == 11
+    assert client.get("/api/events").json() == []
+    path = f"{BASE}/batches/{batch['id']}/approve"
+    command = {"draft_ids": event["draft_ids"], "preview_revision": batch["preview_revision"]}
+    response = client.post(path, json=command)
+    assert response.status_code == 200, response.text
+    [published] = client.get("/api/events").json()
+    [race] = published["races"]
+    results_path = f"/api/races/{race['id']}/results"
+    results = client.get(results_path).json()
+    assert results[1]["place_gender"] == 2 and results[1]["official_time_s"] == 1639.5
+    assert results[-1]["status"] == "DNF" and results[-1]["points"] is None
+    assert len(results) == 11
+    rating_path = "/api/rating?sport=ski&period=ski_2025_26"
+    [athlete] = client.get(rating_path).json()["rows"]
+    assert athlete["points"] == 90
+
+
+    assert client.post(path, json=command).json() == response.json()
+    repeat = _bulk_batch(client, migrated_url, ["sbr"], [])
+    assert repeat["events"] == []
+    [draft] = repeat["drafts"]
+    assert draft["status"] == "unchanged"
+
+    pages[base + pdf] = b"%PDF-1.4 truncated"
+    damaged = _bulk_batch(client, migrated_url, ["sbr"], [])
+    assert damaged["events"] == []
+    [failed] = damaged["drafts"]
+    assert failed["status"] == "failed"
+    assert "PDF" in failed["error"]
+    assert client.get("/api/events").json() == [published]
+    assert client.get(results_path).json() == results
+    assert client.get(rating_path).json()["rows"] == [athlete]
