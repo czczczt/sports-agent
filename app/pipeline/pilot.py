@@ -16,8 +16,8 @@ logger = logging.getLogger(__name__)
 
 
 def _save_and_publish(run_id: int, source_id: int, event: dict) -> tuple[int, int | None]:
-    from app.pipeline.collection_repository import save_event
-    from app.pipeline.rating_publication import publish_rating
+    from app.pipeline.collection_repository import reviewed_sports, save_event
+    from app.pipeline.rating_publication import publish_rating, refresh_archive_scores
 
     with psycopg.connect(normalize_postgres_url(DATABASE_URL)) as conn:
         conn.execute("SELECT pg_advisory_xact_lock(hashtextextended('collection:publication', 0))")
@@ -25,8 +25,9 @@ def _save_and_publish(run_id: int, source_id: int, event: dict) -> tuple[int, in
         period_start = as_of - timedelta(days=RATING_PERIOD_DAYS)
         competition = event['competition']
         event_date = date.fromisoformat(competition['date_begin'][:10])
+        overrides = reviewed_sports(conn, source_id, competition["external_id"])
         affected_sports = {
-            'ski' if item['race']['sport'] == 'biathlon' else item['race']['sport']
+            overrides.get(str(item['race']['external_id']), item['race']['sport'])
             for item in event['races']
             if (item['race']['race_type'] == 'individual'
                 or (item['race']['race_type'] == 'relay' and item['race']['sport'] == 'triathlon'))
@@ -48,6 +49,8 @@ def _save_and_publish(run_id: int, source_id: int, event: dict) -> tuple[int, in
                 (source_id, str(competition['external_id']), period_start, as_of),
             ).fetchone() is not None
         count = save_event(conn, source_id, event)
+        if event_date < period_start and not in_period:
+            refresh_archive_scores(conn, as_of, affected_sports, set())
         version_id = (
             publish_rating(conn, run_id, as_of=as_of, affected_sports=affected_sports)
             if affected_sports and in_period else None

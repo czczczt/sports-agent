@@ -54,6 +54,7 @@ class Protocol:
     results: list = field(default_factory=list)
     note: str | None = None
     elevation_gain_m: float | None = None
+    sport_reviewed: bool = False
     elevation_reviewed: bool = False
     source_discipline: str | None = None
     status_counts: dict | None = None
@@ -81,7 +82,7 @@ class Protocol:
                     if len(samples) == 3:
                         break
         return {
-            "source_discipline": self.source_discipline,
+            "sport_reviewed": self.sport_reviewed, "source_discipline": self.source_discipline,
             "official_samples": samples,
             "status_counts": {status: counts.get(status, 0) for status in ("FIN", "DNS", "DNF", "DSQ")},
             "key": self.key, "draft_id": event.draft_id, "source": event.source,
@@ -300,7 +301,7 @@ def _published(cursor, drafts):
         """SELECT ra.id, ra.competition_id, ra.external_id, ra.name, ra.distance_m, ra.elevation_gain_m, ra.elevation_reviewed,
                   COALESCE(ra.sport_type,ra.sport) AS sport, ra.race_type, ra.source_url,
                   ra.is_final_protocol, ra.xmin::text AS revision,
-                  ra.source_discipline, COUNT(r.id) AS participants,
+                  ra.sport_reviewed, ra.source_discipline, COUNT(r.id) AS participants,
                   jsonb_build_object('FIN', count(*) FILTER (WHERE r.status='FIN'),
                                      'DNS', count(*) FILTER (WHERE r.status='DNS'),
                                      'DNF', count(*) FILTER (WHERE r.status='DNF'),
@@ -318,6 +319,7 @@ def _published(cursor, drafts):
             event, row["external_id"], row["name"] or "Дистанция", row["distance_m"],
             row["sport"] or sports[event.competition_id], row["race_type"] == "relay",
             row["participants"], row["source_url"], row["is_final_protocol"], race_id=row["id"],
+            sport_reviewed=row["sport_reviewed"],
             source_discipline=row["source_discipline"], status_counts=row["status_counts"],
             elevation_gain_m=row["elevation_gain_m"], elevation_reviewed=row["elevation_reviewed"],
         )
@@ -357,14 +359,6 @@ def _race_groups(events, event_edges):
         if event.draft_id is not None or protocol.participants or event.planned
     }
     draft_races = [protocol for protocol in protocols.values() if protocol.event.draft_id is not None]
-    pairs = []
-    for a, b in combinations(protocols.values(), 2):
-        if frozenset((a.event.key, b.event.key)) not in event_edges:
-            continue
-        if a.event.planned or b.event.planned:
-            continue
-        if _race_match(a, b):
-            pairs.append((a.key, b.key))
     same_identity_published = {
         b.key: b for a in draft_races for b in protocols.values()
         if b.event.competition_id is not None and not b.event.planned
@@ -373,8 +367,19 @@ def _race_groups(events, event_edges):
     previous = {(p.event.identity, p.external_id): p for p in same_identity_published.values()}
     for draft in draft_races:
         old = previous.get((draft.event.identity, draft.external_id))
+        if old and old.sport_reviewed:
+            draft.sport = old.sport
+            draft.sport_reviewed = True
         if old and draft.sport == "trail" and (old.elevation_reviewed or draft.elevation_gain_m is None):
             draft.elevation_gain_m = old.elevation_gain_m
+    pairs = []
+    for a, b in combinations(protocols.values(), 2):
+        if frozenset((a.event.key, b.event.key)) not in event_edges:
+            continue
+        if a.event.planned or b.event.planned:
+            continue
+        if _race_match(a, b):
+            pairs.append((a.key, b.key))
     # A published copy of the same source protocol is the previous version of an update.
     for key in same_identity_published:
         protocols.pop(key)

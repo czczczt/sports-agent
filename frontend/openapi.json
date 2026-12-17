@@ -11569,6 +11569,11 @@
       },
       "ProtocolSummary": {
         "properties": {
+          "sport_reviewed": {
+            "type": "boolean",
+            "title": "Sport Reviewed",
+            "default": false
+          },
           "status_counts": {
             "anyOf": [
               {

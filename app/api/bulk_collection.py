@@ -80,6 +80,7 @@ class OfficialSample(BaseModel):
 
 
 class ProtocolSummary(BaseModel):
+    sport_reviewed: bool = False
     status_counts: dict[str, int] | None = None
     source_discipline: str | None = None
     official_samples: list[OfficialSample] = []

@@ -3070,6 +3070,11 @@ export interface components {
         };
         /** ProtocolSummary */
         ProtocolSummary: {
+            /**
+             * Sport Reviewed
+             * @default false
+             */
+            sport_reviewed: boolean;
             /** Status Counts */
             status_counts?: {
                 [key: string]: number;
