@@ -15,7 +15,6 @@ import json
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, status
-
 from fastapi.responses import JSONResponse
 from procrastinate.exceptions import AlreadyEnqueued
 
