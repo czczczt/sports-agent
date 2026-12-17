@@ -1,45 +1,12 @@
-"""Apply reviewed trail metadata and publish its rating atomically."""
+"""Queue a reviewed correction without modifying the published race."""
 
-import psycopg
-from psycopg import sql
-from psycopg.types.json import Jsonb
-
-from app.modules.runs.repository import complete
-from app.pipeline.operator_issues import check_elevation
-from app.pipeline.rating_publication import publish_rating
+from app.modules.runs.service import connection
 
 
-class TrailConflict(Exception):
-    """The race changed since the permission check."""
+async def queue_correction(race_id, revision, updates, user_id, diff):
+    from app.worker import correct_trail_task
 
-
-def correct_trail(dsn, race_id, revision, updates, user_id, diff):
-    with psycopg.connect(dsn) as conn:
-        conn.execute("SELECT pg_advisory_xact_lock(hashtextextended('collection:publication', 0))")
-        updates = {**updates, "elevation_reviewed": updates["elevation_gain_m"] is not None}
-        assignments = sql.SQL(", ").join(
-            sql.SQL("{} = %s").format(sql.Identifier(key)) for key in updates
-        )
-        row = conn.execute(
-            sql.SQL("""UPDATE race r SET {} FROM competition c
-                       WHERE r.id=%s AND r.xmin::text=%s AND c.id=r.competition_id
-                       RETURNING c.source_id, c.id, r.external_id""").format(assignments),
-            (*updates.values(), race_id, revision),
-        ).fetchone()
-        if not row:
-            raise TrailConflict("Дистанция изменилась. Обновите страницу.")
-        source_id, competition_id, external_id = row
-        check_elevation(conn, source_id, competition_id,
-                        {"sport": "trail", "external_id": external_id}, updates["elevation_gain_m"])
-        run_id = conn.execute(
-            """INSERT INTO pilot_run(source_id,event_code,status,phase)
-               VALUES (%s,%s,'succeeded','done') RETURNING id""",
-            (source_id, f"trail:{race_id}"),
-        ).fetchone()[0]
-        version_id = publish_rating(conn, run_id, affected_sports={"trail"}, require_running=False)
-        complete(conn, run_id, 1, version_id)
-        conn.execute(
-            """INSERT INTO audit_log(user_id,action,entity,entity_id,diff,created_at)
-               VALUES (%s,'update_race','race',%s,%s,now())""",
-            (user_id, race_id, Jsonb({**diff, "rating_version_id": version_id})),
-        )
+    async with connection() as conn, conn.transaction():
+        return await correct_trail_task.configure(
+            connection=conn, lock=f"trail:{race_id}", queueing_lock=f"trail:{race_id}",
+        ).defer_async(race_id=race_id, revision=revision, updates=updates, user_id=user_id, diff=diff)

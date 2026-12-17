@@ -1,6 +1,6 @@
 import type { RacePage as RacePageData } from '@/shared/api';
 import { paths } from '@/shared/config';
-import { dateRu, decimal, hms, integer, sportTitle } from '@/shared/lib';
+import { dateRu, hms, integer, sportTitle, trailElevation } from '@/shared/lib';
 import { BackLink, DistancePills, Icon } from '@/shared/ui';
 import { Link } from 'react-router-dom';
 import styles from './RaceDetail.module.css';
@@ -52,15 +52,7 @@ export function RaceDetail({
               {place && ` · ${place}`}
             </div>
           )}
-          {race.sport === 'trail' && (
-            <p>
-              {race.elevation_gain_m == null
-                ? 'Набор высоты (D+) не подтверждён. Баллы пока не начислены.'
-                : race.elevation_gain_m === 0
-                  ? 'D+ 0 м. Для начисления баллов нужен положительный набор.'
-                  : `Набор высоты (D+) ${decimal(race.elevation_gain_m, 2)} м`}
-            </p>
-          )}
+          {race.sport === 'trail' && <p>{trailElevation(race.elevation_gain_m)}</p>}
           {headerExtra}
           <div className={['grid-2', styles.metrics].join(' ')}>
             <div className="tile">

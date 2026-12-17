@@ -54,6 +54,15 @@ async def rebuild_rating_task(as_of_iso: str | None = None) -> dict[str, Any]:
     return result
 
 
+@procrastinate_app.task(name="app.worker.correct_trail_task", queue="rebuild")
+async def correct_trail_task(race_id: int, revision: str, updates: dict, user_id: int, diff: dict):
+    from app.modules.events.trail_repository import correct_trail
+
+    await asyncio.to_thread(
+        correct_trail, normalize_postgres_url(DATABASE_URL), race_id, revision, updates, user_id, diff,
+    )
+
+
 @procrastinate_app.periodic(cron="30 2 * * *")
 @procrastinate_app.task(
     name="app.worker.nightly_rating_task",
@@ -185,7 +194,7 @@ async def enqueue_recipe_collection(repo: RecipeRepository, source_id: int) -> N
 @procrastinate_app.task(name="app.worker.recover_recipe_jobs", queue="maintenance")
 async def recover_recipe_jobs(timestamp: int) -> None:
     manager = procrastinate_app.job_manager
-    for task in (recipe_repair_task, collect_source_task, pilot_collect_task, bulk_discover_task, bulk_event_task):
+    for task in (recipe_repair_task, collect_source_task, pilot_collect_task, bulk_discover_task, bulk_event_task, correct_trail_task):
         stalled_jobs = await manager.get_stalled_jobs(task_name=task.name, seconds_since_heartbeat=60)
         for job in stalled_jobs:
             try:

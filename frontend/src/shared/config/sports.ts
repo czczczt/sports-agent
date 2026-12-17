@@ -1,3 +1,8 @@
+export const TRAIL_ELEVATION = {
+  missing: 'Набор высоты (D+) не подтверждён. Баллы пока не начислены.',
+  zero: 'D+ 0 м. Для начисления баллов нужен положительный набор.',
+};
+
 export const RATING_SPORTS = [
   { id: 'run', label: 'Бег' },
   { id: 'ski', label: 'Лыжи' },
