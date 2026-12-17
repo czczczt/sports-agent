@@ -73,7 +73,16 @@ class DraftSummary(BaseModel):
     is_new: bool | None = None
 
 
+class OfficialSample(BaseModel):
+    place: int | None
+    official_time_s: float | None
+    shooting: list[int] | None
+
+
 class ProtocolSummary(BaseModel):
+    status_counts: dict[str, int] | None = None
+    source_discipline: str | None = None
+    official_samples: list[OfficialSample] = []
     key: str
     draft_id: int | None
     source: str

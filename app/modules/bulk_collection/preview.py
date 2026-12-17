@@ -1,7 +1,7 @@
 """Find protocol alternatives and build a read-only approval preview."""
 import json
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import date
 from hashlib import sha256
@@ -55,6 +55,8 @@ class Protocol:
     note: str | None = None
     elevation_gain_m: float | None = None
     elevation_reviewed: bool = False
+    source_discipline: str | None = None
+    status_counts: dict | None = None
 
     @property
     def key(self):
@@ -69,7 +71,19 @@ class Protocol:
 
     def preview(self):
         event = self.event
+        counts = self.status_counts or Counter(r["status"] for r in self.results)
+        samples = []
+        if self.source_discipline == "ski-biathlon":
+            for row in sorted(self.results, key=lambda r: r.get("place_abs") or float("inf")):
+                if row["status"] == "FIN" and not row.get("is_anonymized"):
+                    samples.append({"place": row.get("place_abs"), "official_time_s": row.get("official_time_s"),
+                                    "shooting": row.get("shooting")})
+                    if len(samples) == 3:
+                        break
         return {
+            "source_discipline": self.source_discipline,
+            "official_samples": samples,
+            "status_counts": {status: counts.get(status, 0) for status in ("FIN", "DNS", "DNF", "DSQ")},
             "key": self.key, "draft_id": event.draft_id, "source": event.source,
             "title": event.title, "date": event.date.isoformat() if event.date else None,
             "city": event.city, "url": self.url or event.url, "race_name": self.label,
@@ -242,7 +256,7 @@ def _drafts(cursor, batch_id):
                     distance_m, race["sport"],
                     race.get("race_type") == "relay", len(item["rows"]), race.get("url"),
                     race.get("is_final"), item=item, results=item["rows"], note=race.get("final_note"),
-                    elevation_gain_m=race.get("elevation_gain_m"),
+                    elevation_gain_m=race.get("elevation_gain_m"), source_discipline=race.get("source_discipline"),
                 ))
         events[draft["id"]] = event
     return rows, events
@@ -286,7 +300,11 @@ def _published(cursor, drafts):
         """SELECT ra.id, ra.competition_id, ra.external_id, ra.name, ra.distance_m, ra.elevation_gain_m, ra.elevation_reviewed,
                   COALESCE(ra.sport_type,ra.sport) AS sport, ra.race_type, ra.source_url,
                   ra.is_final_protocol, ra.xmin::text AS revision,
-                  COUNT(r.id) AS participants,
+                  ra.source_discipline, COUNT(r.id) AS participants,
+                  jsonb_build_object('FIN', count(*) FILTER (WHERE r.status='FIN'),
+                                     'DNS', count(*) FILTER (WHERE r.status='DNS'),
+                                     'DNF', count(*) FILTER (WHERE r.status='DNF'),
+                                     'DSQ', count(*) FILTER (WHERE r.status='DSQ')) AS status_counts,
                   md5(string_agg(r.id::text || ':' || r.xmin::text, ',' ORDER BY r.id)) AS result_revision
            FROM race ra LEFT JOIN result r ON r.race_id=ra.id
            WHERE ra.competition_id=ANY(%s) AND ra.superseded_by_race_id IS NULL
@@ -300,13 +318,14 @@ def _published(cursor, drafts):
             event, row["external_id"], row["name"] or "Дистанция", row["distance_m"],
             row["sport"] or sports[event.competition_id], row["race_type"] == "relay",
             row["participants"], row["source_url"], row["is_final_protocol"], race_id=row["id"],
+            source_discipline=row["source_discipline"], status_counts=row["status_counts"],
             elevation_gain_m=row["elevation_gain_m"], elevation_reviewed=row["elevation_reviewed"],
         )
         event.races.append(protocol)
         races[row["id"]] = protocol
         revisions.append((protocol.key, row["revision"], row["result_revision"]))
     for row in cursor.execute(
-        """SELECT race_id, status, full_name_raw, chip_time_s, gun_time_s, official_time_s
+        """SELECT race_id, status, position AS place_abs, shooting, full_name_raw, chip_time_s, gun_time_s, official_time_s
            FROM result WHERE race_id=ANY(%s) AND is_anonymized IS NOT TRUE AND duplicate_of IS NULL
              AND status='FIN'""",
         (list(races),),

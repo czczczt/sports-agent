@@ -2896,6 +2896,15 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** OfficialSample */
+        OfficialSample: {
+            /** Place */
+            place: number | null;
+            /** Official Time S */
+            official_time_s: number | null;
+            /** Shooting */
+            shooting: number[] | null;
+        };
         /** PasswordResetConfirm */
         PasswordResetConfirm: {
             /** Token */
@@ -3061,6 +3070,17 @@ export interface components {
         };
         /** ProtocolSummary */
         ProtocolSummary: {
+            /** Status Counts */
+            status_counts?: {
+                [key: string]: number;
+            } | null;
+            /** Source Discipline */
+            source_discipline?: string | null;
+            /**
+             * Official Samples
+             * @default []
+             */
+            official_samples: components["schemas"]["OfficialSample"][];
             /** Key */
             key: string;
             /** Draft Id */

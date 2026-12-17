@@ -529,6 +529,12 @@ def test_sbr_collection_scores_official_result_once(pilot_client, migrated_url, 
     assert len(batch["events"]) == 1, batch["drafts"]
     [event] = batch["events"]
     assert event["participants"] == 11
+    [protocol] = event["races"][0]["protocols"]
+    assert protocol["status_counts"] == {"FIN": 10, "DNF": 1, "DNS": 0, "DSQ": 0}
+    assert protocol["source_discipline"] == "ski-biathlon"
+    sample = protocol["official_samples"][1]
+    assert set(sample) == {"place", "official_time_s", "shooting"}
+    assert sample["place"] == 2 and sample["official_time_s"] == 1639.5
     assert client.get("/api/events").json() == []
     path = f"{BASE}/batches/{batch['id']}/approve"
     command = {"draft_ids": event["draft_ids"], "preview_revision": batch["preview_revision"]}
@@ -541,6 +547,8 @@ def test_sbr_collection_scores_official_result_once(pilot_client, migrated_url, 
     assert results[1]["place_gender"] == 2 and results[1]["official_time_s"] == 1639.5
     assert results[-1]["status"] == "DNF" and results[-1]["points"] is None
     assert len(results) == 11
+    distribution = client.get(f"/api/races/{race['id']}/competition").json()
+    assert distribution["total_finishers"] == 10 and distribution["min_time_s"] == 1618.4
     rating_path = "/api/rating?sport=ski&period=ski_2025_26"
     [athlete] = client.get(rating_path).json()["rows"]
     assert athlete["points"] == 90

@@ -91,6 +91,8 @@ def to_seconds(t: str | None) -> float | None:
         return None
     t = t.lstrip("+").replace(",", ".")
     parts = [float(p) for p in t.split(":")]
+    if any(not 0 <= part < 60 for part in parts[1:]):
+        raise ValueError(f"Недопустимое время {t}")
     s = 0.0
     for p in parts:
         s = s * 60 + p
@@ -264,7 +266,14 @@ def parse_pages(pages: list[list[str]], race_id: str, season: str, source_url: s
             m = STATUS_RE.match(s) if status != "FIN" else None
             if m and (ident := split_ident(m.group(2))) is not None:
                 bib, _, dob, rest = m.groups()
+                shots, total = [], None
+                if status == "DNF" and (partial := re.fullmatch(
+                        r"(?:(МСМК|МС|КМС|ЗМС) )?((?:[0-5] ){1,4})(\d{1,2})", rest or "")):
+                    values = list(map(int, partial[2].split()))
+                    if sum(values) == int(partial[3]):
+                        rest, shots, total = partial[1], values, int(partial[3])
                 last = Result(race_id=race_id, status=status, bib=int(bib), **ident,
+                              shooting=shots, misses_total=total,
                               birth_date=_dob(dob), birth_year=int(dob[-4:]), sport_rank=rest or None)
                 parsed.results.append(last)
                 continue
