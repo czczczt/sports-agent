@@ -78,7 +78,7 @@ class FakeConnection:
 def _row(rid, gender, chip, age_group, duplicate_of=None, race_id=1):
     return (
         rid, race_id, "FIN", duplicate_of, gender, chip, None, None, None, None,
-        None, None, "triathlon", "olympic", None, False, "regular", date(2026, 6, 1), age_group, False,
+        None, None, "triathlon", "olympic", None, False, "regular", date(2026, 6, 1), age_group, False, False,
     )
 
 
