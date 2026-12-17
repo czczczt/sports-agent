@@ -68,10 +68,11 @@ def save_race_rows(
         values[0] = pid
         values[1] = str(values[1]) if values[1] is not None else None
         columns = ("club_id", *store.RESULT_COLUMNS, "source_profile_id", "position_age_group",
-                   "official_time_s", "toplist_points", "splits")
+                   "official_time_s", "toplist_points", "splits", "shooting", "misses_total", "ski_time_s")
         params = [clubs.get(row.get("club_raw")), *values, row.get("source_profile_id"),
                   row.get("place_age_group"), row.get("official_time_s"), row.get("toplist_points"),
-                  Jsonb(row["splits"]) if row.get("splits") is not None else None]
+                  Jsonb(row["splits"]) if row.get("splits") is not None else None,
+                  row.get("shooting"), row.get("misses_total"), row.get("ski_time_s")]
         if matches:
             prior = matches[0]
             if prior[5]:

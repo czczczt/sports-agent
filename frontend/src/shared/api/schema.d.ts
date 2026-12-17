@@ -3802,7 +3802,7 @@ export interface components {
          * SourceCode
          * @enum {string}
          */
-        SourceCode: "russiarunning" | "timerman" | "legkovrace" | "pionercup" | "probeg" | "ironstar" | "ironstarsite" | "grom" | "russialoppet" | "myrunstats" | "resultszone" | "myfinish" | "toplist" | "tristats" | "orgeo" | "racetime";
+        SourceCode: "russiarunning" | "timerman" | "legkovrace" | "pionercup" | "probeg" | "ironstar" | "ironstarsite" | "grom" | "russialoppet" | "myrunstats" | "resultszone" | "myfinish" | "toplist" | "tristats" | "sbr" | "orgeo" | "racetime";
         /** SourceProgress */
         SourceProgress: {
             code: components["schemas"]["SourceCode"];
