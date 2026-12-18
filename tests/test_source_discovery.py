@@ -62,3 +62,53 @@ def test_orgeo_catalog_ignores_nordic_walking_technique_events(monkeypatch):
     ) + "</table>"
     monkeypatch.setattr(catalogs, "_soup", lambda *args: catalogs.BeautifulSoup(html, "html.parser"))
     assert catalogs.discover_public_catalog("orgeo", SINCE, NOW, None)[0] == ["56673"]
+
+
+def test_myfinish_finds_arta_protocol_when_regional_catalog_is_unavailable(monkeypatch):
+    from requests import Response, Session
+
+    def get(self, url, *, params, **kwargs):
+        response = Response()
+        response.status_code = 403 if "ski66" in url else 200
+        if url.endswith("/event_1370.html"):
+            html = '<a href="https://new.myfinish.info/9570">new.myfinish.info/9570</a>'
+        elif params == {"page": 2}:
+            html = """<div class="event-body"><h3><a href="/event_1370.html">Старт</a></h3>
+                <span class="event-date">13 декабря 2026 г.</span></div><div class="event-body"></div>"""
+        else:
+            html = """<div class="event-body"><h3><a href="/event_1371.html">Старт</a></h3>
+                <span class="event-date">14 декабря 2026 г.</span></div>
+                <a href="/galereya-meropriyatiy/?page=2">2</a>"""
+        response._content = ('<meta charset="utf-8">' + html).encode()
+        return response
+
+    monkeypatch.setattr(Session, "get", get)
+    now = datetime(2026, 12, 16, tzinfo=UTC)
+    codes, catalog = catalogs.discover_public_catalog("myfinish", NOW, now, None)
+    assert codes == ["9570"]
+    assert "Ski66" in catalog.error
+
+
+def test_tristats_only_collects_canonical_race_paths(monkeypatch):
+    import json
+
+    from requests import Response, Session
+
+    def get(self, url, **kwargs):
+        assert url == "https://tristats.ru/api/news"
+        response = Response()
+        response.status_code = 200
+        response._content = json.dumps([
+            {"Country": "RUS", "Type": "race", "Date": "23 июл", "Url": path}
+            for path in (
+                "/nobrand/golden-ring-ultra-trail-100/50k-half/2017",
+                "/nobrand/golden-ring-ultra-trail-100/50k-half/2017/m30/runner",
+                "/profile/runner__half__2017",
+            )
+        ]).encode()
+        return response
+
+    monkeypatch.setattr(Session, "get", get)
+    now = datetime(2017, 7, 24, tzinfo=UTC)
+    codes, _ = catalogs.discover_public_catalog("tristats", now, now, None)
+    assert codes == ["nobrand__golden-ring-ultra-trail-100__50k-half__2017"]

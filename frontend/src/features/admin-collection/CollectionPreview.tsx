@@ -1,5 +1,5 @@
 import { ApiError } from '@/shared/api';
-import { countLabel, dateRu, decimal, integer, safeHref, sportTitle } from '@/shared/lib';
+import { countLabel, dateRu, decimal, integer, safeHref, sportTitle, trailElevation } from '@/shared/lib';
 import { Button, Checkbox } from '@/shared/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useId, useState } from 'react';
@@ -82,6 +82,7 @@ function ProtocolVersion({
       <p className="small">
         {[
           protocol.race_name,
+          protocol.sport === 'trail' && trailElevation(protocol.elevation_gain_m),
           distance(protocol.distance_m),
           sportTitle(protocol.sport),
           protocol.relay && 'Эстафета',
@@ -94,6 +95,24 @@ function ProtocolVersion({
         {protocol.is_final === true && ' · Финальный протокол'}
         {protocol.is_final === false && ' · Предварительный протокол'}
       </p>
+      <p className="small">
+        {protocol.sport_reviewed ? 'Вид спорта подтверждён вручную' : 'По данным источника'} ·{' '}
+        {protocol.source_discipline ?? sportTitle(protocol.sport)}
+      </p>
+      {protocol.status_counts && (
+        <p className="small">
+          {Object.entries(protocol.status_counts)
+            .map(([status, count]) => `${status} ${count}`)
+            .join(' · ')}
+        </p>
+      )}
+      {protocol.official_samples?.map((row, i) => (
+        <p className="small" key={`${row.place}-${row.official_time_s}-${i}`}>
+          Место {row.place} · Официальное время{' '}
+          {row.official_time_s == null ? '—' : `${decimal(row.official_time_s, 3)} с`}
+          {row.shooting?.length ? ` · Промахи ${row.shooting.join(' + ')}` : ''}
+        </p>
+      ))}
       {protocol.published && <span className="small">Уже опубликован</span>}
       {protocol.planned && <span className="small">Запланированный старт</span>}
       {preferred && <span className="small strong">Рекомендованный протокол</span>}
@@ -124,7 +143,8 @@ function RaceVersions({
   const name = [race.label, distance(race.distance_m), sportTitle(race.sport), race.relay && 'Эстафета']
     .filter(Boolean)
     .join(' · ');
-  const count = race.protocols.find(({ key }) => key === choice)?.participants ?? race.participants;
+  const selected = race.protocols.find(({ key }) => key === (choice ?? race.preferred_protocol_key));
+  const count = selected?.participants ?? race.participants;
   const conflicted = Boolean(race.warning);
   const radioGroup = `protocol-${race.key}`;
   const needsDistance = race.protocols.some((protocol) => protocol.requires_distance_confirmation);
@@ -135,6 +155,11 @@ function RaceVersions({
         <span className={styles.raceName}>{name}</span>
         <span className="small muted">{participants(count)}</span>
       </div>
+      {selected && selected.sport === 'trail' && (
+        <p className={selected.elevation_gain_m ? 'small' : styles.warning}>
+          {trailElevation(selected.elevation_gain_m)}
+        </p>
+      )}
       <details className={styles.protocols}>
         <summary className={conflicted ? styles.warning : undefined}>
           {conflicted ? 'Возможный дубль' : needsDistance ? 'Подтверди длину MyFinish' : 'Исходные протоколы'}

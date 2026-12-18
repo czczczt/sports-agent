@@ -1,3 +1,11 @@
+import { TRAIL_ELEVATION } from '@/shared/config';
+
+export function trailElevation(gain?: number | null): string {
+  if (gain == null) return TRAIL_ELEVATION.missing;
+  if (gain === 0) return TRAIL_ELEVATION.zero;
+  return `D+ ${decimal(gain, 2)} м`;
+}
+
 const MONTHS = [
   'Январь',
   'Февраль',

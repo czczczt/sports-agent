@@ -10,7 +10,7 @@ from app.modules.rating.calculator import RATING_PERIOD_DAYS
 from app.modules.runs.repository import complete
 from app.pipeline.collection_repository import save_event
 from app.pipeline.errors import PilotRejected
-from app.pipeline.rating_publication import publish_rating
+from app.pipeline.rating_publication import publish_rating, refresh_archive_scores
 
 logger = logging.getLogger(__name__)
 
@@ -170,6 +170,7 @@ def _publish_choices(connection, decisions, drafts, job_id, user_id):
     _save_winners(connection, decisions, drafts)
     resolved, changed, audit = defaultdict(dict), 0, []
     affected_sports = set()
+    archived_sports = set()
     today = date.today()
     period_start = today - timedelta(days=RATING_PERIOD_DAYS)
     for group, winner, selected in decisions:
@@ -202,14 +203,17 @@ def _publish_choices(connection, decisions, drafts, job_id, user_id):
 
         if winner.item is not None or reactivated or superseded:
             changed += 1
-            affected_sports.update(
-                "ski" if protocol.sport == "biathlon" else protocol.sport
-                for protocol in [winner, *group.protocols, *group.replaced_versions]
-                if (protocol is winner or protocol.race_id is not None)
-                and not protocol.event.planned and (not protocol.relay or protocol.sport == "triathlon")
-                and protocol.event.date
-                and period_start <= protocol.event.date <= today
-            )
+            for protocol in [winner, *group.protocols, *group.replaced_versions]:
+                if protocol is not winner and protocol.race_id is None:
+                    continue
+                if protocol.event.planned or (protocol.relay and protocol.sport != "triathlon"):
+                    continue
+                day = protocol.event.date
+                sport = "ski" if protocol.sport == "biathlon" else protocol.sport
+                if day and period_start <= day <= today:
+                    affected_sports.add(sport)
+                elif day and day < period_start:
+                    archived_sports.add(sport)
         for draft in selected:
             resolved[draft.event.draft_id][draft.external_id] = {
                 "protocol_key": winner.key, "published_race_id": race_id,
@@ -218,6 +222,7 @@ def _publish_choices(connection, decisions, drafts, job_id, user_id):
                       "superseded_race_ids": sorted(prior), "draft_ids": [p.event.draft_id for p in selected]})
 
     version_id = None
+    refresh_archive_scores(connection, today, archived_sports, affected_sports)
     if affected_sports:
         run_id = connection.execute(
             """INSERT INTO pilot_run(source_id,event_code,status,phase)

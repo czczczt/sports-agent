@@ -73,7 +73,17 @@ class DraftSummary(BaseModel):
     is_new: bool | None = None
 
 
+class OfficialSample(BaseModel):
+    place: int | None
+    official_time_s: float | None
+    shooting: list[int] | None
+
+
 class ProtocolSummary(BaseModel):
+    sport_reviewed: bool = False
+    status_counts: dict[str, int] | None = None
+    source_discipline: str | None = None
+    official_samples: list[OfficialSample] = []
     key: str
     draft_id: int | None
     source: str
@@ -89,6 +99,7 @@ class ProtocolSummary(BaseModel):
     is_final: bool | None
     published: bool
     planned: bool
+    elevation_gain_m: float | None = None
     requires_distance_confirmation: bool = False
 
 

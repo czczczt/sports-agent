@@ -161,7 +161,7 @@ def _collect(get, event_code):
         rows = _page_rows(get(results_url, f"category {category_id}", headers=headers))
         finishers = [row for row in rows if row["status"] == "FIN"]
         if not finishers:
-            continue
+            raise PilotRejected(f"RaceTime category has no finishers: {category_id}")
         matched_scales = [scale for scale in ("chip", "gun") if all(
             row["official_time_s"] is not None and row[f"{scale}_time_s"] == row["official_time_s"]
             for row in finishers

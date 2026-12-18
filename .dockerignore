@@ -10,6 +10,9 @@
 !app/**
 !scripts/
 !scripts/**
+!parser_biathlon/
+!parser_biathlon/parse_protocol.py
+!parser_biathlon/schema.py
 !parser_running/
 !parser_running/*.py
 !frontend/

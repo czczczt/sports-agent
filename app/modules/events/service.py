@@ -127,11 +127,17 @@ async def get_event_by_id(conn: EventsWebRepository, event_id: int) -> EventItem
     )
 
 
-def _row_to_protocol_item(r: dict, dist_m: int | None, privileged: bool = False) -> RaceProtocolItem:
+def _finish_time(r: dict):
     official_time_s = r.get("official_time_s")
     time_s = r["chip_time_s"] if r["chip_time_s"] is not None else r["gun_time_s"]
     if official_time_s is not None and (r.get("place_by") == "official" or time_s is None):
         time_s = official_time_s
+    return time_s
+
+
+def _row_to_protocol_item(r: dict, dist_m: int | None, privileged: bool = False) -> RaceProtocolItem:
+    official_time_s = r.get("official_time_s")
+    time_s = _finish_time(r)
     raw_age = r["age"]
     if raw_age == 0 or (raw_age is None and r["birth_year"] == 2026):
         display_age = 1
@@ -240,7 +246,7 @@ async def get_race_competition(
     times = []
     athlete_res = None
     for r in rows:
-        t = r["chip_time_s"] if r["chip_time_s"] is not None else r["gun_time_s"]
+        t = _finish_time(r)
         if t and t > 0:
             times.append(t)
             if athlete_id and r["athlete_id"] == athlete_id:

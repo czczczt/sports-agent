@@ -28,19 +28,25 @@ def save_race_rows(
     created: list[int] | None = None,
 ) -> int:
     """Upsert one race and its rows; returns race_id. Caller owns the transaction."""
+    if race.get("source_discipline") == "ski-biathlon":
+        race = {**race, "place_by": "official"}
     race_id = store.save_race(con, competition_id, race)
     source_class = race.get("distance_class")
     if source_class is None and race["sport"] == "triathlon":
         source_class = classify_triathlon(race.get("name_raw"), race.get("distance_km"))
-    effective_elevation = con.execute(
-        """UPDATE race SET sport_type=%s, sport=%s, source_url=%s,
-                  elevation_gain_m=COALESCE(%s, elevation_gain_m), season=%s, series=%s,
+    effective_elevation, effective_sport = con.execute(
+        """UPDATE race SET sport_type=CASE WHEN sport_reviewed THEN sport ELSE %s END,
+                  sport=CASE WHEN sport_reviewed THEN sport ELSE %s END, source_url=%s,
+                  elevation_gain_m=CASE WHEN elevation_reviewed THEN elevation_gain_m
+                                        ELSE COALESCE(%s, elevation_gain_m) END,
+                  season=%s, series=%s,
                   source_discipline=%s, is_final_protocol=%s, source_distance_class=%s
-           WHERE id=%s RETURNING elevation_gain_m""",
+           WHERE id=%s RETURNING elevation_gain_m, sport""",
         (race["sport"], race["sport"], race.get("url"), race.get("elevation_gain_m"),
          race.get("season"), race.get("series"), race.get("source_discipline"),
          race.get("is_final"), source_class, race_id),
-    ).fetchone()[0]
+    ).fetchone()
+    race = {**race, "sport": effective_sport}
     check_elevation(con, source_id, competition_id, race, effective_elevation)
     thresholds = load_thresholds(con)
     clubs = store.club_ids(con, {r["club_raw"] for r in rows if r.get("club_raw")}, lambda name: is_sber_club(con, name))
@@ -66,10 +72,11 @@ def save_race_rows(
         values[0] = pid
         values[1] = str(values[1]) if values[1] is not None else None
         columns = ("club_id", *store.RESULT_COLUMNS, "source_profile_id", "position_age_group",
-                   "official_time_s", "toplist_points", "splits")
+                   "official_time_s", "toplist_points", "splits", "shooting", "misses_total", "ski_time_s")
         params = [clubs.get(row.get("club_raw")), *values, row.get("source_profile_id"),
                   row.get("place_age_group"), row.get("official_time_s"), row.get("toplist_points"),
-                  Jsonb(row["splits"]) if row.get("splits") is not None else None]
+                  Jsonb(row["splits"]) if row.get("splits") is not None else None,
+                  row.get("shooting"), row.get("misses_total"), row.get("ski_time_s")]
         if matches:
             prior = matches[0]
             if prior[5]:
@@ -91,6 +98,14 @@ def save_race_rows(
     if {row[0] for row in existing} - matched_existing:
         raise PilotRejected("Source protocol cannot reconcile previously stored legacy participants")
     return race_id
+
+
+def reviewed_sports(connection, source_id, competition_id):
+    return dict(connection.execute(
+        """SELECT r.external_id, r.sport FROM race r JOIN competition c ON c.id=r.competition_id
+           WHERE c.source_id=%s AND c.external_id=%s AND r.sport_reviewed""",
+        (source_id, str(competition_id)),
+    ).fetchall())
 
 
 def save_event(

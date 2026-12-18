@@ -1,6 +1,6 @@
 import type { RacePage as RacePageData } from '@/shared/api';
 import { paths } from '@/shared/config';
-import { dateRu, hms, integer, sportTitle } from '@/shared/lib';
+import { dateRu, hms, integer, sportTitle, trailElevation } from '@/shared/lib';
 import { BackLink, DistancePills, Icon } from '@/shared/ui';
 import { Link } from 'react-router-dom';
 import styles from './RaceDetail.module.css';
@@ -39,7 +39,7 @@ export function RaceDetail({
           <div className="chips">
             <span className="chip chip--run">
               <Icon name="run" className="icon-sm" />
-              {sportTitle(event?.sport ?? 'run')}
+              {sportTitle(race.sport ?? event?.sport ?? 'run')}
             </span>
           </div>
           <h1 className="h1 h1-sm">{race.name_raw}</h1>
@@ -52,6 +52,7 @@ export function RaceDetail({
               {place && ` · ${place}`}
             </div>
           )}
+          {race.sport === 'trail' && <p>{trailElevation(race.elevation_gain_m)}</p>}
           {headerExtra}
           <div className={['grid-2', styles.metrics].join(' ')}>
             <div className="tile">

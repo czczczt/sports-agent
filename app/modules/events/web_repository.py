@@ -333,6 +333,7 @@ class EventsWebRepository(ReadRepository):
         return await self.row(
             """
             SELECT w.id, w.event_id, w.name_raw, w.norm_distance, w.distance_m, w.total_count,
+                   COALESCE(ra.sport, ra.sport_type, c.sport_type) AS sport, ra.elevation_gain_m,
                    CASE WHEN COALESCE(ra.sport_type, c.sport_type, ra.sport) = 'triathlon'
                         THEN COALESCE(ra.special, 'regular') END AS special
             FROM web_race w JOIN race ra ON ra.id = w.id JOIN competition c ON c.id = ra.competition_id
@@ -344,8 +345,10 @@ class EventsWebRepository(ReadRepository):
     async def finishers(self, race_id):
         return await self.rows(
             """
-            SELECT r.id, r.chip_time_s, r.gun_time_s, r.place_abs, r.athlete_id
-            FROM web_result r
+            SELECT r.id, r.chip_time_s, r.gun_time_s, r.place_abs, r.athlete_id,
+                   timing.official_time_s, timing_race.place_by
+            FROM web_result r JOIN result timing ON timing.id=r.id
+            JOIN race timing_race ON timing_race.id=r.race_id
             WHERE r.race_id = :race_id
               AND r.status = 'FIN'
               AND r.duplicate_of IS NULL

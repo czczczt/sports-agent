@@ -63,6 +63,8 @@ def _triathlon_news(session, since, until):
         route = entry["Url"]
         if not route.startswith("/"):
             raise PilotRejected("Invalid TriStats catalog link")
+        if route.count("/") != 4 or "__" in route:
+            continue
         code = "__".join(route[1:].split("/"))
         match = tristats.EVENT_CODE.fullmatch(code)
         if match:
@@ -91,7 +93,62 @@ def _racetime_calendar(session, since, until):
         yield match[1], _russian_day(date_label, int(heading.strip())), link.get_text(" ", strip=True)
 
 
-def _myfinish_index(session, since, until):
+class Catalog(dict):
+    error: str | None = None
+
+
+def _myfinish_index(session, since, until, *, catalog):
+    failures = []
+    found = {}
+    for label, reader in (("Ski66", _ski66_index), ("ARTA Sport", _arta_index)):
+        entries = iter(reader(session, since, until))
+        while True:
+            try:
+                code, day, metadata = next(entries)
+            except StopIteration:
+                break
+            except (requests.RequestException, PilotRejected, ValueError, KeyError) as exc:
+                failures.append((label, exc))
+                break
+            if code in found and day != found[code]:
+                raise PilotRejected("Conflicting MyFinish event dates")
+            if code not in found:
+                found[code] = day
+                yield code, day, metadata
+    if failures:
+        if not any(since <= day <= until for day in found.values()):
+            raise failures[0][1]
+        failed = ", ".join(label for label, _ in failures)
+        catalog.error = f"MyFinish: неполный каталог ({failed}). Повторите сбор."
+
+
+def _arta_index(session, since, until):
+    base = "https://arta-sport.ru"
+    archive = "/galereya-meropriyatiy/"
+    for page in range(1, 11):
+        soup = _soup(session, base + archive, params={"page": page} if page > 1 else None)
+        cards = soup.select(".event-body")
+        if not cards:
+            raise PilotRejected("Missing ARTA Sport event cards")
+        for card in cards:
+            label = card.select_one(".event-date")
+            start = ru_date(label.get_text(" ", strip=True)) if label else None
+            link = card.select_one("h3 a[href]")
+            if not start or not link or not re.fullmatch(r"/event_?[0-9]+[.]html", link["href"]):
+                raise PilotRejected("Invalid ARTA Sport event card")
+            day = date.fromisoformat(start)
+            if since <= day <= until:
+                event = _soup(session, base + link["href"])
+                for anchor in event.select("a[href]"):
+                    match = re.fullmatch(r"https://new[.]myfinish[.]info/([1-9][0-9]{0,17})/?", anchor["href"])
+                    if match:
+                        yield match[1], day, (anchor["href"], link.get_text(" ", strip=True))
+        if day < since or not soup.select_one(f'a[href="{archive}?page={page + 1}"]'):
+            return
+    raise PilotRejected("ARTA Sport catalog pagination limit exceeded")
+
+
+def _ski66_index(session, since, until):
     # Ski66 publishes dated links to MyFinish protocols for regional starts.
     for page in range(1, 11):
         soup = _soup(session, _MYFINISH_INDEX, params={"page": page} if page > 1 else None)
@@ -281,7 +338,42 @@ def _russialoppet_catalog(session, since, until):
                     yield f"{year}-{event[1]}", dates[0], (title, count.get_text(" ", strip=True))
 
 
+def sbr_date(text, season_start, *, card=False):
+    match = re.search((r"\(" if card else "") + r"(\d{1,2}) ([А-Яа-я]{3,8})\.?(?: (20\d\d))?,", text)
+    if not match:
+        return None
+    label = match[2].lower()
+    month = 5 if label == "мая" else _MONTHS.get(label[:3])
+    if month is None:
+        return None
+    year = int(match[3]) if match[3] else season_start + (month < 7)
+    return date(year, month, int(match[1]))
+
+
+def _sbr_calendar(session, since, until):
+    # Race IDs are already in the season calendar, alongside the local race dates.
+    for year in range(since.year - (since.month < 7), until.year + (until.month >= 7)):
+        url = f"https://biathlonrus.com/sorevnovaniya/rossiyskie/all/{year}-{year + 1}/"
+        page = _soup(session, url)
+        links = page.find_all("a", href=re.compile(r"^/sorevnovaniya/races/[0-9]+/$"))
+        if not links:
+            raise PilotRejected("СБР: в календаре нет ссылок на гонки, проверьте сезон")
+        for link in links:
+            if re.search(r"\bотмен(?:а|[её]н[аоы]?)\b", link.get_text(" ", strip=True), re.I):
+                continue
+            day = None
+            for node in link.next_elements:
+                if getattr(node, "name", None) == "a":
+                    break
+                if isinstance(node, str) and (day := sbr_date(node, year)):
+                    break
+            if day is None:
+                raise PilotRejected("СБР: пропущена дата гонки")
+            yield link["href"].split("/")[-2], day, link.get_text(" ", strip=True)
+
+
 CATALOG_READERS = {
+    SourceCode.sbr: _sbr_calendar,
     SourceCode.grom: _grom_catalog,
     SourceCode.ironstarsite: _ironstarsite_catalog,
     SourceCode.myfinish: _myfinish_index,
@@ -296,8 +388,10 @@ CATALOG_READERS = {
 }
 
 
-def catalog_changes(entries: Iterable, since: date, until: date, previous: dict[str, str] | None):
-    selected, catalog = [], {}
+def catalog_changes(entries: Iterable, since: date, until: date, previous: dict[str, str] | None, *, catalog=None):
+    selected = []
+    if catalog is None:
+        catalog = Catalog()
     for code, day, metadata in entries:
         if not re.fullmatch(EVENT_CODE_PATTERN, code):
             raise PilotRejected("Invalid event code in catalog")
@@ -320,9 +414,11 @@ def discover_public_catalog(source, since, until, previous):
     try:
         with requests.Session() as session:
             session.headers.update(UA)
+            catalog = Catalog()
+            options = {"catalog": catalog} if source == SourceCode.myfinish else {}
             return catalog_changes(
-                CATALOG_READERS[source](session, refresh_from, until.date()),
-                refresh_from, until.date(), previous,
+                CATALOG_READERS[source](session, refresh_from, until.date(), **options),
+                refresh_from, until.date(), previous, catalog=catalog,
             )
     except (AttributeError, KeyError, TypeError, ValueError) as exc:
         raise PilotRejected(f"Invalid {source} catalog") from exc

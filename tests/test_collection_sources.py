@@ -17,6 +17,7 @@ def test_same_event_code_is_independent_and_ski_does_not_change_running_rating(
     pilot_client, migrated_url, monkeypatch,
 ):
     monkeypatch.setattr(pilot, "DATABASE_URL", migrated_url)
+    monkeypatch.setattr("app.config.DATABASE_URL", migrated_url)
     monkeypatch.setattr(rr_platform, "DELAY_S", 0)
     seen = set()
 
@@ -98,6 +99,9 @@ def test_same_event_code_is_independent_and_ski_does_not_change_running_rating(
             """SELECT r.chip_time_s, r.official_time_s FROM result r JOIN race ra ON ra.id=r.race_id
                WHERE ra.source_discipline='ski-biathlon' ORDER BY r.position"""
         ).fetchall() == [(1200, 1320), (1190, 1370)]
+        race_id = connection.execute("SELECT id FROM race WHERE source_discipline='ski-biathlon'").fetchone()[0]
+    results = pilot_client.get(f"/api/races/{race_id}/results").json()
+    assert {row["time_formatted"] for row in results} == {"22:00", "22:50"}
 
 
 

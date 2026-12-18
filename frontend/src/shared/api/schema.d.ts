@@ -756,6 +756,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/races/{race_id}/corrections/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Correction */
+        get: operations["read_correction_api_admin_races__race_id__corrections__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/races/{race_id}": {
         parameters: {
             query?: never;
@@ -2428,6 +2445,12 @@ export interface components {
             distribution_bins: components["schemas"]["DistributionBin"][];
             athlete_result?: components["schemas"]["CompetitionAthleteResult"] | null;
         };
+        /** CorrectionStatus */
+        CorrectionStatus: {
+            /** Status */
+            status: string;
+            race?: components["schemas"]["AdminRaceDetail"] | null;
+        };
         /** DatabaseStatus */
         DatabaseStatus: {
             /** Connected */
@@ -2896,6 +2919,15 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** OfficialSample */
+        OfficialSample: {
+            /** Place */
+            place: number | null;
+            /** Official Time S */
+            official_time_s: number | null;
+            /** Shooting */
+            shooting: number[] | null;
+        };
         /** PasswordResetConfirm */
         PasswordResetConfirm: {
             /** Token */
@@ -3061,6 +3093,22 @@ export interface components {
         };
         /** ProtocolSummary */
         ProtocolSummary: {
+            /**
+             * Sport Reviewed
+             * @default false
+             */
+            sport_reviewed: boolean;
+            /** Status Counts */
+            status_counts?: {
+                [key: string]: number;
+            } | null;
+            /** Source Discipline */
+            source_discipline?: string | null;
+            /**
+             * Official Samples
+             * @default []
+             */
+            official_samples: components["schemas"]["OfficialSample"][];
             /** Key */
             key: string;
             /** Draft Id */
@@ -3091,6 +3139,8 @@ export interface components {
             published: boolean;
             /** Planned */
             planned: boolean;
+            /** Elevation Gain M */
+            elevation_gain_m?: number | null;
             /**
              * Requires Distance Confirmation
              * @default false
@@ -3110,6 +3160,11 @@ export interface components {
             /** Jobs Done */
             jobs_done: number;
         };
+        /** QueuedCorrection */
+        QueuedCorrection: {
+            /** Job Id */
+            job_id: number;
+        };
         /** QueuedRun */
         QueuedRun: {
             /** Run Id */
@@ -3122,6 +3177,10 @@ export interface components {
         };
         /** RaceInfo */
         RaceInfo: {
+            /** Sport */
+            sport?: string | null;
+            /** Elevation Gain M */
+            elevation_gain_m?: number | null;
             /** Id */
             id: number;
             /** Event Id */
@@ -3796,7 +3855,7 @@ export interface components {
          * SourceCode
          * @enum {string}
          */
-        SourceCode: "russiarunning" | "timerman" | "legkovrace" | "pionercup" | "probeg" | "ironstar" | "ironstarsite" | "grom" | "russialoppet" | "myrunstats" | "resultszone" | "myfinish" | "toplist" | "tristats" | "orgeo" | "racetime";
+        SourceCode: "russiarunning" | "timerman" | "legkovrace" | "pionercup" | "probeg" | "ironstar" | "ironstarsite" | "grom" | "russialoppet" | "myrunstats" | "resultszone" | "myfinish" | "toplist" | "tristats" | "sbr" | "orgeo" | "racetime";
         /** SourceProgress */
         SourceProgress: {
             code: components["schemas"]["SourceCode"];
@@ -5516,6 +5575,40 @@ export interface operations {
             };
         };
     };
+    read_correction_api_admin_races__race_id__corrections__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                race_id: number;
+                job_id: number;
+            };
+            cookie?: {
+                sid?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorrectionStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     update_admin_race_api_admin_races__race_id__patch: {
         parameters: {
             query?: never;
@@ -5540,6 +5633,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminRaceDetail"];
+                };
+            };
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueuedCorrection"];
                 };
             };
             /** @description Validation Error */

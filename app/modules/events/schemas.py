@@ -166,6 +166,8 @@ class CompetitionDistribution(BaseModel):
 
 
 class RaceInfo(BaseModel):
+    sport: str | None = None
+    elevation_gain_m: float | None = None
     id: int
     event_id: int
     name_raw: str
@@ -187,10 +189,14 @@ class RacePageResponse(BaseModel):
 class AdminRaceUpdate(BaseModel):
     scoring_class: DistanceClass | None = None
     distance_class_override: DistanceClass | None = None
-    elevation_gain_m: float | None = None
+    elevation_gain_m: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     is_rl_series: bool | None = None
     sport: str | None = None
     special: RaceSpecial | None = None
+
+
+class QueuedCorrection(BaseModel):
+    job_id: int
 
 
 class AdminRaceDetail(BaseModel):
@@ -206,3 +212,8 @@ class AdminRaceDetail(BaseModel):
     is_rl_series: bool = False
     special: RaceSpecial | None = "regular"
     total_count: int | None = 0
+
+
+class CorrectionStatus(BaseModel):
+    status: str
+    race: AdminRaceDetail | None = None
